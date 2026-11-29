@@ -86,26 +86,33 @@ jobs:
         run: |
           test -f services/aegis-id-portal/wrangler.toml
           test -f services/aegis-id-portal/public/lib/aegis-crypto.mjs
-          test -f services/aegis-id-portal/functions/api/auth/passkey/start.js
-          test -f services/aegis-id-portal/functions/api/auth/google/start.js
+          test -f services/aegis-id-portal/public/lib/webauthn-wire.mjs
+          test -f services/aegis-id-portal/functions/api/auth/passkey/finish.js
+          test -f services/aegis-id-portal/functions/lib/linked.js
           ! grep -q 'database_id = "SET_AFTER_CREATE"' services/aegis-id-portal/wrangler.toml
+          ! grep -rqi 'google' services/aegis-id-portal/functions/ --include='*.js'
           echo "portal OK"
 
-      - name: aegis-files packaging definition
+      - name: aegis-files packaging definition (chain: toolkit → framework → files)
         run: |
-          test -f iso/packaging/aegis-files/debian/control
-          test -f iso/packaging/aegis-files/debian/rules
-          test -f iso/packaging/aegis-files/debian/changelog
-          test -f iso/packaging/aegis-files/debian/copyright
+          for pkg in aegis-toolkit aegis-framework aegis-files; do
+            d=iso/packaging/$pkg/debian
+            test -f "$d/control" && test -f "$d/rules" && test -f "$d/changelog" && test -f "$d/copyright"
+            test -x "$d/rules"
+          done
+          grep -q "fetch-skia.sh" iso/packaging/aegis-toolkit/debian/rules
+          grep -q "desktop/toolkit" iso/packaging/aegis-toolkit/debian/rules
+          grep -q "desktop/framework" iso/packaging/aegis-framework/debian/rules
+          grep -q "CMAKE_PREFIX_PATH=/usr" iso/packaging/aegis-framework/debian/rules
+          grep -q "aegis-toolkit, aegis-framework" iso/packaging/aegis-files/debian/control
           grep -q "desktop/apps/filemanager" iso/packaging/aegis-files/debian/rules
           grep -q "aegis-files" iso/packaging/aegis-files/debian/rules
-          grep -q "aegis-framework" iso/packaging/aegis-files/debian/control
-          echo "aegis-files OK"
+          echo "packaging chain OK"
 
   packaging-debs:
-    name: debian packages that build today — aegis-icons + aegis-id
+    name: debian package chain — toolkit(Skia) → framework → files (+icons, id)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 70
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
@@ -113,23 +120,42 @@ jobs:
           submodules: recursive
 
       - name: build deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake qt6-base-dev qt6-declarative-dev file
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-quickcontrols2-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libsystemd-dev libpng-dev libjpeg-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
 
-      - name: build aegis-icons (.deb)
-        working-directory: iso/packaging/aegis-icons
+      - name: build aegis-toolkit (.deb, Skia fetched + compiled)
+        working-directory: iso/packaging/aegis-toolkit
         run: dpkg-buildpackage -us -uc -b
 
-      - name: build aegis-id (.deb)
-        working-directory: iso/packaging/aegis-id
+      - name: install aegis-toolkit
+        run: sudo dpkg -i iso/packaging/aegis-toolkit_*.deb
+
+      - name: build aegis-framework (.deb)
+        working-directory: iso/packaging/aegis-framework
         run: dpkg-buildpackage -us -uc -b
 
-      - name: artifacts exist + installable
+      - name: install aegis-framework
+        run: sudo dpkg -i iso/packaging/aegis-framework_*.deb
+
+      - name: build aegis-files (.deb, the unblocked one)
+        working-directory: iso/packaging/aegis-files
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: build aegis-icons + aegis-id (.debs)
+        run: |
+          (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
+          (cd iso/packaging/aegis-id && dpkg-buildpackage -us -uc -b)
+
+      - name: artifacts exist + installable + rebrand verified
         run: |
           ls -la iso/packaging/*.deb
-          sudo apt-get install -y ./iso/packaging/aegis-icons_*.deb ./iso/packaging/aegis-id_*.deb
+          sudo apt-get install -y ./iso/packaging/aegis-icons_*.deb ./iso/packaging/aegis-id_*.deb ./iso/packaging/aegis-files_*.deb
           test -d /usr/share/icons/Aegis
           test -x /usr/bin/aegis-id
-          echo "deb pipeline OK"
+          test -x /usr/bin/aegis-files
+          grep -q "Name=Aegis Files" /usr/share/applications/aegis-files.desktop
+          grep -q "Exec=aegis-files" /usr/share/applications/aegis-files.desktop
+          test -d /usr/lib/*/cmake/CutefishToolkit
+          echo "package chain OK"
 
   aegis-sync-os:
     name: aegis-sync-os — tests
@@ -160,8 +186,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: unit tests (crypto parity / helpers)
-        run: node --test services/aegis-id-portal/test/crypto.test.mjs services/aegis-id-portal/test/helpers.test.mjs
+      - name: unit tests (crypto parity / helpers / webauthn wire)
+        run: node --test services/aegis-id-portal/test/crypto.test.mjs services/aegis-id-portal/test/helpers.test.mjs services/aegis-id-portal/test/webauthn-wire.test.mjs
 
       - name: functions parse
         run: for f in $(find services/aegis-id-portal/functions -name '*.js'); do node --check "$f"; done
@@ -204,7 +230,6 @@ jobs:
         run: |
           sleep 8
           curl -sf https://aegis-id.pages.dev/ | grep -q "One ID."
-          curl -sf https://aegis-id.pages.dev/api/auth/google-status | grep -q '"configured":'
           test "$(curl -s -o /dev/null -w '%{http_code}' https://aegis-id.pages.dev/api/auth/me)" = "401"
 
   deploy-aegis-sync-os:

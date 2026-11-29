@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cutefish-framework
+Source: https://github.com/cutefishos/cutefish-framework
+
+Files: *
+Copyright: 2026 Reion Wong <reionwong@gmail.com>
+License: LGPL-3+
+ See desktop/framework/LICENSE; the full text ships with the source.
+
+Files: debian/*
+Copyright: 2026 Aegis OS <z@z.ai>
+License: MIT
+ Packaging logic for AEGIS OS (see docs/NOTICE.md).

@@ -1,7 +1,7 @@
 import { errResponse, json, normalizeEmail, readJson, requireString } from '../../lib/json.js';
 import { createSession } from '../../lib/session.js';
 import { loginOs, loginPrimary } from '../../lib/backends.js';
-import { saveLinkedTokens } from '../../lib/google.js';
+import { saveLinkedTokens } from '../../lib/linked.js';
 import { ApiError } from '../../lib/json.js';
 
 /**

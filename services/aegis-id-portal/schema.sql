@@ -3,9 +3,8 @@
 -- ACCOUNTS THEMSELVES live in the primary aegis-sync database (created via
 -- its public API — the portal is just a client of the primary backend, with
 -- NO direct binding to the browser/OS databases).
--- This DB holds only what the PORTAL owns: web sessions, the Google-links,
--- the server-held credentials for Google accounts (documented: server-
--- managed, not zero-knowledge), and WebAuthn passkeys.
+-- This DB holds only what the PORTAL owns: web sessions, the per-user
+-- linked refresh tokens, and WebAuthn passkeys.
 
 CREATE TABLE IF NOT EXISTS portal_sessions (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,17 +27,6 @@ CREATE TABLE IF NOT EXISTS linked_tokens (
   primary_refresh TEXT,                      -- portal-web device session on aegis-sync
   os_refresh      TEXT,                      -- portal-web device session on aegis-sync-os
   updated_at      INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS google_identities (
-  user_id       TEXT PRIMARY KEY,            -- same user_id as the primary backend
-  google_sub    TEXT NOT NULL UNIQUE,        -- stable Google subject id
-  email         TEXT NOT NULL,
-  -- server-held credential for Google accounts (random 32B, base64).
-  -- Used to mint sessions on the primary/OS backends; never exposed.
-  verifier_b64  TEXT NOT NULL,
-  vault_key_b64 TEXT NOT NULL,               -- server-managed vault (see docs)
-  created_at    INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS oauth_state (

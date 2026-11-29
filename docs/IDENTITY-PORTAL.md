@@ -1,11 +1,14 @@
 # Aegis ID — the central identity portal
 
 **https://aegis-id.pages.dev** — the clean web front door for the Aegis
-identity: create an account, sign in (password-derived verifier,
-**Google**, or a **passkey**), and manage profile, connections,
-passwords and settings for Aegis Browser, AEGIS OS and anything else
-connected. Source: [`services/aegis-id-portal/`](../services/aegis-id-portal/)
+identity: create an account, sign in (password-derived verifier or a
+**passkey**), and manage profile, connections, passwords and settings
+for Aegis Browser, AEGIS OS and anything else connected. Source:
+[`services/aegis-id-portal/`](../services/aegis-id-portal/)
 (Cloudflare Pages + Functions on the same account as the sync backends).
+The visual language is the Aegis Browser brand (the #070707 abyss,
+Montserrat, the Aegis glyph as theme-aware favicons) — per the owner's
+design edits, which live in the repo now.
 
 ## What it is
 
@@ -18,15 +21,17 @@ One account, usable everywhere, created here:
   The password never leaves the device; the portal forwards the derived
   material to the PRIMARY backend's public register API. The account
   that is created is the SAME account the browser and OS log into.
-- **Sign in** — three paths:
+- **Sign in** — two paths:
   1. email + password → verifier (identical protocol to the clients),
-  2. **Google** — OAuth (authorization code, confidential client). A
-     Google login either LINKS to the existing account with the same
-     email, or creates one with a SERVER-generated credential (see the
-     honest trade-off below),
-  3. **Passkey** — WebAuthn (@simplewebauthn). Works for Google-managed
-     accounts via the held verifier and for password accounts via the
-     refresh tokens the portal stored at their last password sign-in.
+  2. **Passkey** — WebAuthn (@simplewebauthn server + an in-repo wire
+     bridge, `public/lib/webauthn-wire.mjs`, that converts the JSON
+     dialect to `navigator.credentials` and back — unit-tested in Node;
+     the e2e path is proven against the live deployment by a software
+     virtual authenticator in `test/virtual-authenticator.mjs`). Sync
+     sessions for a passkey login come from `linked_tokens`: the refresh
+     tokens persisted at the account's last password sign-in.
+  (Google sign-in was REMOVED by owner decision, 2026-11-29 — the OAuth
+  endpoints, the google_identities table and all UI references are gone.)
 - **Manage** — profile (avatar + display name = OS-owned fields; email +
   username = browser-owned, read-only here), security (passkeys, password
   change with vault-key re-wrap, done client-side), **connections**
@@ -39,7 +44,7 @@ One account, usable everywhere, created here:
 | --- | --- |
 | Accounts, verifiers, wrapped vault keys, browser sync items | primary `aegis-sync` D1 (via its public API only) |
 | Avatar / display name, OS sync items | `aegis-sync-os` D1 (via its public API only) |
-| Portal sessions, Google links + server-held credentials, passkeys | `aegis-id-db` (this project's own D1) |
+| Portal sessions, per-user linked refresh tokens, passkeys | `aegis-id-db` (this project's own D1) |
 
 The portal has **no D1 binding to either sync database** — it is just a
 client of their public APIs, so the browser backend stays untouched and
@@ -49,31 +54,14 @@ the isolation guarantees from [`docs/SYNC-OS.md`](SYNC-OS.md) hold.
 
 - **Password accounts stay zero-knowledge**: the verifier exists only on
   the user's devices; the server keeps its SHA-256.
-- **Google accounts are server-managed** (like every OAuth-plus-vault
-  product): the portal generates their verifier and vault key and holds
-  them in `aegis-id-db` to mint sessions on the sync backends. Synced
-  vault DATA for Google accounts is therefore server-visible. The
-  register page and the dashboard say so.
 - **Portal sessions** are HttpOnly + Secure cookies, 14 days, stored
   hashed; sync refresh tokens live server-side per user
   (`linked_tokens`) so passkey logins work without the password.
 - **Rate limits**: the primary backend throttles by IP, and every portal
-  request shares one IP — the browser repo should raise
-  `login|ip`/`register|ip` limits as portal traffic grows (one-line
-  change there; the portal cannot do it).
-
-## Google sign-in activation (one-time, account owner)
-
-1. Google Cloud Console → create an **OAuth client ID** (Web application)
-   with redirect URI `https://aegis-id.pages.dev/api/auth/google/callback`.
-2. Set the project secrets:
-   ```bash
-   npx wrangler pages secret put GOOGLE_CLIENT_ID --project-name aegis-id
-   npx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name aegis-id
-   ```
-3. Done — `/api/auth/google-status` flips to `configured:true` and the
-   portal shows the Google button. Until then the button is hidden and
-   `/api/auth/google/start` returns a clean 503.
+  request shares one IP — this bit for real during round W107's smoke
+  (5 registrations / 15 min exhausted by back-to-back runs). The browser
+  repo should raise `login|ip`/`register|ip` limits as portal traffic
+  grows (one-line change there; the portal cannot do it).
 
 ## Development / ops
 

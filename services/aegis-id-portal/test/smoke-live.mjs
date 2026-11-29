@@ -2,7 +2,7 @@
 // Live smoke for the Aegis ID portal at https://aegis-id.pages.dev
 // Env: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, BROWSER_DB_ID
 import { randomBytes } from 'node:crypto';
-import { deriveCredentials, generateVaultKey, wrapVaultKey, bytesToB64 } from '../public/lib/aegis-crypto.mjs';
+import { deriveCredentials, generateVaultKey, wrapVaultKey, bytesToB64 } from '/home/z/my-project/work/AEGIS-OS/services/aegis-id-portal/public/lib/aegis-crypto.mjs';
 
 const BASE = 'https://aegis-id.pages.dev';
 const CF = 'https://api.cloudflare.com/client/v4';
@@ -50,12 +50,8 @@ const password = `smoke-pw-${randomBytes(8).toString('hex')}`;
 console.log('\n[1] static + unauthenticated');
 const page = await fetch(BASE + '/');
 check('portal HTML served', page.status === 200 && (await page.text()).includes('One ID.'));
-let r = await call('GET', '/api/auth/google-status');
-check('google-status: not configured (503-ready UI)', r.status === 200 && r.data.configured === false);
-r = await call('GET', '/api/auth/me');
+let r = await call('GET', '/api/auth/me');
 check('me without session → 401', r.status === 401);
-r = await call('GET', '/api/auth/google/start');
-check('google-start → 503 not configured', r.status === 503 && r.data?.error?.code === 'google_not_configured');
 r = await call('POST', '/api/auth/passkey/start', { email: null });
 check('passkey/start returns options', r.status === 200 && !!r.data.options?.challenge && !!r.data.challenge_id);
 
@@ -97,7 +93,7 @@ const oldCred = await deriveCredentials(password, saltB64, { algo: 'PBKDF2-SHA25
 const newCred = await deriveCredentials(newPassword, newSaltB64, { algo: 'PBKDF2-SHA256', iterations: 600000 });
 // unwrap the SAME vault key and re-wrap under the new credentials
 const login = await call('POST', '/api/auth/login', { email, verifier_b64: bytesToB64(oldCred.verifier) });
-const { unwrapVaultKey } = await import('../public/lib/aegis-crypto.mjs');
+const { unwrapVaultKey } = await import('/home/z/my-project/work/AEGIS-OS/services/aegis-id-portal/public/lib/aegis-crypto.mjs');
 const unwrappedKey = await unwrapVaultKey(Buffer.from(login.data.user.wrapped_vault_key_b64, 'base64'), login.data.user.vault_nonce_b64, oldCred.kek);
 const rewrapped = await wrapVaultKey(unwrappedKey, newCred.kek);
 r = await call('POST', '/api/account/password', {

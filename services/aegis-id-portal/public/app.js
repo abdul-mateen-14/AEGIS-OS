@@ -12,6 +12,12 @@ import {
   unwrapVaultKey,
   wrapVaultKey,
 } from './lib/aegis-crypto.mjs';
+import {
+  serializeAssertion,
+  serializeCreation,
+  toCreationOptions,
+  toRequestOptions,
+} from './lib/webauthn-wire.mjs';
 
 const $ = (id) => document.getElementById(id);
 const show = (el) => el.classList.remove('hidden');
@@ -47,17 +53,12 @@ function showDash() { hide($('view-auth')); show($('view-dash')); refreshMe(); }
 /* ── boot ───────────────────────────────────────── */
 
 (async function boot() {
-  const [me, gs] = await Promise.all([
-    api('/api/auth/me').catch(() => null),
-    api('/api/auth/google-status').catch(() => ({ configured: false })),
-  ]);
+  const me = await api('/api/auth/me').catch(() => null);
   if (me && !me.error) {
     showDash();
   } else {
     showAuth();
   }
-  if (gs.configured) show($('google-btn'));
-  else show($('google-note'));
 })();
 
 /* ── tabs ───────────────────────────────────────── */
@@ -126,10 +127,6 @@ $('form-up').addEventListener('submit', async (e) => {
   }
 });
 
-/* ── Google ─────────────────────────────────────── */
-
-$('google-btn').addEventListener('click', () => { window.location.href = '/api/auth/google/start'; });
-
 /* ── passkey sign-in ────────────────────────────── */
 
 $('passkey-btn').addEventListener('click', async () => {
@@ -137,8 +134,8 @@ $('passkey-btn').addEventListener('click', async () => {
   try {
     const email = $('in-email').value.trim().toLowerCase() || undefined;
     const { options, challenge_id } = await api('/api/auth/passkey/start', { body: { email: email || null } });
-    const assertion = await navigator.credentials.get({ publicKey: options });
-    const r = await api('/api/auth/passkey/finish', { body: { challenge_id, response: assertion } });
+    const assertion = await navigator.credentials.get({ publicKey: toRequestOptions(options) });
+    const r = await api('/api/auth/passkey/finish', { body: { challenge_id, response: serializeAssertion(assertion) } });
     if (r.ok) showDash();
   } catch (err) {
     authError(err.name === 'NotAllowedError' ? 'Passkey cancelled or not available.' : err.message);
@@ -166,11 +163,8 @@ function renderMe(me) {
   $('who-name').textContent = me.display_name || me.username || me.email;
   $('who-email').textContent = me.email;
   const flags = [
-    me.has_password ? ['password account', 'ok'] : null,
-    me.google_linked ? ['Google linked', 'ok'] : null,
-    me.google_managed ? ['server-managed vault'] : null,
+    me.has_password !== false ? ['password account', 'ok'] : null,
     me.sync_linked ? ['sync connected', 'ok'] : ['connect: sign in with password once'],
-    me.linked_only ? ['finish linking via password sign-in'] : null,
   ].filter(Boolean);
   $('who-flags').innerHTML = flags.map(([t, c]) => `<span class="flag ${c ?? ''}">${t}</span>`).join('');
 }
@@ -213,8 +207,8 @@ async function refreshPasskeys() {
 $('pk-add').addEventListener('click', async () => {
   try {
     const { options, challenge_id } = await api('/api/passkeys/register-start', { method: 'POST' });
-    const attestation = await navigator.credentials.create({ publicKey: options });
-    const r = await api('/api/passkeys/register-finish', { method: 'POST', body: { challenge_id, response: attestation } });
+    const attestation = await navigator.credentials.create({ publicKey: toCreationOptions(options) });
+    const r = await api('/api/passkeys/register-finish', { method: 'POST', body: { challenge_id, response: serializeCreation(attestation) } });
     if (r.ok) refreshPasskeys();
   } catch (err) { alert(err.name === 'NotAllowedError' ? 'Passkey cancelled.' : err.message); }
 });

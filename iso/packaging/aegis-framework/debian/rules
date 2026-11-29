@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+# Aegis Framework: builds against the installed aegis-toolkit CMake package.
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-framework
+
+override_dh_auto_build:
+	cmake -S ../../../desktop/framework -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-framework cmake --install $(BUILDDIR)
+
+override_dh_auto_test:
+	true

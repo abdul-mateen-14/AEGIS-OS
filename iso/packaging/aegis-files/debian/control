@@ -2,18 +2,15 @@ Source: aegis-files
 Section: x11
 Priority: optional
 Maintainer: Aegis OS <z@z.ai>
-# NOTE: the filemanager's real build also needs the cutefish toolkit
-# (CutefishToolkit / CutefishFiles), provided by the aegis-framework
-# package in the NEXT packaging round (desktop/framework submodule).
-# The deb build is gated on that landing; CI verifies this definition
-# and the rebrand rules until then.
-Build-Depends: debhelper-compat (= 13), cmake, pkg-config, qt6-base-dev, qt6-declarative-dev, qt6-svg-dev, zlib1g-dev, libbz2-dev
+# Builds against the installed aegis-toolkit + aegis-framework debs
+# (CutefishToolkit / CutefishFiles CMake packages land with them).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, aegis-framework, zlib1g-dev, libbz2-dev, libfuse3-dev, libarchive-dev, liblzma-dev, libmtp-dev, libssh-dev, libudev-dev, libicu-dev, libsmbclient-dev
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
 Package: aegis-files
 Architecture: amd64
-Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit, aegis-framework
 Description: Aegis Files — the file manager of AEGIS OS
  The adopted cutefish filemanager (see desktop/apps/filemanager,
  BSD-licensed upstream), rebranded at package time per the AEGIS

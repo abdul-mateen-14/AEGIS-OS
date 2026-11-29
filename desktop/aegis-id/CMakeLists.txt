@@ -5,10 +5,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+find_package(Qt6 REQUIRED COMPONENTS Quick Network)
 
 qt_add_executable(aegis-id
     src/main.cpp
+    src/kdf.cpp
+    src/backendservice.cpp
 )
 
 qt_add_resources(aegis-id "qml"
@@ -16,7 +18,12 @@ qt_add_resources(aegis-id "qml"
     FILES src/qml/Main.qml
 )
 
-target_link_libraries(aegis-id PRIVATE Qt6::Quick)
+target_link_libraries(aegis-id PRIVATE Qt6::Quick Qt6::Network)
 
 install(TARGETS aegis-id RUNTIME DESTINATION bin)
 install(FILES data/aegis-id.desktop DESTINATION share/applications)
+
+enable_testing()
+add_executable(test_kdf test/test_kdf.cpp src/kdf.cpp)
+target_link_libraries(test_kdf PRIVATE Qt6::Network)
+add_test(NAME kdf-vectors COMMAND test_kdf)

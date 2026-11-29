@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+# Aegis Toolkit: build the adopted cutefish toolkit (Skia fetched at the
+# pinned revision, compiled statically into the shared library).
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-toolkit
+
+override_dh_auto_build:
+	$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh
+	cmake -S ../../../desktop/toolkit -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-toolkit cmake --install $(BUILDDIR)
+
+override_dh_auto_test:
+	true

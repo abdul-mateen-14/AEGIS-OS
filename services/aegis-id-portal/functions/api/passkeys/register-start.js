@@ -9,9 +9,6 @@ import { generateRegistrationOptions } from '@simplewebauthn/server';
 export async function onRequestPost({ request, env }) {
   try {
     const session = await requireSession(env, request);
-    if (String(session.user_id).startsWith('google:')) {
-      return json({ error: { code: 'linked_only', message: 'Sign in with the account password once to enable passkeys.' } }, 409);
-    }
     const rpID = env.RP_ID ?? 'aegis-id.pages.dev';
 
     const existing = await env.IDDB.prepare('SELECT id, transports FROM passkeys WHERE user_id = ?').bind(session.user_id).all();

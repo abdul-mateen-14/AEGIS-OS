@@ -1,13 +1,11 @@
 import { ApiError, errResponse, json, readJson } from '../../../lib/json.js';
 import { createSession } from '../../../lib/session.js';
 import { verifyAuthenticationResponse } from '@simplewebauthn/server';
-import { mintTokensForGoogle } from '../../../lib/google.js';
 
 /**
  * POST /api/auth/passkey/finish — verifies the assertion and signs in.
- *   Google accounts  → server-held verifier mints sync sessions
- *   password accounts → linked_tokens (refresh tokens persisted at their
- *                       last password sign-in) mint sync sessions
+ * Sync sessions come from linked_tokens: the refresh tokens persisted at
+ * the account's last password sign-in (a passkey never sees a verifier).
  */
 export async function onRequestPost({ request, env }) {
   try {
@@ -52,23 +50,16 @@ export async function onRequestPost({ request, env }) {
     const email = cred.email;
     const userId = cred.user_id;
 
-    const { token, setCookie, sessionId } = await createSession(env, { userId, email, primaryRefresh: null, osRefresh: null, request });
+    const { setCookie, sessionId } = await createSession(env, { userId, email, primaryRefresh: null, osRefresh: null, request });
 
-    // Mint sync sessions for the real account behind this passkey:
-    //   Google-managed accounts → the held verifier mints both backends;
-    //   password accounts → refresh tokens persisted at their last password sign-in.
+    // Sync sessions from linked_tokens (persisted at the last password sign-in).
     let synced = false;
-    const googleRow = await env.IDDB.prepare('SELECT verifier_b64 FROM google_identities WHERE user_id = ?').bind(userId).first();
-    if (googleRow?.verifier_b64) {
-      synced = await mintTokensForGoogle(env, token, userId, email).catch(() => false);
-    } else {
-      const linked = await env.IDDB.prepare('SELECT primary_refresh, os_refresh FROM linked_tokens WHERE user_id = ?').bind(userId).first();
-      if (linked) {
-        synced = true;
-        await env.IDDB.prepare('UPDATE portal_sessions SET primary_refresh = ?, os_refresh = ? WHERE id = ?')
-          .bind(linked.primary_refresh, linked.os_refresh, sessionId)
-          .run();
-      }
+    const linked = await env.IDDB.prepare('SELECT primary_refresh, os_refresh FROM linked_tokens WHERE user_id = ?').bind(userId).first();
+    if (linked) {
+      synced = true;
+      await env.IDDB.prepare('UPDATE portal_sessions SET primary_refresh = ?, os_refresh = ? WHERE id = ?')
+        .bind(linked.primary_refresh, linked.os_refresh, sessionId)
+        .run();
     }
 
     return json({ ok: true, sync_linked: synced }, 200, { 'Set-Cookie': setCookie });

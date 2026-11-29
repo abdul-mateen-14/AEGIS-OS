@@ -1,0 +1,20 @@
+Source: aegis-toolkit
+Section: libs
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, git, python3, clang, libjxl-dev, libicu-dev, libfontconfig-dev, libfreetype-dev, libharfbuzz-dev, libegl-dev, libgles-dev, libwayland-dev, wayland-protocols, libxkbcommon-dev, libsystemd-dev, libpng-dev, libjpeg-dev, zlib1g-dev, libexpat1-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-toolkit
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: Aegis Toolkit — the shared C++ core of AEGIS OS
+ The adopted cutefish toolkit (desktop/toolkit submodule, LGPL upstream),
+ providing Cutefish::Toolkit: the rendering core over a statically linked
+ pinned Skia, Wayland protocol glue and shared utilities. Everything in
+ the Aegis desktop (framework, Files) is built against it. Rebrand-at-
+ package-time only; no source fork. Upstream: github.com/cutefishos/toolkit.
+ .
+ Skia is fetched at build time by scripts/fetch-skia.sh at the pinned
+ chrome/m156 revision and compiled with the system's FreeType/HarfBuzz/ICU.

@@ -4,7 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aegis ID — one identity for Aegis Browser, AEGIS OS and everything connected</title>
-  <meta name="description" content="Create your Aegis ID, sign in with Google or a passkey, and manage connections, passwords and settings for Aegis Browser and AEGIS OS.">
+  <meta name="description" content="Create your Aegis ID, sign in with a password or a passkey, and manage connections, passwords and settings for Aegis Browser and AEGIS OS.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <!-- theme-aware favicons, same system as the Aegis Browser landing page:
+       ink variants per browser theme + a PNG fallback for raster pipelines
+       (Chromium on Android cannot rasterize SVG favicons - PNG must ship). -->
+  <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/favicon-192.png">
+  <meta property="og:title" content="Aegis ID — one identity, everywhere">
+  <meta property="og:description" content="The identity hub of the Aegis ecosystem: browser, OS, and everything connected.">
+  <meta property="og:image" content="https://aegis-id.pages.dev/favicon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -12,7 +28,7 @@
 
   <header class="top">
     <div class="brand">
-      <div class="mark">A</div>
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 108 108" width="24" height="24" role="img" aria-label="Aegis"><path fill="#FFFFFF" fill-rule="evenodd" transform="translate(-17.5,-17.55) scale(1.327)" d="M53.91,23.99 L 23.00,83.92 L 68.98,83.92 L 56.58,57.92 L 62.52,46.21 L 80.95,83.92 L 84.83,83.92 L 63.04,41.64 L 48.49,70.49 L 36.35,70.49 L 56.93,30.19 Z M26.10,82.29 L 31.18,72.21 L 61.49,72.21 L 66.40,82.29 Z"/></svg></div>
       <div class="name">Aegis&nbsp;ID <span class="tag">central identity</span></div>
     </div>
     <nav class="top-links">
@@ -32,10 +48,6 @@
         <button id="tab-up" class="tab" role="tab">Create account</button>
       </div>
 
-      <button id="google-btn" class="btn google hidden">
-        <span class="g" aria-hidden="true">G</span> Continue with Google
-      </button>
-      <div id="google-note" class="note hidden">Google sign-in isn’t configured on this deployment yet.</div>
 
       <div class="or"><span>or with email</span></div>
 

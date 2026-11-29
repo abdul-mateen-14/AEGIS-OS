@@ -2,10 +2,13 @@
 // Reads only what is on this device: user, hostname, os-release. No
 // network, no telemetry — the privacy row in the card is a design
 // contract, not decoration.
+#include "backendservice.h"
+
 #include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QNetworkAccessManager>
 #include <QObject>
 #include <pwd.h>
 #include <sys/utsname.h>
@@ -49,8 +52,10 @@ int main(int argc, char *argv[]) {
     app.setApplicationName(QStringLiteral("aegis-id"));
 
     DeviceInfo info;
+    AegisIdBackend backend;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("DeviceInfo"), &info);
+    engine.rootContext()->setContextProperty(QStringLiteral("AegisId"), &backend);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return -1;

@@ -1,0 +1,8 @@
+aegis-toolkit (0.1.0) stable; urgency=medium
+
+  * First packaging of the adopted cutefish toolkit as Aegis Toolkit.
+  * Ships the shared library, public headers and the CutefishToolkit
+    CMake package config that aegis-framework and aegis-files build
+    against. Skia fetched + compiled at the pinned revision.
+
+ -- Aegis OS <z@z.ai>  Sat, 29 Nov 2026 11:30:00 +0000

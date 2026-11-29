@@ -2,8 +2,6 @@
 // directly — it talks to their public APIs like any other Aegis client:
 //   primary (aegis-sync)  — accounts, browser sessions/devices (browser-owned)
 //   OS      (aegis-sync-os) — OS identity fields (avatar/display) + os devices
-// For Google accounts the portal mints sessions server-side using the
-// server-held verifier stored in the google_identities table.
 
 import { ApiError } from './json.js';
 

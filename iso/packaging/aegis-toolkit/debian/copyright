@@ -1,0 +1,14 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cutefish-toolkit
+Source: https://github.com/cutefishos/toolkit
+
+Files: *
+Copyright: 2026 Reion Wong <reionwong@gmail.com>
+License: LGPL-3+
+ The toolkit is distributed under the terms in
+ desktop/toolkit/LICENSE (LGPL); the full text ships with the source.
+
+Files: debian/*
+Copyright: 2026 Aegis OS <z@z.ai>
+License: MIT
+ Packaging logic for AEGIS OS (see docs/NOTICE.md).

@@ -1,0 +1,17 @@
+Source: aegis-framework
+Section: libs
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libicu-dev, libpng-dev, qt6-base-dev, qt6-declarative-dev, qt6-quickcontrols2-dev, qt6-svg-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-framework
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-toolkit
+Description: Aegis Framework — the client + files libraries of AEGIS OS
+ The adopted cutefish framework (desktop/framework submodule, LGPL
+ upstream): CutefishClients (appearance/settings client libraries),
+ CutefishFiles (the Files daemon library: mounts, previews) and
+ CutefishPdf, exported as CMake packages that the Aegis apps build
+ against. Upstream: github.com/cutefishos/cutefish-framework.
