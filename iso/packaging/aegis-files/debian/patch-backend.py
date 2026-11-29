@@ -88,12 +88,13 @@ if not cpp.exists() or "Backend::makeLink" not in cpp.read_text():
     cpp.write_text(CPP)
 
 cm = cmake.read_text()
+changed = False
 if "mountd/backend.cpp" not in cm:
     # insert into the mountd-core target's source list
-    cm2, n = re.subn(r"(\n    mountd/smbbackend\.cpp\n)", r"\1    mountd/backend.cpp\n", cm, count=1)
+    cm, n = re.subn(r"(\n    mountd/smbbackend\.cpp\n)", r"\1    mountd/backend.cpp\n", cm, count=1)
     if n != 1:
         sys.exit("patch-backend: mountd/smbbackend.cpp source line not found in CMakeLists.txt")
-    cmake.write_text(cm2)
+    changed = True
 
 # Force the linker to pull backend.cpp.o out of libmountd-core.a: after the
 # dtor moved out-of-line, subclass objects that override the dtor may hold the
@@ -102,13 +103,21 @@ if "mountd/backend.cpp" not in cm:
 # pulling the member resolves ALL of its symbols). Itanium-ABI mangled name of
 # the complete-object destructor `Backend::~Backend()`.
 if "-Wl,-u,_ZN7BackendD1Ev" not in cm:
-    cm2, n = re.subn(
+    cm, n = re.subn(
         r"(target_include_directories\(mountd-core PUBLIC mountd\)\n)",
         r'\1target_link_options(mountd-core INTERFACE "-Wl,-u,_ZN7BackendD1Ev")\n',
         cm, count=1,
     )
     if n != 1:
         sys.exit("patch-backend: mountd-core include-directories anchor not found in CMakeLists.txt")
-    cmake.write_text(cm2)
+    changed = True
+
+# BOTH edits compose on the same string — the -u write must not clobber the
+# source-list insertion (that exact bug shipped once: on a fresh CI checkout
+# the single run left the -u flag but silently dropped backend.cpp).
+if changed:
+    if "mountd/backend.cpp" not in cm or "-Wl,-u,_ZN7BackendD1Ev" not in cm:
+        sys.exit("patch-backend: composed CMakeLists lost an edit — refusing to write")
+    cmake.write_text(cm)
 
 print("patch-backend: ok")
