@@ -3,12 +3,13 @@
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
 #include <QPasswordDigestor>
+#include <QString>
 
 namespace AegisKdf {
 
 QByteArray masterKey(const QString &password, const QByteArray &salt, int iterations)
 {
-    return QPasswordDigestor::deriveKeyPbkdf2Sha256(QCryptographicHash::Sha256,
+    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256,
                                                     password.toUtf8(), salt,
                                                     iterations, 32);
 }
@@ -26,7 +27,7 @@ QByteArray verifier(const QString &password, const QByteArray &saltB64, int iter
     const QByteArray salt = QByteArray::fromBase64(saltB64);
     const QByteArray master = masterKey(password, salt, iterations);
     const QByteArray authKey = hkdfSha256(master, QByteArrayLiteral("aegis-auth-v1"));
-    return QPasswordDigestor::deriveKeyPbkdf2Sha256(QCryptographicHash::Sha256,
+    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256,
                                                     authKey, QByteArrayLiteral("aegis-verifier-v1"),
                                                     100000, 32);
 }
