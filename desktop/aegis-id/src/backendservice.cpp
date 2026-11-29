@@ -10,8 +10,6 @@
 #include <QStandardPaths>
 #include <QUrl>
 
-static const char *kDeviceId = "aegis-id-card";
-
 static QJsonObject bodyOf(QNetworkReply *reply)
 {
     return QJsonDocument::fromJson(reply->readAll()).object();
@@ -170,7 +168,7 @@ void AegisIdBackend::signIn(const QString &emailIn, const QString &password)
              { { QStringLiteral("email"), mail },
                { QStringLiteral("verifier_b64"), QString::fromUtf8(b64(verifier)) },
                { QStringLiteral("device"),
-                 QJsonObject{ { QStringLiteral("id"), QStringLiteral(kDeviceId) },
+                 QJsonObject{ { QStringLiteral("id"), QStringLiteral("aegis-id-card") },
                               { QStringLiteral("name"), tr("Aegis ID card") },
                               { QStringLiteral("platform"), QStringLiteral("linux") } } } },
              [this, mail, password, saltB64, iterations](QJsonObject data) {
