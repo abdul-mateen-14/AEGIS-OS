@@ -95,4 +95,20 @@ if "mountd/backend.cpp" not in cm:
         sys.exit("patch-backend: mountd/smbbackend.cpp source line not found in CMakeLists.txt")
     cmake.write_text(cm2)
 
+# Force the linker to pull backend.cpp.o out of libmountd-core.a: after the
+# dtor moved out-of-line, subclass objects that override the dtor may hold the
+# only references to Backend's other virtuals, and a single-pass archive scan
+# can miss the member entirely (-Wl,-u creates the strong reference up front;
+# pulling the member resolves ALL of its symbols). Itanium-ABI mangled name of
+# the complete-object destructor `Backend::~Backend()`.
+if "-Wl,-u,_ZN7BackendD1Ev" not in cm:
+    cm2, n = re.subn(
+        r"(target_include_directories\(mountd-core PUBLIC mountd\)\n)",
+        r'\1target_link_options(mountd-core INTERFACE "-Wl,-u,_ZN7BackendD1Ev")\n',
+        cm, count=1,
+    )
+    if n != 1:
+        sys.exit("patch-backend: mountd-core include-directories anchor not found in CMakeLists.txt")
+    cmake.write_text(cm2)
+
 print("patch-backend: ok")
