@@ -71,7 +71,7 @@ export async function withBackend(env, sessionRow, kind, fn) {
   const rotate = async () => {
     const fresh = kind === 'os' ? await refreshOs(env, sessionRow[refreshCol]) : await refreshPrimary(env, sessionRow[refreshCol]);
     sessionRow[refreshCol] = fresh.refresh_token; // in-memory, for consecutive calls on the same row
-    if (sessionRow.id) await persistRefresh(env, sessionRow.id, refreshCol, fresh.refresh_token);
+    if (sessionRow.id) await persistRefresh(env, sessionRow, refreshCol, fresh.refresh_token);
     return fresh.access_token;
   };
   let token = await rotate();
@@ -86,8 +86,15 @@ export async function withBackend(env, sessionRow, kind, fn) {
   }
 }
 
-export async function persistRefresh(env, sessionId, col, value) {
-  await env.IDDB.prepare(`UPDATE portal_sessions SET ${col} = ? WHERE id = ?`).bind(value, sessionId).run();
+export async function persistRefresh(env, session, col, value) {
+  const stmts = [env.IDDB.prepare(`UPDATE portal_sessions SET ${col} = ? WHERE id = ?`).bind(value, session.id)];
+  // Refresh tokens are SINGLE-USE on the backends: every rotation invalidates
+  // the value stored in linked_tokens, which passkey-only logins need to mint
+  // their sync sessions. Keep it current or those logins inherit a dead token.
+  if (session.user_id) {
+    stmts.push(env.IDDB.prepare(`UPDATE linked_tokens SET ${col} = ? WHERE user_id = ?`).bind(value, session.user_id));
+  }
+  await env.IDDB.batch(stmts);
 }
 
 export { PORTAL_DEVICE };

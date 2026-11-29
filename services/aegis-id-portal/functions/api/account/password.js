@@ -59,7 +59,7 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({ email, verifier_b64: newVerifier, device: { id: 'aegis-id-portal-web', name: 'Aegis ID (web)', platform: 'other' } }),
     }).then((r) => r.json());
 
-    await persistRefresh(env, session.id, 'primary_refresh', login.refresh_token ?? null);
+    await persistRefresh(env, session, 'primary_refresh', login.refresh_token ?? null);
     return json({ ok: true, note: 'Other devices must sign in again with the new password.' });
   } catch (e) {
     return errResponse(e);

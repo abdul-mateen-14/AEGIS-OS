@@ -46,9 +46,31 @@ function avatarStyle(url, letter) {
   el.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : 'none';
 }
 
+/* ── the vault key lives ONLY in this tab's memory (zero-knowledge):
+   derived client-side at password sign-in / unlock, used to decrypt
+   the Passwords view client-side. Passkey-only sessions never have it. */
+let vaultKey = null;
+
+/* dashboard tabs */
+const DASH_TABS = ['overview', 'passwords', 'activity'];
+function showPane(name) {
+  for (const t of DASH_TABS) {
+    $(`dtab-${t}`).classList.toggle('active', t === name);
+    $(`pane-${t}`).classList.toggle('hidden', t !== name);
+  }
+  if (name === 'passwords') loadPasswords();
+  if (name === 'activity') loadActivity();
+}
+DASH_TABS.forEach((t) => $(`dtab-${t}`).addEventListener('click', () => showPane(t)));
+
 /* ── view switching ─────────────────────────────── */
 
-function showAuth() { show($('view-auth')); hide($('view-dash')); }
+function showAuth() {
+  show($('view-auth')); hide($('view-dash'));
+  // always land on the SIGN-IN tab — after logout the register tab must not linger
+  $('tab-in').classList.add('active'); $('tab-up').classList.remove('active');
+  show($('form-in')); hide($('form-up')); clearAuthMsgs();
+}
 function showDash() { hide($('view-auth')); show($('view-dash')); refreshMe(); }
 
 /* ── boot ───────────────────────────────────────── */
@@ -127,7 +149,10 @@ $('form-up').addEventListener('submit', async (e) => {
         kdf: DEFAULT_KDF,
       },
     });
-    if (r.ok) showDash();
+    if (r.ok) {
+      vaultKey = freshVaultKey; // the new vault key is already in this tab's memory
+      showDash();
+    }
   } catch (err) {
     hide($('auth-status'));
     authError(err.message);

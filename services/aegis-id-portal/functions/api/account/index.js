@@ -1,6 +1,6 @@
 import { ApiError, errResponse, json, readJson } from '../../lib/json.js';
 import { destroyCookie, requireSession } from '../../lib/session.js';
-import { deleteOnOs, deleteOnPrimary, withBackend } from '../../lib/backends.js';
+import { deleteOnOs, deleteOnPrimary, loginOs, loginPrimary, withBackend } from '../../lib/backends.js';
 
 
 /**
@@ -29,10 +29,23 @@ export async function onRequestDelete({ request, env }) {
     if (realUserId && verifier) {
       // withBackend mints an ACCESS token from the stored refresh (rotating
       // it) — a raw refresh token as Bearer would be rejected by the backend.
-      await withBackend(env, session, 'primary', (token) => deleteOnPrimary(env, verifier, token));
+      // If every stored refresh is dead (rotated away elsewhere), the verifier
+      // itself is proof of identity: fall back to a fresh backend login.
+      try {
+        await withBackend(env, session, 'primary', (token) => deleteOnPrimary(env, verifier, token));
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+        const fresh = await loginPrimary(env, verifier, session.email);
+        await deleteOnPrimary(env, verifier, fresh.access_token);
+      }
     }
-    if (realUserId && session.os_refresh) {
-      await withBackend(env, session, 'os', (token) => deleteOnOs(env, token)).catch(() => {});
+    if (realUserId && (session.os_refresh || verifier)) {
+      await withBackend(env, session, 'os', (token) => deleteOnOs(env, token)).catch(async (e) => {
+        if (verifier) {
+          const fresh = await loginOs(env, verifier, session.email);
+          await deleteOnOs(env, fresh.access_token).catch(() => {});
+        }
+      });
     }
 
     // Portal rows: sessions, passkeys, linked tokens.
