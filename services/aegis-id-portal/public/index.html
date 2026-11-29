@@ -88,7 +88,13 @@
         <button id="logout" class="btn ghost small">Sign out</button>
       </div>
 
-      <div class="grid">
+      <nav class="tabs dash-tabs" role="tablist">
+        <button id="dtab-overview" class="tab active" role="tab">Overview</button>
+        <button id="dtab-passwords" class="tab" role="tab">Passwords</button>
+        <button id="dtab-activity" class="tab" role="tab">Login activity</button>
+      </nav>
+
+      <div id="pane-overview" class="grid">
         <div class="card">
           <h3>Profile</h3>
           <p class="dim small">Username and email come from your account (shared with the browser). Avatar and display name are managed here.</p>
@@ -138,6 +144,34 @@
             <button class="btn danger-btn" type="submit">Delete my Aegis ID permanently</button>
           </form>
           <button id="del-toggle" class="btn ghost small">Delete account…</button>
+        </div>
+      </div>
+
+      <div id="pane-passwords" class="hidden">
+        <div class="card wide">
+          <h3>Passwords from Aegis Browser</h3>
+          <p class="dim small">End-to-end encrypted. They are decrypted <b>on this device</b> with your vault key — which only exists after a password sign-in. A passkey-only session cannot read them; unlock with your password below.</p>
+          <form id="form-unlock" class="form hidden">
+            <label>Aegis ID password <input id="unlock-pass" type="password" autocomplete="current-password" required></label>
+            <button class="btn primary small" type="submit">Unlock</button>
+          </form>
+          <div id="vault-msg" class="dim small hidden"></div>
+          <ul id="pw-items" class="list"></ul>
+          <div id="pw-count" class="dim small"></div>
+        </div>
+      </div>
+
+      <div id="pane-activity" class="hidden">
+        <div class="card wide">
+          <h3>Portal sessions</h3>
+          <p class="dim small">Browsers signed into aegis-id.pages.dev. Revoke any you do not recognize — revoking the current one signs you out.</p>
+          <ul id="act-sessions" class="list"></ul>
+          <hr>
+          <h3>Aegis Browser devices</h3>
+          <ul id="act-browser" class="list"></ul>
+          <hr>
+          <h3>AEGIS OS devices</h3>
+          <ul id="act-os" class="list"></ul>
         </div>
       </div>
     </section>

@@ -2,10 +2,12 @@
 // Live smoke for the Aegis ID portal at https://aegis-id.pages.dev
 // Env: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, BROWSER_DB_ID
 import { randomBytes } from 'node:crypto';
-import { deriveCredentials, generateVaultKey, wrapVaultKey, bytesToB64 } from '../public/lib/aegis-crypto.mjs';
+import { decryptItem, deriveCredentials, encryptItem, generateVaultKey, unwrapVaultKey, wrapVaultKey, b64ToBytes, bytesToB64 } from '../public/lib/aegis-crypto.mjs';
 import { VirtualAuthenticator } from './virtual-authenticator.mjs';
+import { serializeAssertion, serializeCreation } from '../public/lib/webauthn-wire.mjs';
 
 const BASE = 'https://aegis-id.pages.dev';
+const PRIMARY = 'https://aegis-sync.abdulmateen14.workers.dev';
 const CF = 'https://api.cloudflare.com/client/v4';
 const ACC = process.env.CLOUDFLARE_ACCOUNT_ID;
 const TOK = process.env.CLOUDFLARE_API_TOKEN;
@@ -133,7 +135,7 @@ const authn = new VirtualAuthenticator({ rpId: 'aegis-id.pages.dev', origin: 'ht
 r = await call('POST', '/api/passkeys/register-start', {});
 check('passkey registration options', r.status === 200 && !!r.data.options?.challenge, JSON.stringify(r.data));
 const attestation = await authn.register(r.data.options.challenge);
-r = await call('POST', '/api/passkeys/register-finish', { challenge_id: r.data.challenge_id, response: attestation });
+r = await call('POST', '/api/passkeys/register-finish', { challenge_id: r.data.challenge_id, response: serializeCreation(attestation) });
 check('passkey registered (server-verified)', r.status === 200 && r.data.ok === true, JSON.stringify(r.data));
 r = await call('GET', '/api/passkeys');
 check('passkey listed', r.status === 200 && (r.data.passkeys?.length ?? 0) === 1);
@@ -144,7 +146,7 @@ cookie = null;
 r = await call('POST', '/api/auth/passkey/start', { email });
 check('passkey login options scoped to email', r.status === 200 && (r.data.options.allowCredentials?.length ?? 0) === 1, JSON.stringify(r.data));
 const assertion = await authn.authenticate(credId, r.data.options.challenge);
-r = await call('POST', '/api/auth/passkey/finish', { challenge_id: r.data.challenge_id, response: assertion });
+r = await call('POST', '/api/auth/passkey/finish', { challenge_id: r.data.challenge_id, response: serializeAssertion(assertion) });
 check('passkey login ok + sync minted', r.status === 200 && r.data.ok === true && r.data.sync_linked === true, JSON.stringify(r.data));
 r = await call('GET', '/api/auth/me');
 check('me after passkey login', r.status === 200 && r.data.email === email && r.data.sync_linked === true, JSON.stringify(r.data));

@@ -28,7 +28,9 @@ export async function onRequestPost({ request, env }) {
     if (!cred) throw new ApiError(401, 'unauthorized', 'Unknown passkey');
     if (row.email && cred.email !== row.email) throw new ApiError(401, 'unauthorized', 'Passkey does not belong to this account');
 
-    const verification = await verifyAuthenticationResponse({
+    let verification;
+    try {
+    verification = await verifyAuthenticationResponse({
       response: assertion,
       expectedChallenge: row.challenge,
       expectedOrigin: origin,
@@ -41,6 +43,11 @@ export async function onRequestPost({ request, env }) {
       },
       requireUserVerification: false,
     });
+    } catch (err) {
+      // Client-format problems are the CALLER's bug — say so precisely, never a raw 500.
+      console.error(`webauthn verify failed: ${err?.message ?? err}`);
+      throw new ApiError(400, 'invalid_request', `WebAuthn verification failed: ${err?.message ?? 'malformed response'}`);
+    }
     if (!verification.verified) throw new ApiError(401, 'unauthorized', 'Passkey verification failed');
 
     await env.IDDB.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?')

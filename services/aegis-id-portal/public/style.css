@@ -178,3 +178,11 @@ footer.foot { text-align: center; padding: 18px; font-size: 0.8em; }
   .mark { width: 34px; height: 34px; font-size: 18px; }
   .btn.small { width: 100%; }
 }
+
+/* dashboard tabs + vault rows */
+.dash-tabs { margin: 4px 0 14px; }
+.pw-item { display: block; }
+.pw-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.pw-secret { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.pw-secret code { font-size: 0.92em; letter-spacing: 1px; overflow-wrap: anywhere; }
+.btn.tiny { padding: 2px 8px; font-size: 0.78em; border-radius: 8px; }

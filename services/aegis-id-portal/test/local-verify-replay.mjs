@@ -3,6 +3,7 @@
 // authenticator + the SAME @simplewebauthn calls the portal makes.
 import { verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { VirtualAuthenticator } from '/home/z/my-project/work/AEGIS-OS/services/aegis-id-portal/test/virtual-authenticator.mjs';
+import { serializeAssertion, serializeCreation } from '../public/lib/webauthn-wire.mjs';
 
 const RP = 'aegis-id.pages.dev';
 const ORIGIN = 'https://aegis-id.pages.dev';
@@ -12,7 +13,7 @@ const authn = new VirtualAuthenticator({ rpId: RP, origin: ORIGIN });
 const regChallenge = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const attestation = await authn.register(regChallenge);
 const reg = await verifyRegistrationResponse({
-  response: attestation,
+  response: serializeCreation(attestation),
   expectedChallenge: regChallenge,
   expectedOrigin: ORIGIN,
   expectedRPID: RP,
@@ -32,7 +33,7 @@ const loginChallenge = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const assertion = await authn.authenticate(cred.id, loginChallenge);
 try {
   const result = await verifyAuthenticationResponse({
-    response: assertion,
+    response: serializeAssertion(assertion),
     expectedChallenge: loginChallenge,
     expectedOrigin: ORIGIN,
     expectedRPID: RP,

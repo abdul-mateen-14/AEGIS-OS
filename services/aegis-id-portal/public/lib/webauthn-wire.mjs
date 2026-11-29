@@ -27,7 +27,7 @@ export function toRequestOptions(o) {
     rpId: o.rpId,
     timeout: o.timeout,
     userVerification: o.userVerification,
-    allowCredentials: (o.allowCredentials ?? []).map((c) => ({ id: b64uToBuf(c.id), transports: c.transports })),
+    allowCredentials: (o.allowCredentials ?? []).map((c) => ({ type: 'public-key', id: b64uToBuf(c.id), transports: c.transports })),
   };
 }
 
@@ -40,7 +40,7 @@ export function toCreationOptions(o) {
     pubKeyCredParams: o.pubKeyCredParams,
     timeout: o.timeout,
     attestation: o.attestation,
-    excludeCredentials: (o.excludeCredentials ?? []).map((c) => ({ id: b64uToBuf(c.id), transports: c.transports })),
+    excludeCredentials: (o.excludeCredentials ?? []).map((c) => ({ type: 'public-key', id: b64uToBuf(c.id), transports: c.transports })),
     authenticatorSelection: o.authenticatorSelection,
   };
 }

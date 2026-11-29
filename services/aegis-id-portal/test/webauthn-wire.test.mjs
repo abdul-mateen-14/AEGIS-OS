@@ -62,6 +62,7 @@ test('toCreationOptions: user.id becomes a buffer, selection passes through', ()
   assert.ok(o.user.id instanceof ArrayBuffer);
   assert.deepEqual(o.pubKeyCredParams, [{ type: 'public-key', alg: -7 }]);
   assert.ok(o.excludeCredentials[0].id instanceof ArrayBuffer);
+  assert.equal(o.excludeCredentials[0].type, 'public-key', 'descriptor requires type');
   assert.deepEqual(o.authenticatorSelection, { residentKey: 'preferred', userVerification: 'preferred' });
 });
 

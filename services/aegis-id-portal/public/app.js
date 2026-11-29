@@ -12,6 +12,7 @@ import {
   unwrapVaultKey,
   wrapVaultKey,
 } from './lib/aegis-crypto.mjs';
+import { decryptItem } from './lib/aegis-crypto.mjs';
 import {
   serializeAssertion,
   serializeCreation,
@@ -82,10 +83,17 @@ $('form-in').addEventListener('submit', async (e) => {
     const kdf = await api(`/api/auth/kdf-params?email=${encodeURIComponent(email)}`).catch(() => ({ kdf: DEFAULT_KDF }));
     const salt = kdf.kdf_salt_b64;
     if (!salt) throw new Error('Cannot look up this account right now.');
-    const { verifier } = await deriveCredentials($('in-pass').value, salt, kdf.kdf ?? DEFAULT_KDF);
+    const password = $('in-pass').value;
+    const { verifier, kek } = await deriveCredentials(password, salt, kdf.kdf ?? DEFAULT_KDF);
     hide($('auth-status'));
     const r = await api('/api/auth/login', { body: { email, verifier_b64: bytesToB64(verifier) } });
-    if (r.ok) showDash();
+    if (r.ok) {
+      // unwrap the vault key on this device (memory only)
+      vaultKey = r.user?.wrapped_vault_key_b64
+        ? await unwrapVaultKey(b64ToBytes(r.user.wrapped_vault_key_b64), r.user.vault_nonce_b64, kek).catch(() => null)
+        : null;
+      showDash();
+    }
   } catch (err) {
     hide($('auth-status'));
     authError(err.message);
@@ -104,7 +112,8 @@ $('form-up').addEventListener('submit', async (e) => {
     const password = $('up-pass').value;
     const saltB64 = bytesToB64(crypto.getRandomValues(new Uint8Array(16)));
     const { verifier, kek } = await deriveCredentials(password, saltB64, DEFAULT_KDF);
-    const { wrapped, nonce } = await wrapVaultKey(generateVaultKey(), kek);
+    const freshVaultKey = generateVaultKey();
+    const { wrapped, nonce } = await wrapVaultKey(freshVaultKey, kek);
     hide($('auth-status'));
     authStatus('Creating your Aegis ID…');
     const r = await api('/api/auth/register', {
@@ -231,7 +240,7 @@ $('form-pw').addEventListener('submit', async (e) => {
     // other device can still decrypt the synced data with the new password.
     const me = await api('/api/auth/me');
     const login = await api('/api/auth/login', { body: { email: me.email, verifier_b64: bytesToB64(oldCred.verifier) } });
-    const vaultKey = await unwrapVaultKey(b64ToBytes(login.user.wrapped_vault_key_b64), login.user.vault_nonce_b64, oldCred.kek);
+    vaultKey = await unwrapVaultKey(b64ToBytes(login.user.wrapped_vault_key_b64), login.user.vault_nonce_b64, oldCred.kek); // same key, re-held (it gets re-wrapped under the new KEK below)
     const rewrapped = await wrapVaultKey(vaultKey, newCred.kek);
     const r = await api('/api/account/password', {
       body: {
@@ -290,3 +299,133 @@ $('form-del').addEventListener('submit', async (e) => {
     if (r.ok) showAuth();
   } catch (err) { alert(err.message); }
 });
+
+/* ── passwords view (client-side decryption) ────── */
+
+function fmtTime(sec) {
+  return sec ? new Date(sec * 1000).toLocaleString() : '';
+}
+
+async function loadPasswords() {
+  const msg = $('vault-msg');
+  const list = $('pw-items');
+  list.innerHTML = '';
+  if (!vaultKey) {
+    $('form-unlock').classList.remove('hidden');
+    msg.textContent = 'Locked — enter your Aegis ID password to decrypt on this device.';
+    msg.classList.remove('hidden');
+    return;
+  }
+  $('form-unlock').classList.add('hidden');
+  msg.classList.add('hidden');
+  let data;
+  try {
+    data = await api('/api/vault/items?types=password');
+  } catch (err) {
+    msg.textContent = err.status === 409
+      ? 'No browser sync session yet — sign in with your password once to connect.'
+      : `Could not load the vault: ${err.message}`;
+    msg.classList.remove('hidden');
+    return;
+  }
+  const rows = (data.items ?? []).filter((r) => !r.deleted);
+  let shown = 0;
+  for (const row of rows) {
+    let plain = null;
+    try { plain = await decryptItem(vaultKey, row); } catch { /* wrong key or foreign item */ }
+    const li = document.createElement('li');
+    li.className = 'pw-item';
+    if (!plain || typeof plain !== 'object') {
+      li.innerHTML = `<span><b>${escapeHtml(row.item_key)}</b> <span class="dim">· encrypted for another device/key</span></span>`;
+    } else {
+      shown += 1;
+      const title = plain.title || plain.url || plain.host || row.item_key;
+      const meta = [plain.url || plain.host, plain.username, plain.login].filter(Boolean).map(escapeHtml);
+      const secretFields = Object.entries(plain).filter(([k]) => /pass|secret|token|otp/i.test(k));
+      const secretHtml = secretFields.map(([k, v]) => `
+        <div class="pw-secret"><span class="dim">${escapeHtml(k)}:</span>
+          <code data-masked="${escapeHtml(String(v ?? ''))}">••••••••••••</code>
+          <button class="btn ghost tiny" data-reveal>reveal</button>
+          <button class="btn ghost tiny" data-copy="${escapeHtml(k)}">copy</button>
+        </div>`).join('');
+      li.innerHTML = `<div class="pw-head"><b>${escapeHtml(String(title))}</b>
+          <span class="dim small">· ${fmtTime(row.updated_at)}</span></div>
+        ${meta.length ? `<div class="dim small">${meta.join(' · ')}</div>` : ''}
+        ${secretHtml}`;
+      li.querySelectorAll('[data-reveal]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const code = li.querySelector('code[data-masked]');
+          if (code.dataset.shown === '1') {
+            code.textContent = '••••••••••••'; code.dataset.shown = '0'; b.textContent = 'reveal';
+          } else {
+            code.textContent = code.dataset.masked; code.dataset.shown = '1'; b.textContent = 'hide';
+          }
+        }));
+      li.querySelectorAll('[data-copy]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const k = b.dataset.copy;
+          const v = secretFields.find(([sk]) => sk === k)?.[1] ?? '';
+          await navigator.clipboard.writeText(String(v ?? '')).catch(() => {});
+          b.textContent = 'copied';
+          setTimeout(() => { b.textContent = 'copy'; }, 1200);
+        }));
+    }
+    list.appendChild(li);
+  }
+  $('pw-count').textContent = rows.length ? `${shown} of ${rows.length} items decrypted on this device` : 'No passwords synced yet — save one in Aegis Browser and it appears here encrypted.';
+}
+
+function escapeHtml(str) {
+  return String(str).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+/* unlock: a fresh password sign-in just to re-derive the KEK client-side */
+$('form-unlock').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('vault-msg');
+  try {
+    const email = $('who-email').textContent.trim();
+    const kdf = await api(`/api/auth/kdf-params?email=${encodeURIComponent(email)}`).catch(() => ({ kdf: DEFAULT_KDF }));
+    const { verifier, kek } = await deriveCredentials($('unlock-pass').value, kdf.kdf_salt_b64, kdf.kdf ?? DEFAULT_KDF);
+    const r = await api('/api/auth/login', { body: { email, verifier_b64: bytesToB64(verifier) } });
+    if (!r.ok) throw new Error(r.error?.message ?? 'Wrong password.');
+    vaultKey = r.user?.wrapped_vault_key_b64
+      ? await unwrapVaultKey(b64ToBytes(r.user.wrapped_vault_key_b64), r.user.vault_nonce_b64, kek).catch(() => null)
+      : null;
+    loadPasswords();
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.classList.remove('hidden');
+  }
+});
+
+/* ── login activity view ────────────────────────── */
+
+async function loadActivity() {
+  const conn = await api('/api/account/connections').catch(() => null);
+  const sessions = $('act-sessions');
+  const browser = $('act-browser');
+  const os = $('act-os');
+  if (!conn) {
+    sessions.innerHTML = '<li class="dim">Could not load activity.</li>';
+    return;
+  }
+  const currentId = conn.portal?.find((p) => p.current)?.id;
+  sessions.innerHTML = (conn.portal ?? []).map((p) => `
+    <li><span><b>${p.current ? 'This session' : `Session #${p.id}`}</b>
+      <span class="dim small">· ${fmtTime(p.created_at)} → last seen ${fmtTime(p.last_seen_at)}</span>
+      ${p.user_agent ? `<div class="dim small">${escapeHtml(String(p.user_agent).slice(0, 90))}</div>` : ''}</span>
+      <button class="btn ghost small" data-revoke="${p.id}">${p.current ? 'Sign out' : 'Revoke'}</button></li>`).join('');
+  sessions.querySelectorAll('[data-revoke]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      await api(`/api/sessions/${b.dataset.revoke}`, { method: 'DELETE' }).catch(() => {});
+      if (String(currentId) === b.dataset.revoke) { location.reload(); return; }
+      loadActivity();
+    }));
+  browser.innerHTML = (conn.browser ?? []).length
+    ? conn.browser.map((d) => `<li><span><b>${escapeHtml(d.name ?? d.id)}</b> <span class="dim small">· ${escapeHtml(d.platform ?? '')} · seen ${fmtTime(d.last_seen_at)}</span></span>${d.current ? '<span class="cur">current</span>' : ''}</li>`).join('')
+    : '<li class="dim">No browser devices connected yet.</li>';
+  os.innerHTML = (conn.os ?? []).length
+    ? conn.os.map((d) => `<li><span><b>${escapeHtml(d.name ?? d.id)}</b> <span class="dim small">· ${escapeHtml(d.platform ?? '')} · seen ${fmtTime(d.last_seen_at)}</span></span>${d.current ? '<span class="cur">current</span>' : ''}</li>`).join('')
+    : '<li class="dim">No OS devices connected yet.</li>';
+}

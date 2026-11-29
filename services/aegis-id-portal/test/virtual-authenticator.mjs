@@ -118,13 +118,13 @@ export class VirtualAuthenticator {
     this.credentials.set(id, { keyPair, counter: 0 });
     return {
       id,
-      rawId: id,
+      rawId: new Uint8Array(credId).buffer, // a REAL PublicKeyCredential.rawId is an ArrayBuffer
       type: 'public-key',
       clientExtensionResults: {},
       authenticatorAttachment: 'platform',
       response: {
-        clientDataJSON: b64u(clientDataJSON),
-        attestationObject: b64u(attestationObject),
+        clientDataJSON: clientDataJSON.buffer,       // real responses are ArrayBuffers
+        attestationObject: attestationObject.buffer,
         transports: ['internal'],
       },
     };
@@ -144,14 +144,14 @@ export class VirtualAuthenticator {
     const signature = rawToDer(raw);
     return {
       id: credentialIdB64u,
-      rawId: credentialIdB64u,
+      rawId: new Uint8Array(Buffer.from(credentialIdB64u, 'base64url')).buffer,
       type: 'public-key',
       clientExtensionResults: {},
       authenticatorAttachment: 'platform',
       response: {
-        clientDataJSON: b64u(clientDataJSON),
-        authenticatorData: b64u(authData),
-        signature: b64u(signature),
+        clientDataJSON: clientDataJSON.buffer,       // real responses are ArrayBuffers
+        authenticatorData: authData.buffer,
+        signature: signature.buffer,
         userHandle: null,
       },
     };

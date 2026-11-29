@@ -22,13 +22,20 @@ export async function onRequestPost({ request, env }) {
     if (!row) throw new ApiError(400, 'invalid_request', 'Challenge expired or unknown');
     await env.IDDB.prepare('DELETE FROM webauthn_challenges WHERE id = ?').bind(challengeId).run();
 
-    const verification = await verifyRegistrationResponse({
+    let verification;
+    try {
+    verification = await verifyRegistrationResponse({
       response: body.response,
       expectedChallenge: row.challenge,
       expectedOrigin: origin,
       expectedRPID: rpID,
       requireUserVerification: false,
     });
+    } catch (err) {
+      // Client-format problems are the CALLER's bug — say so precisely, never a raw 500.
+      console.error(`webauthn verify failed: ${err?.message ?? err}`);
+      throw new ApiError(400, 'invalid_request', `WebAuthn verification failed: ${err?.message ?? 'malformed response'}`);
+    }
     if (!verification.verified || !verification.registrationInfo) {
       throw new ApiError(400, 'invalid_request', 'Passkey registration failed');
     }
