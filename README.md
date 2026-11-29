@@ -12,6 +12,10 @@ manager — is the Aegis BROWSER and syncs through the browser's own
 backend, not an OS app.) The previous Qt/QML system
 (100 rounds) is quarantined under [`old/`](old/).
 
+- The Aegis ID card is LIVE-wired: it signs into the OS sync backend with
+  the same on-device verifier protocol, renders the OS-owned identity and
+  links to [aegis-id.pages.dev](https://aegis-id.pages.dev) for account
+  management (passkeys, connections, settings).
 - Architecture and why: [`docs/MIGRATION.md`](docs/MIGRATION.md).
 - The app manifest — what ships, what is removed:
   [`desktop/DEFAULT-APPS.md`](desktop/DEFAULT-APPS.md).

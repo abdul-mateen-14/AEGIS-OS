@@ -63,13 +63,15 @@ push to the OS backend is a 400, and vice versa.
 - **Aegis Browser / CoreX** keeps talking to `aegis-sync` exactly as
   before — untouched, still primary. CoreX's password manager syncs
   there as `password` items; the OS backend has no relationship to it.
-- **AEGIS OS (Aegis ID card + OS surfaces)**: the OS client fetches
-  `/v1/os/auth/kdf-params`, derives the verifier client-side (same
-  PBKDF2-SHA256 chain), logs in via `/v1/os/auth/login` (browser DB
-  read-only), receives the wrapped vault key so end-to-end keys match
-  the browser's, then syncs OS data via `/v1/os/sync/*`. The Aegis ID
-  card renders `GET /v1/os/identity` (own profile) and resolves any
-  user via the public `GET /v1/os/identity/:username`.
+- **AEGIS OS — the Aegis ID card IS the first OS client (W107)**:
+  desktop/aegis-id fetches `/v1/os/auth/kdf-params`, derives the
+  verifier ON DEVICE (byte-exact Qt port of the PBKDF2/HKDF chain,
+  vector-tested in test/test_kdf.cpp), signs in via `/v1/os/auth/login`
+  as device `aegis-id-card`, persists tokens 0600 with refresh rotation,
+  renders `GET /v1/os/identity` and links to aegis-id.pages.dev for
+  account management. Any user also resolves via the public
+  `GET /v1/os/identity/:username`. OS data sync (`/v1/os/sync/*`) is the
+  next client step.
 - **Credentials**: the Cloudflare API token lives only in GitHub
   Actions secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`);
   deploys happen from CI on main.

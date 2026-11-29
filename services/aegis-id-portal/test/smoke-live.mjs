@@ -2,7 +2,8 @@
 // Live smoke for the Aegis ID portal at https://aegis-id.pages.dev
 // Env: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, BROWSER_DB_ID
 import { randomBytes } from 'node:crypto';
-import { deriveCredentials, generateVaultKey, wrapVaultKey, bytesToB64 } from '/home/z/my-project/work/AEGIS-OS/services/aegis-id-portal/public/lib/aegis-crypto.mjs';
+import { deriveCredentials, generateVaultKey, wrapVaultKey, bytesToB64 } from '../public/lib/aegis-crypto.mjs';
+import { VirtualAuthenticator } from './virtual-authenticator.mjs';
 
 const BASE = 'https://aegis-id.pages.dev';
 const CF = 'https://api.cloudflare.com/client/v4';
@@ -93,7 +94,7 @@ const oldCred = await deriveCredentials(password, saltB64, { algo: 'PBKDF2-SHA25
 const newCred = await deriveCredentials(newPassword, newSaltB64, { algo: 'PBKDF2-SHA256', iterations: 600000 });
 // unwrap the SAME vault key and re-wrap under the new credentials
 const login = await call('POST', '/api/auth/login', { email, verifier_b64: bytesToB64(oldCred.verifier) });
-const { unwrapVaultKey } = await import('/home/z/my-project/work/AEGIS-OS/services/aegis-id-portal/public/lib/aegis-crypto.mjs');
+const { unwrapVaultKey } = await import('../public/lib/aegis-crypto.mjs');
 const unwrappedKey = await unwrapVaultKey(Buffer.from(login.data.user.wrapped_vault_key_b64, 'base64'), login.data.user.vault_nonce_b64, oldCred.kek);
 const rewrapped = await wrapVaultKey(unwrappedKey, newCred.kek);
 r = await call('POST', '/api/account/password', {
@@ -126,8 +127,30 @@ check('wrong verifier → 401 same message', r.status === 401 && r.data.error?.c
 r = await call('POST', '/api/auth/register', { email: `bad-${ts}@aegis.test`, username: username, kdf_salt_b64: saltB64, verifier_b64: 'x'.repeat(64), wrapped_vault_key_b64: 'y'.repeat(64), vault_nonce_b64: 'z'.repeat(64), kdf: { algo: 'PBKDF2-SHA256', iterations: 600000 } });
 check('garbage verifier rejected by backend', r.status >= 400);
 
-// ---------- 6. cleanup + isolation ----------
-console.log('\n[6] cleanup + isolation proof');
+// ---------- 6. passkeys end-to-end (virtual authenticator) ----------
+console.log('\n[6] passkey e2e (virtual authenticator)');
+const authn = new VirtualAuthenticator({ rpId: 'aegis-id.pages.dev', origin: 'https://aegis-id.pages.dev' });
+r = await call('POST', '/api/passkeys/register-start', {});
+check('passkey registration options', r.status === 200 && !!r.data.options?.challenge, JSON.stringify(r.data));
+const attestation = await authn.register(r.data.options.challenge);
+r = await call('POST', '/api/passkeys/register-finish', { challenge_id: r.data.challenge_id, response: attestation });
+check('passkey registered (server-verified)', r.status === 200 && r.data.ok === true, JSON.stringify(r.data));
+r = await call('GET', '/api/passkeys');
+check('passkey listed', r.status === 200 && (r.data.passkeys?.length ?? 0) === 1);
+const credId = r.data.passkeys[0].id;
+r = await call('POST', '/api/auth/logout');
+check('logout', r.status === 200);
+cookie = null;
+r = await call('POST', '/api/auth/passkey/start', { email });
+check('passkey login options scoped to email', r.status === 200 && (r.data.options.allowCredentials?.length ?? 0) === 1, JSON.stringify(r.data));
+const assertion = await authn.authenticate(credId, r.data.options.challenge);
+r = await call('POST', '/api/auth/passkey/finish', { challenge_id: r.data.challenge_id, response: assertion });
+check('passkey login ok + sync minted', r.status === 200 && r.data.ok === true && r.data.sync_linked === true, JSON.stringify(r.data));
+r = await call('GET', '/api/auth/me');
+check('me after passkey login', r.status === 200 && r.data.email === email && r.data.sync_linked === true, JSON.stringify(r.data));
+
+// ---------- 7. cleanup + isolation ----------
+console.log('\n[7] cleanup + isolation proof');
 cookie = null; // fresh browser: delete requires the verifier
 await call('POST', '/api/auth/login', { email, verifier_b64: bytesToB64(newCred.verifier) });
 r = await call('DELETE', '/api/account', { verifier_b64: bytesToB64(newCred.verifier) });
