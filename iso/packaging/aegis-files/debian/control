@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Aegis OS <z@z.ai>
 # Builds against the installed aegis-toolkit + aegis-framework debs
 # (CutefishToolkit / CutefishFiles CMake packages land with them).
-Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, aegis-framework, zlib1g-dev, libbz2-dev, libfuse3-dev, libarchive-dev, liblzma-dev, libmtp-dev, libssh-dev, libudev-dev, libicu-dev, libsmbclient-dev, liblzfse-dev
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, aegis-framework, zlib1g-dev, libbz2-dev, libfuse3-dev, libarchive-dev, liblzma-dev, libmtp-dev, libssh-dev, libudev-dev, libicu-dev, libsmbclient-dev, liblzfse-dev, libzip-dev
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 

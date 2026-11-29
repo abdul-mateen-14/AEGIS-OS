@@ -120,7 +120,7 @@ jobs:
           submodules: recursive
 
       - name: build deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
 
       - name: build aegis-toolkit (.deb, Skia fetched + compiled)
         working-directory: iso/packaging/aegis-toolkit
