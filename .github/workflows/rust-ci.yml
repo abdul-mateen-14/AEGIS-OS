@@ -93,7 +93,7 @@ jobs:
           ! grep -rqi 'google' services/aegis-id-portal/functions/ --include='*.js'
           echo "portal OK"
 
-      - name: aegis-files packaging definition (chain: toolkit → framework → files)
+      - name: 'aegis-files packaging definition (chain: toolkit → framework → files)'
         run: |
           for pkg in aegis-toolkit aegis-framework aegis-files; do
             d=iso/packaging/$pkg/debian
