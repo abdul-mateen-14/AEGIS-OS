@@ -181,8 +181,40 @@ footer.foot { text-align: center; padding: 18px; font-size: 0.8em; }
 
 /* dashboard tabs + vault rows */
 .dash-tabs { margin: 4px 0 14px; }
-.pw-item { display: block; }
-.pw-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-.pw-secret { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
-.pw-secret code { font-size: 0.92em; letter-spacing: 1px; overflow-wrap: anywhere; }
+/* `.list li` is a flex row; the vault item is a stacked card — the higher
+   specificity here keeps it from being laid out side-by-side (which squeezed
+   the masked password into a narrow column and stacked its dots vertically). */
+.list li.pw-item { display: block; padding: 12px 14px; }
+.pw-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.pw-head .dim { white-space: nowrap; } /* the date wraps as a unit, not mid-day */
+.pw-secret { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.pw-secret .dim { flex: none; }
+.pw-secret code { flex: 1 1 160px; min-width: 0; font-size: 0.92em; letter-spacing: 1px; overflow-wrap: anywhere; }
+.pw-secret .btn.tiny { flex: none; width: auto; display: inline-block; padding: 4px 12px; } /* .btn is width:100% — inline it or it eats the whole row */
 .btn.tiny { padding: 2px 8px; font-size: 0.78em; border-radius: 8px; }
+
+/* ── loading skeletons — every section that pulls from the backend shows
+   shimmering placeholders instead of stale glyphs ("?"/"…") or blanks ── */
+.sk {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
+  animation: sk-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes sk-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .sk::after { animation: none; }
+}
+.sk-avatar { width: 64px; height: 64px; border-radius: 20px; flex: none; }
+.sk-line { display: inline-block; height: 15px; border-radius: 7px; vertical-align: middle; }
+.sk-sub { height: 12px; }
+#view-boot .sk-line { display: block; }
+#view-boot .sk-line + .sk-line { margin-top: 12px; }

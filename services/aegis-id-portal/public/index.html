@@ -38,8 +38,16 @@
   </header>
 
   <main>
+    <!-- ══════════ boot view: shown until /api/auth/me decides ══════════ -->
+    <section id="view-boot" class="card auth-card" aria-busy="true">
+      <span class="sk sk-line" style="width: 46%; height: 22px"></span>
+      <span class="sk sk-line" style="width: 88%; margin-top: 18px"></span>
+      <span class="sk sk-line" style="width: 72%"></span>
+      <span class="sk sk-line sk-sub" style="width: 60%; margin-top: 14px"></span>
+    </section>
+
     <!-- ══════════ auth view ══════════ -->
-    <section id="view-auth" class="card auth-card">
+    <section id="view-auth" class="card auth-card hidden">
       <h1>One ID.<br>Browser, OS, everywhere.</h1>
       <p class="sub">Your Aegis ID signs you into Aegis Browser sync, AEGIS OS sync and every connection below — same account, same password or passkey, same avatar.</p>
 
@@ -79,10 +87,10 @@
     <!-- ══════════ dashboard view ══════════ -->
     <section id="view-dash" class="hidden">
       <div class="dash-head card">
-        <div id="avatar" class="avatar">?</div>
-        <div class="who">
-          <h2 id="who-name">…</h2>
-          <div id="who-email" class="dim">…</div>
+        <div id="avatar" class="avatar sk sk-avatar" aria-hidden="true"></div>
+        <div id="who-box" class="who" aria-busy="true">
+          <h2 id="who-name"><span class="sk sk-line" style="width:min(220px, 58vw)"></span></h2>
+          <div id="who-email" class="dim"><span class="sk sk-line sk-sub" style="width:min(260px, 68vw)"></span></div>
           <div id="who-flags" class="flags"></div>
         </div>
         <button id="logout" class="btn ghost small">Sign out</button>

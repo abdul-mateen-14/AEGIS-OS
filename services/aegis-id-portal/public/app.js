@@ -24,6 +24,9 @@ const $ = (id) => document.getElementById(id);
 const show = (el) => el.classList.remove('hidden');
 const hide = (el) => el.classList.add('hidden');
 
+/* skeleton rows for any list that pulls from the backend */
+const skRows = (n, h = 44) => Array.from({ length: n }, () => `<li class="sk" style="height:${h}px"></li>`).join('');
+
 const api = (path, opts = {}) =>
   fetch(path, {
     method: opts.method ?? (opts.body ? 'POST' : 'GET'),
@@ -66,12 +69,12 @@ DASH_TABS.forEach((t) => $(`dtab-${t}`).addEventListener('click', () => showPane
 /* ── view switching ─────────────────────────────── */
 
 function showAuth() {
-  show($('view-auth')); hide($('view-dash'));
+  hide($('view-boot')); show($('view-auth')); hide($('view-dash'));
   // always land on the SIGN-IN tab — after logout the register tab must not linger
   $('tab-in').classList.add('active'); $('tab-up').classList.remove('active');
   show($('form-in')); hide($('form-up')); clearAuthMsgs();
 }
-function showDash() { hide($('view-auth')); show($('view-dash')); refreshMe(); }
+function showDash() { hide($('view-auth')); hide($('view-boot')); show($('view-dash')); refreshMe(); }
 
 /* ── boot ───────────────────────────────────────── */
 
@@ -179,6 +182,16 @@ $('passkey-btn').addEventListener('click', async () => {
 /* ── dashboard ──────────────────────────────────── */
 
 async function refreshMe() {
+  // every refresh re-shimmers the header until /api/auth/me answers —
+  // the stale "?"/"…" glyphs are gone
+  const av = $('avatar');
+  av.classList.add('sk', 'sk-avatar');
+  av.textContent = '';
+  av.style.backgroundImage = 'none';
+  $('who-box').setAttribute('aria-busy', 'true');
+  $('who-name').innerHTML = '<span class="sk sk-line" style="width:min(220px, 58vw)"></span>';
+  $('who-email').innerHTML = '<span class="sk sk-line sk-sub" style="width:min(260px, 68vw)"></span>';
+  $('who-flags').innerHTML = '';
   try {
     const me = await api('/api/auth/me');
     if (!me || me.error) return showAuth();
@@ -192,6 +205,8 @@ async function refreshMe() {
 }
 
 function renderMe(me) {
+  $('avatar').classList.remove('sk', 'sk-avatar');
+  $('who-box').setAttribute('aria-busy', 'false');
   const letter = (me.display_name || me.username || me.email || '?').trim()[0]?.toUpperCase() ?? '?';
   avatarStyle(me.avatar_url, letter);
   $('who-name').textContent = me.display_name || me.username || me.email;
@@ -216,15 +231,20 @@ async function refreshProfile() {
 
 $('form-profile').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const r = await api('/api/account/profile', { method: 'PUT', body: { display_name: $('pf-display').value, avatar_url: $('pf-avatar').value || null } });
     if (r.ok) refreshMe();
   } catch (err) { alert(err.message); }
+  finally { btn.disabled = false; btn.textContent = 'Save profile'; }
 });
 
 /* passkeys */
 
 async function refreshPasskeys() {
+  $('pk-count').innerHTML = '<span class="sk sk-line sk-sub" style="width:110px"></span>';
+  $('pk-list').innerHTML = skRows(2);
   const list = await api('/api/passkeys').catch(() => ({ passkeys: [] }));
   $('pk-count').textContent = `${list.passkeys.length} registered`;
   $('pk-list').innerHTML = list.passkeys
@@ -288,6 +308,9 @@ $('form-pw').addEventListener('submit', async (e) => {
 /* connections */
 
 async function refreshConnections() {
+  $('conn-wrap').innerHTML = ['Browser sync', 'AEGIS OS sync', 'Portal (web)']
+    .map((t) => `<div class="tgroup"><h4>${t}</h4><ul>${skRows(2, 30)}</ul></div>`)
+    .join('');
   const c = await api('/api/account/connections').catch(() => null);
   if (!c) return;
   const group = (title, items, fmt) => `
@@ -334,8 +357,9 @@ function fmtTime(sec) {
 async function loadPasswords() {
   const msg = $('vault-msg');
   const list = $('pw-items');
-  list.innerHTML = '';
+  $('pw-count').textContent = '';
   if (!vaultKey) {
+    list.innerHTML = '';
     $('form-unlock').classList.remove('hidden');
     msg.textContent = 'Locked — enter your Aegis ID password to decrypt on this device.';
     msg.classList.remove('hidden');
@@ -343,16 +367,20 @@ async function loadPasswords() {
   }
   $('form-unlock').classList.add('hidden');
   msg.classList.add('hidden');
+  // fetch + per-item decryption can take a moment: shimmer while it works
+  list.innerHTML = skRows(3);
   let data;
   try {
     data = await api('/api/vault/items?types=password');
   } catch (err) {
+    list.innerHTML = '';
     msg.textContent = err.status === 409
       ? 'No browser sync session yet — sign in with your password once to connect.'
       : `Could not load the vault: ${err.message}`;
     msg.classList.remove('hidden');
     return;
   }
+  list.innerHTML = '';
   const rows = (data.items ?? []).filter((r) => !r.deleted);
   let shown = 0;
   for (const row of rows) {
@@ -408,6 +436,8 @@ function escapeHtml(str) {
 $('form-unlock').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('vault-msg');
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true; btn.textContent = 'Unlocking…'; // KDF derivation + round trip
   try {
     const email = $('who-email').textContent.trim();
     const kdf = await api(`/api/auth/kdf-params?email=${encodeURIComponent(email)}`).catch(() => ({ kdf: DEFAULT_KDF }));
@@ -421,18 +451,25 @@ $('form-unlock').addEventListener('submit', async (e) => {
   } catch (err) {
     msg.textContent = err.message;
     msg.classList.remove('hidden');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Unlock';
   }
 });
 
 /* ── login activity view ────────────────────────── */
 
 async function loadActivity() {
-  const conn = await api('/api/account/connections').catch(() => null);
   const sessions = $('act-sessions');
   const browser = $('act-browser');
   const os = $('act-os');
+  sessions.innerHTML = skRows(2);
+  browser.innerHTML = skRows(2);
+  os.innerHTML = skRows(2);
+  const conn = await api('/api/account/connections').catch(() => null);
   if (!conn) {
     sessions.innerHTML = '<li class="dim">Could not load activity.</li>';
+    browser.innerHTML = '<li class="dim">—</li>';
+    os.innerHTML = '<li class="dim">—</li>';
     return;
   }
   const currentId = conn.portal?.find((p) => p.current)?.id;
