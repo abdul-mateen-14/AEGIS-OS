@@ -89,19 +89,26 @@ if not cpp.exists() or "Backend::makeLink" not in cpp.read_text():
 
 cm = cmake.read_text()
 changed = False
+
+# backend.cpp compiles DIRECTLY INTO every executable that links mountd-core:
+# as an archived member it kept getting skipped (LTO single-pass archive
+# member selection under noble's default -flto=auto dpkg flags — even with
+# -Wl,-u forcing the dtor reference, the plugin dropped sibling symbols), so
+# its symbols must not depend on archive scanning at all. Object files named
+# on the add_executable line land straight on the link command.
 if "mountd/backend.cpp" not in cm:
-    # insert into the mountd-core target's source list
-    cm, n = re.subn(r"(\n    mountd/smbbackend\.cpp\n)", r"\1    mountd/backend.cpp\n", cm, count=1)
+    cm, n = re.subn(
+        r"add_executable\(cutefish-mountd mountd/main\.cpp\)",
+        "add_executable(cutefish-mountd mountd/main.cpp mountd/backend.cpp)",
+        cm, count=1,
+    )
     if n != 1:
-        sys.exit("patch-backend: mountd/smbbackend.cpp source line not found in CMakeLists.txt")
+        sys.exit("patch-backend: cutefish-mountd add_executable anchor not found in CMakeLists.txt")
     changed = True
 
-# Force the linker to pull backend.cpp.o out of libmountd-core.a: after the
-# dtor moved out-of-line, subclass objects that override the dtor may hold the
-# only references to Backend's other virtuals, and a single-pass archive scan
-# can miss the member entirely (-Wl,-u creates the strong reference up front;
-# pulling the member resolves ALL of its symbols). Itanium-ABI mangled name of
-# the complete-object destructor `Backend::~Backend()`.
+# Force the linker to pull backend.cpp.o out of libmountd-core.a if anything
+# ever references it through the archive (belt and braces alongside the direct
+# source above). Itanium-ABI mangled name of `Backend::~Backend()`.
 if "-Wl,-u,_ZN7BackendD1Ev" not in cm:
     cm, n = re.subn(
         r"(target_include_directories\(mountd-core PUBLIC mountd\)\n)",
@@ -119,5 +126,19 @@ if changed:
     if "mountd/backend.cpp" not in cm or "-Wl,-u,_ZN7BackendD1Ev" not in cm:
         sys.exit("patch-backend: composed CMakeLists lost an edit — refusing to write")
     cmake.write_text(cm)
+
+# the gtest binary links mountd-core too — same direct-source treatment
+tcm_path = cmake.parent / "tests" / "CMakeLists.txt"
+if tcm_path.exists():
+    tcm = tcm_path.read_text()
+    if "mountd/backend.cpp" not in tcm:
+        tcm2, n = re.subn(
+            r"add_executable\(mountd-tests diskimage_test\.cpp mtpmonitor_test\.cpp remoteurl_test\.cpp\)",
+            "add_executable(mountd-tests diskimage_test.cpp mtpmonitor_test.cpp remoteurl_test.cpp ../mountd/backend.cpp)",
+            tcm, count=1,
+        )
+        if n != 1:
+            sys.exit("patch-backend: mountd-tests add_executable anchor not found in tests/CMakeLists.txt")
+        tcm_path.write_text(tcm2)
 
 print("patch-backend: ok")
