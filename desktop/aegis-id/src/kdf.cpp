@@ -3,7 +3,6 @@
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
 #include <QPasswordDigestor>
-#include <QTextCodec>
 
 namespace AegisKdf {
 
