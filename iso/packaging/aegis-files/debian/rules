@@ -10,21 +10,10 @@ FM_SRC := ../../../desktop/apps/filemanager
 
 override_dh_auto_build:
 	# linkage fix at package time (upstream submodule, can't patch there):
-	# mountd::Backend is abstract with an inline `= default` destructor, so
-	# no TU emits `typeinfo for Backend` and mountd-core fails to link.
-	# Give it an out-of-line key function. Guarded: idempotent on rebuilds.
-	test ! -f $(FM_SRC)/mountd/backend.cpp && printf '%s\n' \
-	  '#include "backend.h"' \
-	  '' \
-	  '// Out-of-line key function: the class is abstract with every virtual' \
-	  '// either pure or inline, so otherwise no TU emits typeinfo for' \
-	  '// Backend and subclasses fail to link.' \
-	  'Backend::~Backend() {}' \
-	  > $(FM_SRC)/mountd/backend.cpp || true
-	grep -q 'virtual ~Backend();' $(FM_SRC)/mountd/backend.h || \
-	  sed -i 's|virtual ~Backend() = default;|virtual ~Backend();|' $(FM_SRC)/mountd/backend.h
-	grep -q 'mountd/backend.cpp' $(FM_SRC)/CMakeLists.txt || \
-	  sed -i 's|mountd/smbbackend.cpp|mountd/smbbackend.cpp\n    mountd/backend.cpp|' $(FM_SRC)/CMakeLists.txt
+	# mountd::Backend is abstract with every virtual pure or inline-defined —
+	# no TU owns the vtable/typeinfo, so subclass objects fail to link.
+	# Moves all non-pure virtuals out-of-line; idempotent, verified.
+	python3 debian/patch-backend.py
 	cmake -S $(FM_SRC) -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
 		-DCMAKE_PREFIX_PATH=/usr
