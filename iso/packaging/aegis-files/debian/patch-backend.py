@@ -106,24 +106,30 @@ if "mountd/backend.cpp" not in cm:
         sys.exit("patch-backend: cutefish-mountd add_executable anchor not found in CMakeLists.txt")
     changed = True
 
-# Force the linker to pull backend.cpp.o out of libmountd-core.a if anything
-# ever references it through the archive (belt and braces alongside the direct
-# source above). Itanium-ABI mangled name of `Backend::~Backend()`.
-if "-Wl,-u,_ZN7BackendD1Ev" not in cm:
+# Link the mountd targets WITHOUT the LTO plugin: noble's default dpkg CXXFLAGS
+# (-flto=auto -ffat-lto-objects) make every .o a fat LTO object, and under the
+# plugin the mountd-tests link kept reporting Backend vtable/typeinfo symbols
+# undefined even with backend.cpp.o sitting directly on the link line (only
+# symbols with direct IR references bound; the vtable-slot ones did not).
+# -fno-lto drops the plugin at link time — the fat objects' machine code is
+# linked with classic semantics, where a present object satisfies every
+# reference. -Wl,-u stays as belt and braces (Itanium-ABI mangled name of
+# `Backend::~Backend()`).
+if 'target_link_options(mountd-core' not in cm:
     cm, n = re.subn(
         r"(target_include_directories\(mountd-core PUBLIC mountd\)\n)",
-        r'\1target_link_options(mountd-core INTERFACE "-Wl,-u,_ZN7BackendD1Ev")\n',
+        r'\1target_link_options(mountd-core INTERFACE "-fno-lto" "-Wl,-u,_ZN7BackendD1Ev")\n',
         cm, count=1,
     )
     if n != 1:
         sys.exit("patch-backend: mountd-core include-directories anchor not found in CMakeLists.txt")
     changed = True
 
-# BOTH edits compose on the same string — the -u write must not clobber the
-# source-list insertion (that exact bug shipped once: on a fresh CI checkout
-# the single run left the -u flag but silently dropped backend.cpp).
+# BOTH edits compose on the same string — a later write must not clobber an
+# earlier one (that exact bug shipped once: on a fresh CI checkout the single
+# run left the -u flag but silently dropped backend.cpp).
 if changed:
-    if "mountd/backend.cpp" not in cm or "-Wl,-u,_ZN7BackendD1Ev" not in cm:
+    if "mountd/backend.cpp" not in cm or 'target_link_options(mountd-core' not in cm:
         sys.exit("patch-backend: composed CMakeLists lost an edit — refusing to write")
     cmake.write_text(cm)
 
