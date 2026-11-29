@@ -7,6 +7,7 @@
 BUILDDIR := build/aegis-framework
 
 override_dh_auto_build:
+	$(CURDIR)/../../../desktop/framework/scripts/fetch-pdfium.sh
 	cmake -S ../../../desktop/framework -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
 		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF

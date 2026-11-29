@@ -76,3 +76,21 @@ Deployment is CI-automated (main only) with a read-only live smoke.
 Last full live smoke (2026-11-28): **20 pass, 0 fail**, browser DB row
 counts identical before/after (register → profile → connections →
 password change with vault re-wrap → negatives → deletion → isolation).
+
+## Passwords + login activity (W108)
+
+- **Passwords view** — zero-knowledge by construction: the portal server
+  pulls the account's sync items from the primary backend AS CIPHERTEXT
+  (`GET /api/vault/items?types=password` → `GET /v1/sync/pull` passthrough)
+  and the PAGE decrypts them with the vault key, which only exists in the
+  tab's memory after a password sign-in (AES-256-GCM, AAD
+  `type|key|version` — same `decryptItem` as every other Aegis client).
+  Passkey-only sessions get the unlock form instead (a fresh password
+  sign-in re-derives the KEK on-device). Server-side decryption is
+  IMPOSSIBLE by design; no plaintext ever crosses the API.
+- **Login activity view** — portal sessions (device, created, last seen,
+  user agent) plus the browser/OS device lists, with per-session revoke
+  (`DELETE /api/sessions/:id`; revoking the current one signs out).
+- Topology note: Aegis ID serves **Aegis Browser and AEGIS OS**. CoreX is
+  NOT an Aegis ID surface (a CoreX password seen in the browser's password
+  manager was just a saved entry from an Aegis ID user).

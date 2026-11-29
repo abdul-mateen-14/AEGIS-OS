@@ -96,7 +96,6 @@ const oldCred = await deriveCredentials(password, saltB64, { algo: 'PBKDF2-SHA25
 const newCred = await deriveCredentials(newPassword, newSaltB64, { algo: 'PBKDF2-SHA256', iterations: 600000 });
 // unwrap the SAME vault key and re-wrap under the new credentials
 const login = await call('POST', '/api/auth/login', { email, verifier_b64: bytesToB64(oldCred.verifier) });
-const { unwrapVaultKey } = await import('../public/lib/aegis-crypto.mjs');
 const unwrappedKey = await unwrapVaultKey(Buffer.from(login.data.user.wrapped_vault_key_b64, 'base64'), login.data.user.vault_nonce_b64, oldCred.kek);
 const rewrapped = await wrapVaultKey(unwrappedKey, newCred.kek);
 r = await call('POST', '/api/account/password', {
@@ -121,6 +120,31 @@ const newCheck = await fetch('https://aegis-sync.abdulmateen14.workers.dev/v1/au
 });
 const newLogin = await newCheck.json();
 check('new verifier works on primary + vault key preserved', newCheck.status === 200 && Buffer.from(newLogin.user.wrapped_vault_key_b64, 'base64').equals(Buffer.from(bytesToB64(rewrapped.wrapped), 'base64')));
+
+// ---------- 4b. vault view: push like the browser, read through the portal, decrypt on device ----------
+console.log('\n[4b] vault view (zero-knowledge passwords)');
+r = await call('POST', '/api/auth/login', { email, verifier_b64: bytesToB64(newCred.verifier) });
+check('portal login returns vault material', r.status === 200 && !!r.data.user?.wrapped_vault_key_b64, JSON.stringify(r.data).slice(0, 120));
+const vk = await unwrapVaultKey(b64ToBytes(r.data.user.wrapped_vault_key_b64), r.data.user.vault_nonce_b64, newCred.kek);
+const itemKey = `pw-smoke-${ts}`;
+const { nonce_b64, ciphertext_b64 } = await encryptItem(vk, 'password', itemKey, 1, { title: 'Smoke site', username: 'alice', password: 's3cret-value' });
+const primLogin = await fetch(`${PRIMARY}/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, verifier_b64: bytesToB64(newCred.verifier), device: { id: `smoke-${ts}`, name: 'Smoke device', platform: 'linux' } }) }).then((x) => x.json());
+const push = await fetch(`${PRIMARY}/v1/sync/push`, { method: 'POST', headers: { Authorization: `Bearer ${primLogin.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ item_type: 'password', item_key: itemKey, base_version: 0, nonce_b64, ciphertext_b64, deleted: false }] }) }).then((x) => x.json());
+check('password item pushed to primary', !!primLogin.access_token && push.results?.[0]?.status === 'ok' && push.results?.[0]?.version === 1, JSON.stringify(push).slice(0, 140));
+r = await call('GET', '/api/vault/items?types=password');
+check('vault items via portal (ciphertext passthrough)', r.status === 200 && (r.data.items?.length ?? 0) === 1, JSON.stringify(r.data).slice(0, 140));
+const vaultRow = r.data.items?.[0];
+const vaultPlain = vaultRow ? await decryptItem(vk, vaultRow) : null;
+check('decrypted ON DEVICE matches', vaultPlain?.password === 's3cret-value' && vaultPlain?.username === 'alice', JSON.stringify(vaultPlain));
+r = await call('GET', '/api/account/connections');
+check('activity: portal sessions listed', r.status === 200 && (r.data.portal?.length ?? 0) >= 1);
+const otherSession = (r.data.portal ?? []).find((p) => !p.current);
+if (otherSession) {
+  const rev = await call('DELETE', `/api/sessions/${otherSession.id}`);
+  check('revoke other portal session', rev.status === 200, JSON.stringify(rev.data));
+  const after = await call('GET', '/api/account/connections');
+  check('revoked session gone', (after.data.portal ?? []).every((p) => p.id !== otherSession.id));
+}
 
 // ---------- 5. negative paths ----------
 console.log('\n[5] negatives');
