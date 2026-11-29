@@ -2,7 +2,7 @@ Source: aegis-framework
 Section: libs
 Priority: optional
 Maintainer: Aegis OS <z@z.ai>
-Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libicu-dev, libpng-dev, libgtest-dev, libpipewire-0.3-dev, qt6-base-dev, qt6-declarative-dev, qt6-svg-dev
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libicu-dev, libpng-dev, libpipewire-0.3-dev, qt6-base-dev, qt6-declarative-dev, qt6-svg-dev
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
