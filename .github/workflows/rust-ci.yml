@@ -211,6 +211,11 @@ jobs:
           ls -la config/packages.chroot/
           sudo lb clean --purge >/dev/null 2>&1 || true
           sudo lb config
+          # fail fast if the suite didn't take: the ubuntu-mode bootstrap
+          # stage boots against the PARENT distribution — 6a541d1 shipped
+          # without --parent-distribution and debootstrap went for precise
+          grep -E '^LB_DISTRIBUTION="noble"' config/common
+          grep -E '^LB_PARENT_DISTRIBUTION="noble"' config/common
           sudo lb build
 
       - name: ISO sanity (size + file type)
