@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QString> // the header takes const QString& — keep it self-contained
 
 namespace AegisKdf {
 
