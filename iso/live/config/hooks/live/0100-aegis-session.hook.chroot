@@ -1,0 +1,22 @@
+#!/bin/sh
+# 0100-aegis-session — the live session: a dedicated user, in video/input so
+# the Smithay logind seat works, autologged in on tty1 which launches
+# aegis-session (the compositor IS the session — there is no display manager).
+
+set -e
+
+# the live user casper creates is 'ubuntu' (live-build's is 'user'); give it
+# the seat groups AND create the canonical 'aegis' account the session uses
+for u in aegis user ubuntu; do
+	if id "$u" >/dev/null 2>&1; then
+		usermod -aG video,input,audio,render "$u" 2>/dev/null || true
+	fi
+done
+if ! id aegis >/dev/null 2>&1; then
+	useradd -m -s /bin/bash -G video,input,audio,render aegis
+fi
+
+# plymouth: quiet splash comes from the kernel cmdline; make sure the theme is default
+if [ -d /usr/share/plymouth/themes/aegis-logo ]; then
+	update-alternatives --set default.plymouth /usr/share/plymouth/themes/aegis-logo/aegis-logo.plymouth 2>/dev/null || true
+fi

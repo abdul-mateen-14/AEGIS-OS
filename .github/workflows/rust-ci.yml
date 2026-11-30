@@ -120,7 +120,7 @@ jobs:
           submodules: recursive
 
       - name: build deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
 
       - name: build aegis-toolkit (.deb, Skia fetched + compiled)
         working-directory: iso/packaging/aegis-toolkit
@@ -156,6 +156,74 @@ jobs:
           grep -q "Exec=aegis-files" /usr/share/applications/aegis-files.desktop
           test -d /usr/lib/*/cmake/CutefishToolkit
           echo "package chain OK"
+
+      - name: Rust toolchain (for the compositor deb)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: build aegis-compositor (.deb, Rust/Smithay — winit backend)
+        working-directory: iso/packaging/aegis-compositor
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: build aegis-desktop (.deb, metapackage)
+        working-directory: iso/packaging/aegis-desktop
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: all seven debs exist
+        run: |
+          test "$(ls iso/packaging/aegis-*_*.deb | wc -l)" -eq 7
+          ls -la iso/packaging/aegis-*_*.deb
+          echo "installable set complete (round 3)"
+
+      - name: upload debs (consumed by the iso job)
+        uses: actions/upload-artifact@v4
+        with:
+          name: debs
+          path: iso/packaging/aegis-*_*.deb
+          retention-days: 7
+
+  iso:
+    name: AEGIS OS live ISO (round 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [packaging-debs]
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: download the seven debs
+        uses: actions/download-artifact@v4
+        with:
+          name: debs
+          path: iso/live/config/packages.chroot/
+
+      - name: live-build
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq live-build
+
+      - name: build the ISO
+        working-directory: iso/live
+        run: |
+          mkdir -p config/packages.chroot
+          ls -la config/packages.chroot/
+          sudo lb clean --purge >/dev/null 2>&1 || true
+          sudo lb config
+          sudo lb build
+
+      - name: ISO sanity (size + file type)
+        run: |
+          ls -la iso/live/*.iso
+          test -f iso/live/AEGIS-OS-live-amd64.iso || test -f iso/live/*.iso
+          test "$(du -m iso/live/*.iso | cut -f1)" -gt 900
+          file iso/live/*.iso | grep -qi "ISO 9660"
+
+      - name: upload the ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-os-iso
+          path: iso/live/*.iso
+          retention-days: 14
+          compression-level: 0
 
   aegis-sync-os:
     name: aegis-sync-os — tests

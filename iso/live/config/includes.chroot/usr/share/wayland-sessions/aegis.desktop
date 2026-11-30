@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=AEGIS OS
+Comment=The AEGIS Wayland session (Rust compositor + island shell)
+Exec=/usr/local/bin/aegis-session
+Type=Application
+DesktopNames=AEGIS

@@ -1,0 +1,34 @@
+#!/bin/sh
+
+# AEGIS OS live ISO — "round 3" from iso/README.md: the first installable set
+# exists (all seven debian components build in the chain), so this assembles
+# them into a bootable image. The base is Ubuntu noble — same as the CI that
+# builds the debs, so every shared-library soname in the Depends lines
+# resolves exactly (cutefishOS did the same: Qt/C++ desktop over Ubuntu).
+#
+# The .debs are NOT built here — the CI "debian package chain" job builds all
+# seven and uploads them as the `debs` artifact; the iso job drops them into
+# config/packages.chroot/ before `lb build`. Locally the same trick works:
+#   cp iso/packaging/aegis-*_*.deb iso/live/config/packages.chroot/
+#   cd iso/live && lb build
+
+set -e
+
+lb config noauto \
+	--mode ubuntu \
+	--distribution noble \
+	--archive-areas "main restricted universe multiverse" \
+	--architecture amd64 \
+	--binary-images iso-hybrid \
+	--bootappend-live "boot=casper components quiet splash" \
+	--debian-installer false \
+	--iso-volume "AEGIS-OS-live" \
+	--iso-application "AEGIS OS" \
+	--iso-publisher "Aegis OS; https://aegis-os.pages.dev/; aegis-os; amd64" \
+	--parent-mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
+	--parent-mirror-chroot "http://archive.ubuntu.com/ubuntu" \
+	--parent-mirror-binary "http://archive.ubuntu.com/ubuntu" \
+	--mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
+	--mirror-chroot "http://archive.ubuntu.com/ubuntu" \
+	--mirror-binary "http://archive.ubuntu.com/ubuntu" \
+	"${@}"

@@ -1,0 +1,24 @@
+# The AEGIS OS live system — the vehicle plus the AEGIS desktop stack.
+# Ubuntu noble base (same distro the debs are built on — sonames match).
+# The seven aegis-* debs come in through config/packages.chroot/ (built by
+# the CI debian package chain), so they are NOT listed here.
+
+linux-image-generic
+casper
+plymouth
+plymouth-themes
+network-manager
+xserver-xorg
+xserver-xorg-video-fbdev
+xinit
+libgl1-mesa-dri
+xfonts-base
+fonts-dejavu-core
+fonts-noto-core
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+mtools
+xorriso
+e2fsprogs

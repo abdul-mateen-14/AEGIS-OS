@@ -1,0 +1,16 @@
+#!/bin/sh
+# aegis-session — the AEGIS OS session entry point on the live image.
+# The Rust compositor (Smithay backend_winit + renderer_gl) currently runs
+# nested in an X server; there is no display manager, tty1 autologs in and
+# launches this script, which owns the environment and takes vt1.
+# XDG session plumbing so the toolkit and aegis-id resolve their storage.
+
+export XDG_SESSION_TYPE=x11
+export XDG_SESSION_DESKTOP=AEGIS
+export XDG_CURRENT_DESKTOP=AEGIS
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+
+# bare-metal DRM (backend_drm) replaces Xorg when that Smithay backend lands
+exec xinit /usr/bin/aegis-compositor -- /usr/bin/Xorg :0 -depth 24 vt1
