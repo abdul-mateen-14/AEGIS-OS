@@ -15,12 +15,12 @@
 set -e
 
 lb config noauto \
-	--mode ubuntu \
 	--distribution noble \
 	--parent-distribution noble \
 	--archive-areas "main restricted universe multiverse" \
 	--parent-archive-areas "main restricted universe multiverse" \
 	--architecture amd64 \
+	--initramfs casper \
 	--binary-images iso-hybrid \
 	--bootappend-live "boot=casper components quiet splash" \
 	--debian-installer false \
