@@ -216,14 +216,30 @@ jobs:
           mkdir -p config/packages.chroot
           ls -la config/packages.chroot/
           sudo lb clean --purge >/dev/null 2>&1 || true
-          sudo lb config
-          # fail fast on suite drift: 6a541d1's ubuntu mode (auto-detected on
-          # the Ubuntu runner even without --mode) bootstrapped precise — the
-          # suite lives in config/bootstrap, NOT config/common (LB_CONFIG
-          # VERSION 3.0~a57 layout; grepping common killed 6943e5a falsely)
-          grep -E '^LB_(MODE|INITRAMFS)=' config/common || true
-          grep -E '^LB_(PARENT_)?DISTRIBUTION=' config/bootstrap || true
-          grep -q '"noble"' config/bootstrap || { echo 'FAIL: noble missing from config/bootstrap'; grep -rn 'DISTRIBUTION\|MIRROR' config/ | head -40; exit 1; }
+          # args passed EXPLICITLY: auto/config sat at mode 100644 and
+          # core.filemode=false ate every chmod, so live-build silently
+          # skipped it every run — all five runs used host-detected defaults
+          # (ubuntu mode, precise suite), never our flags
+          sudo lb config \
+            --mode ubuntu \
+            --distribution noble \
+            --parent-distribution noble \
+            --archive-areas "main restricted universe multiverse" \
+            --parent-archive-areas "main restricted universe multiverse" \
+            --architecture amd64 \
+            --bootappend-live "boot=casper components quiet splash" \
+            --mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
+            --mirror-chroot "http://archive.ubuntu.com/ubuntu" \
+            --mirror-binary "http://archive.ubuntu.com/ubuntu" \
+            --parent-mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
+            --parent-mirror-chroot "http://archive.ubuntu.com/ubuntu" \
+            --parent-mirror-binary "http://archive.ubuntu.com/ubuntu"
+          # belt and braces: whatever lb config decided, pin the suite in the
+          # generated config — ubuntu mode has a release allow-list that
+          # silently rewrote --distribution noble back to precise (5bf799f)
+          sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="noble"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="noble"/' config/bootstrap
+          grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION)=' config/bootstrap config/common || true
+          grep -q '^LB_PARENT_DISTRIBUTION="noble"' config/bootstrap && grep -q '^LB_DISTRIBUTION="noble"' config/bootstrap || { echo 'FAIL: noble did not stick'; exit 1; }
           sudo lb build
 
       - name: ISO sanity (size + file type)
