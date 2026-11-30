@@ -162,7 +162,10 @@ jobs:
 
       - name: build aegis-compositor (.deb, Rust/Smithay — winit backend)
         working-directory: iso/packaging/aegis-compositor
-        run: dpkg-buildpackage -us -uc -b
+        # -d: dpkg-checkbuilddeps can't see the dtolnay toolchain (not system
+        # packages) — the same toolchain compiles this workspace green in the
+        # aegis-rs job, so the check is redundant here
+        run: dpkg-buildpackage -us -uc -b -d
 
       - name: build aegis-desktop (.deb, metapackage)
         working-directory: iso/packaging/aegis-desktop
