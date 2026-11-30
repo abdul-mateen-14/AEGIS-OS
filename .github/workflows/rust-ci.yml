@@ -217,12 +217,13 @@ jobs:
           ls -la config/packages.chroot/
           sudo lb clean --purge >/dev/null 2>&1 || true
           sudo lb config
-          # fail fast on suite drift: 9de2cdb's fail-fast caught the ubuntu
-          # mode silently falling back to its default suite (precise) — this
-          # live-build's ubuntu-mode release list does not know noble, so the
-          # config now runs mode-free (Debian mode + --initramfs casper)
-          grep -E 'DISTRIBUTION' config/common || true
-          grep -qE 'noble' config/common || { echo 'FAIL: noble missing from config/common'; cat config/common; exit 1; }
+          # fail fast on suite drift: 6a541d1's ubuntu mode (auto-detected on
+          # the Ubuntu runner even without --mode) bootstrapped precise — the
+          # suite lives in config/bootstrap, NOT config/common (LB_CONFIG
+          # VERSION 3.0~a57 layout; grepping common killed 6943e5a falsely)
+          grep -E '^LB_(MODE|INITRAMFS)=' config/common || true
+          grep -E '^LB_(PARENT_)?DISTRIBUTION=' config/bootstrap || true
+          grep -q '"noble"' config/bootstrap || { echo 'FAIL: noble missing from config/bootstrap'; grep -rn 'DISTRIBUTION\|MIRROR' config/ | head -40; exit 1; }
           sudo lb build
 
       - name: ISO sanity (size + file type)
