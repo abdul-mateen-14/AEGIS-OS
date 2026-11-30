@@ -202,7 +202,13 @@ jobs:
           path: iso/live/config/packages.chroot/
 
       - name: live-build
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring
+        # 6943e5a: the ubuntu-26.04 runner has no 'ubuntu-archive-keyring'
+        # package (that's the Debian-side name) — on Ubuntu hosts the keyring
+        # ships as 'ubuntu-keyring'; fall back for other hosts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq live-build debootstrap ubuntu-keyring \
+            || sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring
 
       - name: build the ISO
         working-directory: iso/live
