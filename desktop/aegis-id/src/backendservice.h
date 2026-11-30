@@ -48,7 +48,7 @@ private:
     void fetchIdentity();
     bool loadTokens();
     void saveTokens() const;
-    void clearTokens() const;
+    void clearTokens(); // mutates the token members — must not be const
     QString tokensPath() const;
     void post(const QString &path, const QJsonObject &body, std::function<void(QJsonObject)> onOk);
     void get(const QString &path, std::function<void(QJsonObject)> onOk, int attempt = 0);
