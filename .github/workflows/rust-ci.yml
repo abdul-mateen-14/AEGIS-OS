@@ -213,6 +213,19 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq live-build debootstrap ubuntu-keyring gnupg \
             || sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring gnupg
+          # e1a5db0 got debootstrap through ('Base system installed' for the
+          # first time — the gpg 127 wall is gone), but the very next step
+          # failed: this live-build writes the local packages repo (our seven
+          # debs) as an UNTRUSTED apt source and the first chroot apt update
+          # exits 100 on 'file:/root/packages ./ Release is not signed'.
+          # live-build master writes 'deb [ trusted=yes ] file:/packages ./'
+          # — patch the installed script so the generated line carries
+          # trusted=yes (no-op on versions that already do). Pre-seeding apt
+          # conf via includes.chroot can't help: chroot_includes_before_packa
+          # ges runs AFTER chroot_archives (where the update happens).
+          sudo sed -i 's|deb file:/\(root/\)\?packages|deb [ trusted=yes ] file:/\1packages|g' \
+            /usr/share/live/build/scripts/build/chroot_archives
+          grep -n 'deb .*packages' /usr/share/live/build/scripts/build/chroot_archives || true
 
       - name: build the ISO
         working-directory: iso/live
