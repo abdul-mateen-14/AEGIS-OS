@@ -244,6 +244,11 @@ jobs:
           # core.filemode=false ate every chmod, so live-build silently
           # skipped it every run — all five runs used host-detected defaults
           # (ubuntu mode, precise suite), never our flags
+          # d1aa14b's resolute run installed deeply (17k files, deps all
+          # resolved) and died only on a transient archive.ubuntu.com:80
+          # outage — 4 min of retries, then 'E: Failed to fetch dctrl-tools'.
+          # GitHub runners are Azure VMs; Azure's official Ubuntu mirror is
+          # the fastest and most reliable source from here.
           sudo lb config \
             --mode ubuntu \
             --distribution resolute \
@@ -257,12 +262,12 @@ jobs:
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
             --bootappend-live "boot=casper components quiet splash" \
-            --mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
-            --mirror-chroot "http://archive.ubuntu.com/ubuntu" \
-            --mirror-binary "http://archive.ubuntu.com/ubuntu" \
-            --parent-mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
-            --parent-mirror-chroot "http://archive.ubuntu.com/ubuntu" \
-            --parent-mirror-binary "http://archive.ubuntu.com/ubuntu"
+            --mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
+            --mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
+            --mirror-binary "http://azure.archive.ubuntu.com/ubuntu" \
+            --parent-mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
+            --parent-mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
+            --parent-mirror-binary "http://azure.archive.ubuntu.com/ubuntu"
           # belt and braces: whatever lb config decided, pin the suite in the
           # generated config — ubuntu mode has a release allow-list that
           # silently rewrote --distribution resolute back to precise (5bf799f)

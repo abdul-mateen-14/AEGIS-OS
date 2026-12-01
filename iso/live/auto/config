@@ -27,10 +27,10 @@ lb config noauto \
 	--parent-archive-areas "main restricted universe multiverse" \
 	--architecture amd64 \
 	--bootappend-live "boot=casper components quiet splash" \
-	--parent-mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
-	--parent-mirror-chroot "http://archive.ubuntu.com/ubuntu" \
-	--parent-mirror-binary "http://archive.ubuntu.com/ubuntu" \
-	--mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
-	--mirror-chroot "http://archive.ubuntu.com/ubuntu" \
-	--mirror-binary "http://archive.ubuntu.com/ubuntu" \
+	--parent-mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
+	--parent-mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
+	--parent-mirror-binary "http://azure.archive.ubuntu.com/ubuntu" \
+	--mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
+	--mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
+	--mirror-binary "http://azure.archive.ubuntu.com/ubuntu" \
 	"${@}"
