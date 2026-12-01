@@ -15,18 +15,14 @@
 set -e
 
 lb config noauto \
+	--mode ubuntu \
 	--distribution noble \
 	--parent-distribution noble \
+	--debootstrap-options "--include=gpg" \
 	--archive-areas "main restricted universe multiverse" \
 	--parent-archive-areas "main restricted universe multiverse" \
 	--architecture amd64 \
-	--initramfs casper \
-	--binary-images iso-hybrid \
 	--bootappend-live "boot=casper components quiet splash" \
-	--debian-installer false \
-	--iso-volume "AEGIS-OS-live" \
-	--iso-application "AEGIS OS" \
-	--iso-publisher "Aegis OS; https://aegis-os.pages.dev/; aegis-os; amd64" \
 	--parent-mirror-bootstrap "http://archive.ubuntu.com/ubuntu" \
 	--parent-mirror-chroot "http://archive.ubuntu.com/ubuntu" \
 	--parent-mirror-binary "http://archive.ubuntu.com/ubuntu" \
