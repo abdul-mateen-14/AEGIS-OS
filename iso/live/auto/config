@@ -24,6 +24,7 @@ lb config noauto \
 	--linux-flavours generic \
 	--firmware-chroot false \
 	--memtest none \
+	--syslinux-theme live-build \
 	--archive-areas "main restricted universe multiverse" \
 	--parent-archive-areas "main restricted universe multiverse" \
 	--architecture amd64 \

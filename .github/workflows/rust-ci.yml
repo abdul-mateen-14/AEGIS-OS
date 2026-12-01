@@ -233,6 +233,31 @@ jobs:
             fi
           done
           [ "$_PATCHED" = "1" ] || echo 'WARNING: no live-build chroot_archives found to patch'
+          # 085181d cleared memtest (--memtest none verified against the deb:
+          # LB_MEMTEST=none exits at line 27) but the binary stage then died
+          # in lb_binary_syslinux: ubuntu mode hard-depends on
+          # gfxboot-theme-ubuntu — Check_package at line 102, unconditional
+          # bootlogo tars at lines 190/204, and the cpio bootlogo hack at
+          # lines 364-376 (its ${_TARGET}/bootlogo only exists under the
+          # gfxboot theme). The package was dropped from the Ubuntu archive
+          # years ago; --syslinux-theme live-build (shipped in the deb under
+          # /usr/share/live/build/bootloaders/isolinux) avoids
+          # syslinux-themes-ubuntu (also dropped). The seds below neutralize
+          # every remaining gfxboot reference and guard the bootlogo hack on
+          # file existence so the script works with the live-build theme.
+          _SL=/usr/lib/live/build/lb_binary_syslinux
+          if sudo test -f "$_SL"; then
+            sudo sed -i \
+              -e 's|Check_package chroot/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz gfxboot-theme-ubuntu|true # gfxboot-theme-ubuntu dropped from the archive|' \
+              -e 's|Chroot chroot "tar xfz /usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz.*|true # gfxboot absent|' \
+              -e 's|tar xfz /usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz -C ${_TARGET}|true # gfxboot absent|' \
+              -e 's|tmpdir="$(mktemp -d)"|if [ -e ${_TARGET}/bootlogo ]; then tmpdir="$(mktemp -d)"|' \
+              -e 's|rm -rf "$tmpdir"|rm -rf "$tmpdir"; fi|' \
+              "$_SL"
+            grep -n 'gfxboot\|bootlogo' "$_SL" || true
+          else
+            echo 'WARNING: no lb_binary_syslinux found to patch'
+          fi
 
       - name: build the ISO
         working-directory: iso/live
@@ -259,6 +284,7 @@ jobs:
             --linux-flavours generic \
             --firmware-chroot false \
             --memtest none \
+            --syslinux-theme live-build \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
