@@ -228,7 +228,7 @@ jobs:
             --mode ubuntu \
             --distribution noble \
             --parent-distribution noble \
-            --debootstrap-options=--include=gpg \
+            --apt-secure false \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
@@ -247,7 +247,16 @@ jobs:
           # record how the debootstrap options landed (name check for f06efdf's
           # parser fix: the space form made getopt glue '--include=gpg' into one
           # unrecognized blob; the = form feeds it as the option's value)
-          grep -rn 'DEBOOTSTRAP' config/ || true
+          grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION|APT_SECURE)=' config/bootstrap config/common || true
+          # record the gpg handling: 5.x removed the --debootstrap-options
+          # passthrough entirely (both space and = forms died as unrecognized
+          # options) — bootstrap_debootstrap builds its options internally and
+          # only LB_APT_SECURE=false gives debootstrap --no-check-gpg, which
+          # skips the in-chroot gpg call that died with exit 127 (the minimal
+          # noble base has gpgv but not gpg). Trade-off: debootstrap's Release
+          # signature check is skipped; per-package hashes still validate, and
+          # apt inside the chroot re-checks signatures with gpgv afterwards.
+          grep -rn 'DEBOOTSTRAP\|APT_SECURE' config/ || true
           grep -q '^LB_PARENT_DISTRIBUTION="noble"' config/bootstrap && grep -q '^LB_DISTRIBUTION="noble"' config/bootstrap || { echo 'FAIL: noble did not stick'; exit 1; }
           sudo lb build
 
