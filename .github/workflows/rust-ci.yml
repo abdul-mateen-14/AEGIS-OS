@@ -205,10 +205,14 @@ jobs:
         # 6943e5a: the ubuntu-26.04 runner has no 'ubuntu-archive-keyring'
         # package (that's the Debian-side name) — on Ubuntu hosts the keyring
         # ships as 'ubuntu-keyring'; fall back for other hosts
+        # 61320cb got debootstrap through the noble base system, but its
+        # integrity-validation phase then died with exit 127: 'gpg: No such
+        # file or directory' — the runner host has no gpg for debootstrap to
+        # verify the Release signature against the keyring
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq live-build debootstrap ubuntu-keyring \
-            || sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring
+          sudo apt-get install -y -qq live-build debootstrap ubuntu-keyring gnupg \
+            || sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring gnupg
 
       - name: build the ISO
         working-directory: iso/live
