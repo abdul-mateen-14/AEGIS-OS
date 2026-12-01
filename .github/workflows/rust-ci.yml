@@ -258,6 +258,7 @@ jobs:
             --linux-packages linux-image \
             --linux-flavours generic \
             --firmware-chroot false \
+            --memtest none \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
