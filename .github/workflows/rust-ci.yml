@@ -213,19 +213,26 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq live-build debootstrap ubuntu-keyring gnupg \
             || sudo apt-get install -y -qq live-build debootstrap ubuntu-archive-keyring gnupg
-          # e1a5db0 got debootstrap through ('Base system installed' for the
-          # first time — the gpg 127 wall is gone), but the very next step
-          # failed: this live-build writes the local packages repo (our seven
-          # debs) as an UNTRUSTED apt source and the first chroot apt update
-          # exits 100 on 'file:/root/packages ./ Release is not signed'.
-          # live-build master writes 'deb [ trusted=yes ] file:/packages ./'
-          # — patch the installed script so the generated line carries
-          # trusted=yes (no-op on versions that already do). Pre-seeding apt
-          # conf via includes.chroot can't help: chroot_includes_before_packa
-          # ges runs AFTER chroot_archives (where the update happens).
-          sudo sed -i 's|deb file:/\(root/\)\?packages|deb [ trusted=yes ] file:/\1packages|g' \
-            /usr/share/live/build/scripts/build/chroot_archives
-          grep -n 'deb .*packages' /usr/share/live/build/scripts/build/chroot_archives || true
+          # NOBLE SHIPS LIVE-BUILD 3.0~a57-1ubuntu49 (the 2012-era Ubuntu
+          # fork, NOT Debian's 5.x) — this explains every anomaly so far:
+          # the ubuntu-mode release allow-list that rewrote noble to precise
+          # (5bf799f), no --debootstrap-options passthrough (92f67b0), and
+          # the untrusted local repo. Verified by extracting the actual
+          # noble deb: scripts install as /usr/lib/live/build/lb_* and
+          # lb_chroot_archives line 449 writes exactly
+          #   echo "deb file:/root/packages ./" > .../sources.list.d/packages.list
+          # which fails the first chroot apt update with exit 100 ('not
+          # signed'). Patch it to trusted=yes (5.x path kept as fallback).
+          _PATCHED=0
+          for _F in /usr/lib/live/build/lb_chroot_archives \
+                    /usr/share/live/build/scripts/build/chroot_archives; do
+            if sudo test -f "$_F"; then
+              sudo sed -i 's|deb file:/\(root/\)\?packages|deb [ trusted=yes ] file:/\1packages|g' "$_F"
+              grep -n 'deb .*packages' "$_F" || true
+              _PATCHED=1
+            fi
+          done
+          [ "$_PATCHED" = "1" ] || echo 'WARNING: no live-build chroot_archives found to patch'
 
       - name: build the ISO
         working-directory: iso/live
@@ -242,6 +249,10 @@ jobs:
             --distribution noble \
             --parent-distribution noble \
             --apt-secure false \
+            --initramfs casper \
+            --linux-packages linux-image \
+            --linux-flavours generic \
+            --firmware-chroot false \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
@@ -261,6 +272,12 @@ jobs:
           # parser fix: the space form made getopt glue '--include=gpg' into one
           # unrecognized blob; the = form feeds it as the option's value)
           grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION|APT_SECURE)=' config/bootstrap config/common || true
+          # live-build 3.0 boots nothing without these set: casper is queued
+          # only when LB_INITRAMFS is set (lb_chroot_live-packages gates on
+          # it) and the kernel list comes from
+          # LB_LINUX_PACKAGES-LB_LINUX_FLAVOURS combos (lb_chroot_linux-image
+          # iterates the empty string if unset — bare chroot, unbootable ISO)
+          grep -E '^LB_(INITRAMFS|LINUX_PACKAGES|LINUX_FLAVOURS|FIRMWARE_CHROOT)=' config/bootstrap config/common || true
           # record the gpg handling: 5.x removed the --debootstrap-options
           # passthrough entirely (both space and = forms died as unrecognized
           # options) — bootstrap_debootstrap builds its options internally and
