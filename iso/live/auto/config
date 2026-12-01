@@ -16,8 +16,8 @@ set -e
 
 lb config noauto \
 	--mode ubuntu \
-	--distribution noble \
-	--parent-distribution noble \
+	--distribution resolute \
+	--parent-distribution resolute \
 	--apt-secure false \
 	--initramfs casper \
 	--linux-packages linux-image \

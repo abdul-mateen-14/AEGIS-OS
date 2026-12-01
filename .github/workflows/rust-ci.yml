@@ -246,8 +246,8 @@ jobs:
           # (ubuntu mode, precise suite), never our flags
           sudo lb config \
             --mode ubuntu \
-            --distribution noble \
-            --parent-distribution noble \
+            --distribution resolute \
+            --parent-distribution resolute \
             --apt-secure false \
             --initramfs casper \
             --linux-packages linux-image \
@@ -265,8 +265,8 @@ jobs:
             --parent-mirror-binary "http://archive.ubuntu.com/ubuntu"
           # belt and braces: whatever lb config decided, pin the suite in the
           # generated config — ubuntu mode has a release allow-list that
-          # silently rewrote --distribution noble back to precise (5bf799f)
-          sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="noble"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="noble"/' config/bootstrap
+          # silently rewrote --distribution resolute back to precise (5bf799f)
+          sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="resolute"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="resolute"/' config/bootstrap
           grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION)=' config/bootstrap config/common || true
           # record how the debootstrap options landed (name check for f06efdf's
           # parser fix: the space form made getopt glue '--include=gpg' into one
@@ -287,7 +287,7 @@ jobs:
           # signature check is skipped; per-package hashes still validate, and
           # apt inside the chroot re-checks signatures with gpgv afterwards.
           grep -rn 'DEBOOTSTRAP\|APT_SECURE' config/ || true
-          grep -q '^LB_PARENT_DISTRIBUTION="noble"' config/bootstrap && grep -q '^LB_DISTRIBUTION="noble"' config/bootstrap || { echo 'FAIL: noble did not stick'; exit 1; }
+          grep -q '^LB_PARENT_DISTRIBUTION="resolute"' config/bootstrap && grep -q '^LB_DISTRIBUTION="resolute"' config/bootstrap || { echo 'FAIL: resolute did not stick'; exit 1; }
           sudo lb build
 
       - name: ISO sanity (size + file type)
