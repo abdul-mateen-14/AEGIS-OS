@@ -228,7 +228,7 @@ jobs:
             --mode ubuntu \
             --distribution noble \
             --parent-distribution noble \
-            --debootstrap-options "--include=gpg" \
+            --debootstrap-options=--include=gpg \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
@@ -244,6 +244,10 @@ jobs:
           # silently rewrote --distribution noble back to precise (5bf799f)
           sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="noble"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="noble"/' config/bootstrap
           grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION)=' config/bootstrap config/common || true
+          # record how the debootstrap options landed (name check for f06efdf's
+          # parser fix: the space form made getopt glue '--include=gpg' into one
+          # unrecognized blob; the = form feeds it as the option's value)
+          grep -rn 'DEBOOTSTRAP' config/ || true
           grep -q '^LB_PARENT_DISTRIBUTION="noble"' config/bootstrap && grep -q '^LB_DISTRIBUTION="noble"' config/bootstrap || { echo 'FAIL: noble did not stick'; exit 1; }
           sudo lb build
 

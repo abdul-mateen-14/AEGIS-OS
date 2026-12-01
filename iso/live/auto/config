@@ -18,7 +18,7 @@ lb config noauto \
 	--mode ubuntu \
 	--distribution noble \
 	--parent-distribution noble \
-	--debootstrap-options "--include=gpg" \
+	--debootstrap-options=--include=gpg \
 	--archive-areas "main restricted universe multiverse" \
 	--parent-archive-areas "main restricted universe multiverse" \
 	--architecture amd64 \
