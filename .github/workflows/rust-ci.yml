@@ -192,11 +192,11 @@ jobs:
         working-directory: iso/packaging/aegis-desktop
         run: dpkg-buildpackage -us -uc -b
 
-      - name: all seven debs exist
+      - name: all eight debs exist
         run: |
-          test "$(ls iso/packaging/aegis-*_*.deb | wc -l)" -eq 7
+          test "$(ls iso/packaging/aegis-*_*.deb | wc -l)" -eq 8
           ls -la iso/packaging/aegis-*_*.deb
-          echo "installable set complete (round 3)"
+          echo "installable set complete (round 3 + session core)"
 
       - name: upload debs (consumed by the iso job)
         uses: actions/upload-artifact@v4
