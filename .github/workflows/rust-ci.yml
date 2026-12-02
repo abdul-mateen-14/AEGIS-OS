@@ -136,6 +136,16 @@ jobs:
       - name: install aegis-framework
         run: sudo dpkg -i iso/packaging/aegis-framework_*.deb
 
+      - name: Rust toolchain (for the compositor deb)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: build aegis-compositor (.deb, Rust/Smithay — winit backend)
+        working-directory: iso/packaging/aegis-compositor
+        # -d: dpkg-checkbuilddeps can't see the dtolnay toolchain (not system
+        # packages) — the same toolchain compiles this workspace green in the
+        # aegis-rs job, so the check is redundant here
+        run: dpkg-buildpackage -us -uc -b -d
+
       - name: build aegis-core (.deb, session + services + polkit-agent)
         working-directory: iso/packaging/aegis-core
         run: dpkg-buildpackage -us -uc -b
@@ -177,16 +187,6 @@ jobs:
           grep -q "Exec=aegis-files" /usr/share/applications/aegis-files.desktop
           test -d /usr/lib/*/cmake/CutefishToolkit
           echo "package chain OK"
-
-      - name: Rust toolchain (for the compositor deb)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: build aegis-compositor (.deb, Rust/Smithay — winit backend)
-        working-directory: iso/packaging/aegis-compositor
-        # -d: dpkg-checkbuilddeps can't see the dtolnay toolchain (not system
-        # packages) — the same toolchain compiles this workspace green in the
-        # aegis-rs job, so the check is redundant here
-        run: dpkg-buildpackage -us -uc -b -d
 
       - name: build aegis-desktop (.deb, metapackage)
         working-directory: iso/packaging/aegis-desktop
