@@ -265,20 +265,22 @@ jobs:
           # symlinks isolinux.bin/vesamenu.c32 to the flat 5.x-era
           # /usr/lib/syslinux/<file> paths, and lb_binary_syslinux's
           # chroot cp -aL cannot dereference them against syslinux-common
-          # 6.04's layout. Fix: install syslinux-common on the host and
-          # discover the real file paths with dpkg -L — the same package
-          # the chroot installs from the same suite, so the layout matches —
-          # then retarget the theme symlinks so cp -aL lands real files.
-          sudo apt-get install -y -qq syslinux-common
-          for _F in isolinux.bin vesamenu.c32; do
-            _T=$(dpkg -L syslinux-common | grep "/${_F}$" | head -1)
-            if [ -n "$_T" ]; then
-              sudo ln -sf "$_T" "/usr/share/live/build/bootloaders/isolinux/${_F}"
-              echo "retargeted ${_F} -> ${_T}"
-            else
-              echo "WARNING: ${_F} not found in syslinux-common file list"
-            fi
-          done
+          # 6.04's layout. 866ad64 retargeted via dpkg -L and revealed the
+          # full picture: 6.04's layout is /usr/lib/syslinux/modules/bios/
+          # (vesamenu.c32 retargeted fine) but isolinux.bin ships in the
+          # SEPARATE 'isolinux' package, which the chroot never installs —
+          # a symlink would dangle there too. Final form: install both
+          # packages on the host and replace the theme symlinks with the
+          # REAL FILES — cp -a copies those as-is, no dereference, no
+          # chroot dependency.
+          sudo apt-get install -y -qq syslinux-common isolinux
+          sudo rm -f /usr/share/live/build/bootloaders/isolinux/isolinux.bin \
+                     /usr/share/live/build/bootloaders/isolinux/vesamenu.c32
+          sudo cp "$(dpkg -L isolinux | grep '/isolinux.bin$' | head -1)" \
+            /usr/share/live/build/bootloaders/isolinux/isolinux.bin
+          sudo cp "$(dpkg -L syslinux-common | grep '/vesamenu.c32$' | head -1)" \
+            /usr/share/live/build/bootloaders/isolinux/vesamenu.c32
+          ls -la /usr/share/live/build/bootloaders/isolinux/
 
       - name: build the ISO
         working-directory: iso/live
