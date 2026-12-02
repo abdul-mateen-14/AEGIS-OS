@@ -256,6 +256,8 @@ jobs:
               -e 's|mv binary/live/|mv binary/casper/|g' \
               -e 's|/live/vmlinuz|/casper/vmlinuz|g' \
               -e 's|/live/initrd|/casper/initrd|g' \
+              -e 's|rsvg --format png --height 480 --width 640 splash.svg splash.png|rsvg-convert -f png -h 480 -w 640 -o splash.png splash.svg|' \
+              -e 's|rsvg --format png --height 480 --width 640 "${_TARGET}/splash.svg" "${_TARGET}/splash.png"|rsvg-convert -f png -h 480 -w 640 -o "${_TARGET}/splash.png" "${_TARGET}/splash.svg"|' \
               "$_SL"
             grep -n 'gfxboot\|bootlogo' "$_SL" || true
           else
