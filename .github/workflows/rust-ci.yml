@@ -120,7 +120,7 @@ jobs:
           submodules: recursive
 
       - name: build deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev libdrm-dev libgbm-dev libva-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
 
       - name: build aegis-toolkit (.deb, Skia fetched + compiled)
         working-directory: iso/packaging/aegis-toolkit
@@ -135,6 +135,27 @@ jobs:
 
       - name: install aegis-framework
         run: sudo dpkg -i iso/packaging/aegis-framework_*.deb
+
+      - name: build aegis-core (.deb, session + services + polkit-agent)
+        working-directory: iso/packaging/aegis-core
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: install aegis-core + verify the power bridge
+        run: |
+          sudo apt-get install -y ./iso/packaging/aegis-compositor_*.deb ./iso/packaging/aegis-core_*.deb
+          test -x /usr/bin/cutefish-session
+          test -x /usr/bin/cutefish-services
+          test -x /usr/bin/cutefish-polkit-agent
+          test -x /usr/bin/aegis-compositor
+          test -L /usr/bin/cutefish-compositor
+          readlink /usr/bin/cutefish-compositor | grep -q aegis-compositor
+          test -f /usr/share/wayland-sessions/cutefish-wayland.desktop
+          # the session's power path is the logind D-Bus bridge (power.cpp),
+          # never the old QProcess systemctl hacks — assert the string in
+          # the linked binary
+          strings /usr/bin/cutefish-session | grep -q "org.freedesktop.login1"
+          test -f iso/live/config/includes.chroot/lib/systemd/system/aegis-session.service
+          echo "session core OK: logind power bridge + polkit agent shipped"
 
       - name: build aegis-files (.deb, the unblocked one)
         working-directory: iso/packaging/aegis-files
@@ -332,6 +353,7 @@ jobs:
             --firmware-chroot false \
             --memtest none \
             --syslinux-theme live-build \
+            --packages "polkitd udisks2 upower xdg-user-dirs plymouth plymouth-label" \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
@@ -369,12 +391,29 @@ jobs:
           grep -q '^LB_PARENT_DISTRIBUTION="resolute"' config/bootstrap && grep -q '^LB_DISTRIBUTION="resolute"' config/bootstrap || { echo 'FAIL: resolute did not stick'; exit 1; }
           sudo lb build
 
-      - name: ISO sanity (size + file type)
+      - name: ISO sanity (size + file type + session/power stack)
         run: |
           ls -la iso/live/*.iso
           test -f iso/live/AEGIS-OS-live-amd64.iso || test -f iso/live/*.iso
           test "$(du -m iso/live/*.iso | cut -f1)" -gt 900
           file iso/live/*.iso | grep -qi "ISO 9660"
+          # the chroot survives lb build — assert the full restart/poweroff
+          # stack actually landed in the image: polkitd (logind refuses
+          # PowerOff/Reboot to non-root callers without it — the root cause
+          # of the old shell's buggy poweroff), the session core, the
+          # compositor bridge, and the PAM-backed autostart unit
+          test -f chroot/usr/libexec/polkitd || test -f chroot/usr/sbin/polkitd
+          test -x chroot/usr/bin/cutefish-session
+          test -x chroot/usr/bin/cutefish-services
+          test -x chroot/usr/bin/cutefish-polkit-agent
+          test -x chroot/usr/bin/aegis-compositor
+          test -L chroot/usr/bin/cutefish-compositor
+          test -f chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
+          test -f chroot/lib/systemd/system/aegis-session.service
+          test -L chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
+          test -x chroot/usr/bin/udisksctl
+          test -x chroot/usr/bin/upower
+          echo "session/power stack verified in the chroot"
 
       - name: upload the ISO artifact
         uses: actions/upload-artifact@v4

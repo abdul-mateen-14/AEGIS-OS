@@ -1,0 +1,25 @@
+[Unit]
+Description=AEGIS session (CutefishOS session core on the Rust compositor)
+# cutefish-session supervises aegis-compositor (via the
+# /usr/bin/cutefish-compositor bridge) and autostarts
+# cutefish-services + cutefish-polkit-agent on the user session bus.
+After=systemd-user-sessions.service plymouth-quit.service
+Conflicts=getty@tty1.service
+
+[Service]
+# PAMName=login registers a real logind session (pam_systemd -> seat0),
+# which is what lets org.freedesktop.login1.Manager Reboot/PowerOff
+# succeed without a password for the live user (polkit allow_active=yes).
+PAMName=login
+User=ubuntu
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+ExecStart=/usr/bin/cutefish-wayland-session
+
+[Install]
+WantedBy=multi-user.target

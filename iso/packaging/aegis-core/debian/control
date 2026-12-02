@@ -1,0 +1,29 @@
+Source: aegis-core
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config,
+ aegis-toolkit, aegis-framework,
+ qt6-base-dev, qt6-declarative-dev, qt6-svg-dev,
+ libsystemd-dev, libwayland-dev, libxkbcommon-dev, libdrm-dev, libgbm-dev,
+ libva-dev, libfontconfig-dev, libicu-dev, libpipewire-0.3-dev,
+ libavcodec-dev, libavformat-dev, libavutil-dev, libswscale-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-core
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, aegis-toolkit, aegis-framework,
+ aegis-compositor, polkitd, udisks2, upower, xdg-user-dirs
+Description: AEGIS session core: session, services, polkit agent
+ The ported CutefishOS session core: cutefish-session (the Wayland
+ session that supervises the compositor and autostarts the services
+ daemon and the polkit agent), cutefish-services (battery, brightness,
+ power policy, scheduling), cutefish-polkit-agent, the
+ wayland-sessions entry and the D-Bus power bridge. Power actions go
+ through org.freedesktop.login1.Manager (Reboot/PowerOff) exactly as
+ in CutefishOS — no systemctl shell hacks. The session's hardcoded
+ compositor path (/usr/bin/cutefish-compositor,
+ desktop/core/session/processmanager.cpp:41) is bridged to the Rust
+ aegis-compositor with a symlink at package time.
+Upstream: github.com/cutefishos/cutefish-core

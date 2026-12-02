@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-core
+
+override_dh_auto_build:
+	cmake -S ../../../desktop/core -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-core cmake --install $(BUILDDIR)
+	# The ported session supervises the compositor at the upstream path
+	# (desktop/core/session/processmanager.cpp:41 hardcodes
+	# /usr/bin/cutefish-compositor) and autostartentries.cpp expects the
+	# upstream names; our compositor is the Rust aegis-compositor, so
+	# bridge the name at package time instead of patching the ported
+	# sources in several places.
+	ln -sf aegis-compositor debian/aegis-core/usr/bin/cutefish-compositor
