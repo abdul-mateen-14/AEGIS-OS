@@ -253,6 +253,9 @@ jobs:
               -e 's|tar xfz /usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz -C ${_TARGET}|true # gfxboot absent|' \
               -e 's|tmpdir="$(mktemp -d)"|if [ -e ${_TARGET}/bootlogo ]; then tmpdir="$(mktemp -d)"|' \
               -e 's|rm -rf "$tmpdir"|rm -rf "$tmpdir"; fi|' \
+              -e 's|mv binary/live/|mv binary/casper/|g' \
+              -e 's|/live/vmlinuz|/casper/vmlinuz|g' \
+              -e 's|/live/initrd|/casper/initrd|g' \
               "$_SL"
             grep -n 'gfxboot\|bootlogo' "$_SL" || true
           else
