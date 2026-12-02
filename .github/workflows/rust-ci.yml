@@ -286,6 +286,25 @@ jobs:
           sudo cp "$(dpkg -L syslinux-common | grep '/vesamenu.c32$' | head -1)" \
             /usr/share/live/build/bootloaders/isolinux/vesamenu.c32
           ls -la /usr/share/live/build/bootloaders/isolinux/
+          # 60f40ac's rsvg-convert fix landed — the whole syslinux stage now
+          # passes (splash render, disk info, hooks, SHA256SUMS) and
+          # lb_binary_iso reached 'Begin building binary iso image'.
+          # binary.sh (shebang + genisoimage + isohybrid) runs INSIDE the
+          # chroot (line 214: Chroot chroot "sh binary.sh"); genisoimage was
+          # resolved+installed there by Check_package and the ISO BUILT —
+          # binary.sh line 5 proves lines 1-4 ran. isohybrid then died with
+          # 127: line 60 attributes /usr/bin/isohybrid to package 'syslinux'
+          # (2012 layout) but syslinux 6.04 no longer ships it — it moved to
+          # 'syslinux-utils'. Retarget the Check_package so the chroot gets
+          # syslinux-utils (which contains isohybrid; the isohdpfx.bin MBR
+          # blob it needs comes from syslinux-common, already installed).
+          _LI=/usr/lib/live/build/lb_binary_iso
+          if sudo test -f "$_LI"; then
+            sudo sed -i 's|Check_package chroot/usr/bin/isohybrid syslinux$|Check_package chroot/usr/bin/isohybrid syslinux-utils|' "$_LI"
+            grep -n 'isohybrid' "$_LI" | head -4
+          else
+            echo 'WARNING: no lb_binary_iso found to patch'
+          fi
 
       - name: build the ISO
         working-directory: iso/live
