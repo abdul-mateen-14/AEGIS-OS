@@ -258,6 +258,27 @@ jobs:
           else
             echo 'WARNING: no lb_binary_syslinux found to patch'
           fi
+          # The d3b1962 rerun got further: the gfxboot neutralization held
+          # (apt resolved exactly librsvg2-bin + syslinux + syslinux-common
+          # from the resolute suites) but the theme copy then died with
+          # "cp: cannot stat /root/isolinux/isolinux.bin" — the 2012 theme
+          # symlinks isolinux.bin/vesamenu.c32 to the flat 5.x-era
+          # /usr/lib/syslinux/<file> paths, and lb_binary_syslinux's
+          # chroot cp -aL cannot dereference them against syslinux-common
+          # 6.04's layout. Fix: install syslinux-common on the host and
+          # discover the real file paths with dpkg -L — the same package
+          # the chroot installs from the same suite, so the layout matches —
+          # then retarget the theme symlinks so cp -aL lands real files.
+          sudo apt-get install -y -qq syslinux-common
+          for _F in isolinux.bin vesamenu.c32; do
+            _T=$(dpkg -L syslinux-common | grep "/${_F}$" | head -1)
+            if [ -n "$_T" ]; then
+              sudo ln -sf "$_T" "/usr/share/live/build/bootloaders/isolinux/${_F}"
+              echo "retargeted ${_F} -> ${_T}"
+            else
+              echo "WARNING: ${_F} not found in syslinux-common file list"
+            fi
+          done
 
       - name: build the ISO
         working-directory: iso/live
