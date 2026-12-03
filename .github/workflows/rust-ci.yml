@@ -394,6 +394,7 @@ jobs:
 
       - name: ISO sanity (size + file type + session/power stack)
         run: |
+          set -x
           ls -la iso/live/*.iso
           test -f iso/live/AEGIS-OS-live-amd64.iso || test -f iso/live/*.iso
           test "$(du -m iso/live/*.iso | cut -f1)" -gt 900
@@ -403,7 +404,11 @@ jobs:
           # PowerOff/Reboot to non-root callers without it — the root cause
           # of the old shell's buggy poweroff), the session core, the
           # compositor bridge, and the PAM-backed autostart unit
-          test -f iso/live/chroot/usr/libexec/polkitd || test -f iso/live/chroot/usr/sbin/polkitd
+          # resolute's polkitd 127 ships the daemon at /usr/lib/polkit-1/polkitd
+          # (Debian moved it out of libexec); keep libexec/sbin fallbacks for
+          # other layouts. Wrong path here killed runs 47035072773 + a373dc8
+          # with the ISO itself perfectly fine (2 x 1637875712 bytes).
+          test -f iso/live/chroot/usr/lib/polkit-1/polkitd || test -f iso/live/chroot/usr/libexec/polkitd || test -f iso/live/chroot/usr/sbin/polkitd
           test -x iso/live/chroot/usr/bin/cutefish-session
           test -x iso/live/chroot/usr/bin/cutefish-services
           test -x iso/live/chroot/usr/bin/cutefish-polkit-agent
