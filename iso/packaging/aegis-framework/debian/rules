@@ -7,7 +7,16 @@
 BUILDDIR := build/aegis-framework
 
 override_dh_auto_build:
-	$(CURDIR)/../../../desktop/framework/scripts/fetch-pdfium.sh
+	# Upstream's fetch-pdfium.sh pipes curl|gzip|tar with no retries and
+	# dies on transient CDN 503s (run 46916297393: curl 22 -> truncated
+	# gzip -> tar exit 1). The script's exit status is tar's, so a retry
+	# loop here is enough; tar overwrites any partial extraction.
+	n=1; while [ $$n -le 5 ]; do \
+		if $(CURDIR)/../../../desktop/framework/scripts/fetch-pdfium.sh; then break; fi; \
+		echo "fetch-pdfium attempt $$n/5 failed, retrying"; \
+		[ $$n -lt 5 ] && sleep 20; \
+		n=$$(( n + 1 )); \
+	done; [ $$n -le 5 ] || { echo 'FATAL: pdfium fetch failed 5 times'; exit 1; }
 	cmake -S ../../../desktop/framework -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
 		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF
