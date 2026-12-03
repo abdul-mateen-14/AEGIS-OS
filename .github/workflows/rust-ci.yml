@@ -342,6 +342,8 @@ jobs:
           # outage — 4 min of retries, then 'E: Failed to fetch dctrl-tools'.
           # GitHub runners are Azure VMs; Azure's official Ubuntu mirror is
           # the fastest and most reliable source from here.
+          # extra packages ride config/package-lists/*.list.chroot — lb 3.0
+          # has NO --packages option (run 46916297393: 'unrecognized option')
           sudo lb config \
             --mode ubuntu \
             --distribution resolute \
@@ -353,7 +355,6 @@ jobs:
             --firmware-chroot false \
             --memtest none \
             --syslinux-theme live-build \
-            --packages "polkitd udisks2 upower xdg-user-dirs plymouth plymouth-label" \
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \

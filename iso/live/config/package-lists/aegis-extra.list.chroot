@@ -1,0 +1,13 @@
+# Extra packages for the live chroot (live-build 3.0 package-list mechanism).
+# The restart/poweroff requirement: polkitd must be present or logind denies
+# org.freedesktop.login1 Reboot/PowerOff to non-root callers; udisks2 and
+# upower back cutefish-services (battery/brightness/power policy);
+# xdg-user-dirs matches the session's autostart entry;
+# plymouth + plymouth-label render the aegis-logo theme behind boot=casper
+# quiet splash.
+polkitd
+udisks2
+upower
+xdg-user-dirs
+plymouth
+plymouth-label
