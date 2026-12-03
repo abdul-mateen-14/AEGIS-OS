@@ -403,17 +403,17 @@ jobs:
           # PowerOff/Reboot to non-root callers without it — the root cause
           # of the old shell's buggy poweroff), the session core, the
           # compositor bridge, and the PAM-backed autostart unit
-          test -f chroot/usr/libexec/polkitd || test -f chroot/usr/sbin/polkitd
-          test -x chroot/usr/bin/cutefish-session
-          test -x chroot/usr/bin/cutefish-services
-          test -x chroot/usr/bin/cutefish-polkit-agent
-          test -x chroot/usr/bin/aegis-compositor
-          test -L chroot/usr/bin/cutefish-compositor
-          test -f chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
-          test -f chroot/lib/systemd/system/aegis-session.service
-          test -L chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
-          test -x chroot/usr/bin/udisksctl
-          test -x chroot/usr/bin/upower
+          test -f iso/live/chroot/usr/libexec/polkitd || test -f iso/live/chroot/usr/sbin/polkitd
+          test -x iso/live/chroot/usr/bin/cutefish-session
+          test -x iso/live/chroot/usr/bin/cutefish-services
+          test -x iso/live/chroot/usr/bin/cutefish-polkit-agent
+          test -x iso/live/chroot/usr/bin/aegis-compositor
+          test -L iso/live/chroot/usr/bin/cutefish-compositor
+          test -f iso/live/chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
+          test -f iso/live/chroot/lib/systemd/system/aegis-session.service
+          test -L iso/live/chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
+          test -x iso/live/chroot/usr/bin/udisksctl
+          test -x iso/live/chroot/usr/bin/upower
           echo "session/power stack verified in the chroot"
 
       - name: upload the ISO artifact
