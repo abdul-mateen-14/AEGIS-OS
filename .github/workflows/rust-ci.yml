@@ -439,13 +439,12 @@ jobs:
           readlink iso/live/chroot/etc/alternatives/default.plymouth | grep -q aegis-logo
           # shutdown splash enablement: Debian's plymouth statically enables
           # poweroff/reboot/halt under /usr/lib/systemd/system/*.target.wants
-          # (verified in the deb: poweroff.target.wants/plymouth-poweroff.service
-          # -> ../plymouth-poweroff.service); suspend/resume are wired into
-          # /etc by the 0110 hook (the deb ships those units unenabled)
+          # (verified in the deb listing); plymouth-suspend/-resume do NOT
+          # ship at all in plymouth 24.004 (hook prints "note: not shipped")
+          # — suspend/resume splash restart is an upstream no-op, the boot
+          # splash + shutdown family are the user-visible contract
           test -L iso/live/chroot/usr/lib/systemd/system/poweroff.target.wants/plymouth-poweroff.service || test -L iso/live/chroot/etc/systemd/system/poweroff.target.wants/plymouth-poweroff.service
           test -L iso/live/chroot/usr/lib/systemd/system/reboot.target.wants/plymouth-reboot.service || test -L iso/live/chroot/etc/systemd/system/reboot.target.wants/plymouth-reboot.service
-          test -L iso/live/chroot/etc/systemd/system/suspend.target.wants/plymouth-suspend.service
-          test -L iso/live/chroot/etc/systemd/system/resume.target.wants/plymouth-resume.service
           test -f iso/live/chroot/usr/local/bin/aegis-session
           echo "session/power stack verified in the chroot"
 
