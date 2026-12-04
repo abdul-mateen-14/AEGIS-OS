@@ -425,11 +425,22 @@ jobs:
           # plymouthd restarts on the way down (shutdown splash, no terminals)
           test -f iso/live/chroot/etc/polkit-1/rules.d/49-aegis-power.rules
           test -f iso/live/chroot/etc/systemd/logind.conf.d/10-aegis-power.conf
+          # default theme: the alternatives link must RESOLVE to aegis-logo
+          # (plymouth-set-default-theme is gone in plymouth 24.004; the hook
+          # registers + selects the alternative itself — the old check only
+          # verified the link existed while it still pointed at spinner)
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.script
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.png
-          test -L iso/live/chroot/etc/alternatives/default.plymouth || test -f iso/live/chroot/etc/plymouth/plymouthd.conf
-          test -L iso/live/chroot/etc/systemd/system/poweroff.target.wants/plymouth-poweroff.service
-          test -L iso/live/chroot/etc/systemd/system/reboot.target.wants/plymouth-reboot.service
+          readlink iso/live/chroot/etc/alternatives/default.plymouth | grep -q aegis-logo
+          # shutdown splash enablement: Debian's plymouth statically enables
+          # poweroff/reboot/halt under /usr/lib/systemd/system/*.target.wants
+          # (verified in the deb: poweroff.target.wants/plymouth-poweroff.service
+          # -> ../plymouth-poweroff.service); suspend/resume are wired into
+          # /etc by the 0110 hook (the deb ships those units unenabled)
+          test -L iso/live/chroot/usr/lib/systemd/system/poweroff.target.wants/plymouth-poweroff.service || test -L iso/live/chroot/etc/systemd/system/poweroff.target.wants/plymouth-poweroff.service
+          test -L iso/live/chroot/usr/lib/systemd/system/reboot.target.wants/plymouth-reboot.service || test -L iso/live/chroot/etc/systemd/system/reboot.target.wants/plymouth-reboot.service
+          test -L iso/live/chroot/etc/systemd/system/suspend.target.wants/plymouth-suspend.service
+          test -L iso/live/chroot/etc/systemd/system/resume.target.wants/plymouth-resume.service
           test -f iso/live/chroot/usr/local/bin/aegis-session
           echo "session/power stack verified in the chroot"
 
