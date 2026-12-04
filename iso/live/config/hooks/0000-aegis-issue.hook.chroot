@@ -1,0 +1,19 @@
+#!/bin/sh
+# 0000-aegis-issue — the AEGIS tty banner on every virtual console.
+#
+# Runs from config/hooks/ (FLAT — Ubuntu's live-build 3.0~a57-1ubuntu54 only
+# scans config/hooks/*.chroot; the modern Debian hooks/{normal,live}/ layout
+# is invisible to it, which is why 0100/0110 silently never executed from
+# there). Gives every virtual console the AEGIS OS greeting instead of the
+# stock Ubuntu line.
+set -e
+
+cat > /etc/issue <<'EOF'
+AEGIS OS \n \l
+
+EOF
+cat > /etc/issue.net <<'EOF'
+AEGIS OS
+EOF
+
+echo "aegis issue: tty banner written"

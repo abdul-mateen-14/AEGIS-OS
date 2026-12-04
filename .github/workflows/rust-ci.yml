@@ -426,8 +426,9 @@ jobs:
           test -f iso/live/chroot/etc/polkit-1/rules.d/49-aegis-power.rules
           test -f iso/live/chroot/etc/systemd/logind.conf.d/10-aegis-power.conf
           # proof the chroot hooks actually executed: 0100 creates the aegis
-          # user (lb skips the whole hooks block unless hooks/normal/ matches
-          # a file — the 0000-aegis-issue normal hook satisfies that gate)
+          # user (hooks live FLAT in config/hooks/*.chroot — Ubuntu's live-build
+          # 3.0~a57-1ubuntu54 never scans the modern hooks/{normal,live}/
+          # subdirectories, which is why earlier builds ran zero hooks)
           grep -q '^aegis:' iso/live/chroot/etc/passwd
           # default theme: the alternatives link must RESOLVE to aegis-logo
           # (plymouth-set-default-theme is gone in plymouth 24.004; the hook
