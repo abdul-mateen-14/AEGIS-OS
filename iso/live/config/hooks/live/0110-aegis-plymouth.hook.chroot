@@ -1,0 +1,43 @@
+#!/bin/sh
+# 0110-aegis-plymouth — brand the boot AND the way down.
+#
+# The user-visible contract: terminal lines must never surface, at boot or
+# on shutdown/reboot/suspend. Boot is covered by bootappend "quiet splash"
+# plus this theme; the shutdown family needs plymouthd restarted during the
+# systemd shutdown sequence (plymouth-poweroff/-reboot/-halt services), and
+# suspend/resume need their pair too. The theme itself (script plugin) picks
+# the right message per Plymouth.GetMode(): "AEGIS OS" on boot,
+# "Shutting down" / "Restarting" / "Suspending" on the way down.
+set -e
+
+THEME_DIR=/usr/share/plymouth/themes/aegis-logo
+if [ ! -f "$THEME_DIR/aegis-logo.script" ] || [ ! -f "$THEME_DIR/aegis-logo.png" ]; then
+    echo "FATAL: aegis-logo theme files missing from includes.chroot"
+    exit 1
+fi
+
+# canonical tool: sets the default theme AND rebuilds the initramfs (-R) so
+# the theme rides the casper initrd on the ISO
+plymouth-set-default-theme -R aegis-logo || {
+    update-alternatives --set default.plymouth "$THEME_DIR/aegis-logo.plymouth" || true
+    update-initramfs -u
+}
+
+# shutdown/resume splash services: enabled exactly like systemctl would
+# (target.wants symlink), only if the unit actually ships — a dangling
+# symlink would make systemd complain on every shutdown.
+for pair in poweroff.target:plymouth-poweroff reboot.target:plymouth-reboot halt.target:plymouth-halt suspend.target:plymouth-suspend; do
+    tgt=${pair%%:*}; svc=${pair##*:}
+    unit=""
+    for d in /usr/lib/systemd/system /lib/systemd/system; do
+        [ -f "$d/$svc.service" ] && unit="$d/$svc.service" && break
+    done
+    if [ -n "$unit" ]; then
+        mkdir -p "/etc/systemd/system/$tgt.wants"
+        ln -sf "$unit" "/etc/systemd/system/$tgt.wants/$svc.service"
+    else
+        echo "note: $svc.service not shipped, skipping"
+    fi
+done
+
+echo "aegis plymouth: theme set, initramfs rebuilt, shutdown splash wired"

@@ -358,7 +358,7 @@ jobs:
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
-            --bootappend-live "boot=casper components quiet splash" \
+            --bootappend-live "boot=casper components quiet splash vt.global_cursor_default=0" \
             --mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
             --mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
             --mirror-binary "http://azure.archive.ubuntu.com/ubuntu" \
@@ -419,6 +419,18 @@ jobs:
           test -L iso/live/chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
           test -x iso/live/chroot/usr/bin/udisksctl
           test -x iso/live/chroot/usr/bin/upower
+          # the aegis power/splash contract: polkit grants the live user the
+          # login1 power family, logind buttons are explicit, the aegis-logo
+          # theme is the default (alternatives symlink or plymouthd.conf), and
+          # plymouthd restarts on the way down (shutdown splash, no terminals)
+          test -f iso/live/chroot/etc/polkit-1/rules.d/49-aegis-power.rules
+          test -f iso/live/chroot/etc/systemd/logind.conf.d/10-aegis-power.conf
+          test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.script
+          test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.png
+          test -L iso/live/chroot/etc/alternatives/default.plymouth || test -f iso/live/chroot/etc/plymouth/plymouthd.conf
+          test -L iso/live/chroot/etc/systemd/system/poweroff.target.wants/plymouth-poweroff.service
+          test -L iso/live/chroot/etc/systemd/system/reboot.target.wants/plymouth-reboot.service
+          test -f iso/live/chroot/usr/local/bin/aegis-session
           echo "session/power stack verified in the chroot"
 
       - name: upload the ISO artifact

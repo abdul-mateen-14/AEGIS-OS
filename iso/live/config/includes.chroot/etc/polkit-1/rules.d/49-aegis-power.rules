@@ -1,0 +1,32 @@
+// 49-aegis-power.rules — the AEGIS power contract.
+//
+// CutefishOS routes every power action (the session's org.cutefish.Session
+// D-Bus methods, the desktop's power dialogs) through
+// org.freedesktop.login1, whose fate is decided by polkitd. systemd's
+// shipped policy allows the *active* session the plain actions but asks
+// auth_admin for the -multiple-sessions and -ignore-inhibit variants — in
+// a live desktop that surfaces as a password prompt or a silent "failed"
+// in the dialog (the classic buggy poweroff). One active local user is the
+// only caller that matters here, so grant the whole family outright.
+// Hibernate stays governed by logind itself: with no swap, CanHibernate=no
+// makes logind refuse before polkit is ever consulted, so the UI gets a
+// clean error instead of a hang.
+
+polkit.addRule(function(action, subject) {
+    if (subject.local && subject.active &&
+        action.id.indexOf("org.freedesktop.login1.") === 0) {
+        switch (action.id) {
+            case "org.freedesktop.login1.power-off":
+            case "org.freedesktop.login1.power-off-multiple-sessions":
+            case "org.freedesktop.login1.power-off-ignore-inhibit":
+            case "org.freedesktop.login1.reboot":
+            case "org.freedesktop.login1.reboot-multiple-sessions":
+            case "org.freedesktop.login1.reboot-ignore-inhibit":
+            case "org.freedesktop.login1.suspend":
+            case "org.freedesktop.login1.suspend-multiple-sessions":
+            case "org.freedesktop.login1.hibernate":
+            case "org.freedesktop.login1.set-wall-message":
+                return polkit.Result.YES;
+        }
+    }
+});

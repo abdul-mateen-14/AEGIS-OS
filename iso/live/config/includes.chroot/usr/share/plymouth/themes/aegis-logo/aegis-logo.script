@@ -1,0 +1,70 @@
+# aegis-logo.script — AEGIS OS boot / shutdown splash.
+# Kept deliberately minimal: a broken script theme falls back to text mode,
+# which is exactly the terminal-lines-on-screen bug this theme exists to hide.
+# Modes: boot, shutdown, reboot, suspend, resume, halt (Plymouth.GetMode()).
+
+# deep space navy gradient
+Window.SetBackgroundTopColor(0.031, 0.055, 0.102);
+Window.SetBackgroundBottomColor(0.039, 0.070, 0.141);
+
+logo.image = Image("aegis-logo.png");
+logo.sprite = Sprite(logo.image);
+
+# mode-driven status line: what the user sees while terminal lines scroll
+# behind the splash (boot) or while the machine goes down (shutdown/reboot).
+mode = Plymouth.GetMode();
+if (mode == "shutdown") {
+    msg = "Shutting down";
+} else if (mode == "reboot") {
+    msg = "Restarting";
+} else if (mode == "suspend") {
+    msg = "Suspending";
+} else if (mode == "resume") {
+    msg = "Resuming";
+} else if (mode == "halt") {
+    msg = "Powering off";
+} else {
+    msg = "AEGIS OS";
+}
+
+msg.image = Image.Text(msg, 0.88, 0.97, 1.0);
+msg.sprite = Sprite(msg.image);
+
+# three pulsing dots under the status line
+dot.image = Image.Text(".", 0.49, 0.83, 0.97);
+dot.a = Sprite(dot.image);
+dot.b = Sprite(dot.image);
+dot.c = Sprite(dot.image);
+
+tick = 0;
+
+Plymouth.SetRefreshFunction(refresh);
+
+function refresh() {
+    tick = tick + 1;
+    w = Window.GetWidth();
+    h = Window.GetHeight();
+
+    logo.sprite.SetX(w / 2 - logo.image.GetWidth() / 2);
+    logo.sprite.SetY(h / 2 - logo.image.GetHeight() / 2 - 30);
+
+    msg.sprite.SetX(w / 2 - msg.image.GetWidth() / 2);
+    msg.sprite.SetY(h / 2 + logo.image.GetHeight() / 2 - 10);
+
+    base_y = msg.sprite.GetY() + 44;
+    gap = 26;
+    phase = Math.Abs(Math.Cos(tick * 0.08));
+    dx = w / 2 - gap;
+
+    dot.a.SetX(dx - dot.image.GetWidth() / 2);
+    dot.a.SetY(base_y);
+    dot.a.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08)));
+
+    dot.b.SetX(w / 2 - dot.image.GetWidth() / 2);
+    dot.b.SetY(base_y);
+    dot.b.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08 + 1.0)));
+
+    dot.c.SetX(dx + gap - dot.image.GetWidth() / 2);
+    dot.c.SetY(base_y);
+    dot.c.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08 + 2.0)));
+}
