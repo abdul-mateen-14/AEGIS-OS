@@ -1,0 +1,20 @@
+#!/bin/sh
+# 0000-aegis-issue — the AEGIS tty banner, and the live-build hooks gate.
+#
+# resolute's live-build only enters lb_chroot_hooks' processing block when
+# config/hooks/normal/*.chroot matches at least one file; with only
+# hooks/live/ populated the whole block (normal AND live hooks) is silently
+# skipped — which is why 0100/0110 never executed no matter their exec bits.
+# This normal hook satisfies the gate AND gives every virtual console the
+# AEGIS OS greeting instead of the stock Ubuntu line.
+set -e
+
+cat > /etc/issue <<'EOF'
+AEGIS OS \n \l
+
+EOF
+cat > /etc/issue.net <<'EOF'
+AEGIS OS
+EOF
+
+echo "aegis issue: tty banner written"
