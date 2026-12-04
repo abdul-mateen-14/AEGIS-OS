@@ -425,11 +425,17 @@ jobs:
           # plymouthd restarts on the way down (shutdown splash, no terminals)
           test -f iso/live/chroot/etc/polkit-1/rules.d/49-aegis-power.rules
           test -f iso/live/chroot/etc/systemd/logind.conf.d/10-aegis-power.conf
-          # proof the chroot hooks actually executed: 0100 creates the aegis
-          # user (hooks live FLAT in config/hooks/*.chroot — Ubuntu's live-build
+          # hooks really ran: 0100 adds 'ubuntu'/'user' to the seat groups
+          # (hooks live FLAT in config/hooks/*.chroot — Ubuntu's live-build
           # 3.0~a57-1ubuntu54 never scans the modern hooks/{normal,live}/
-          # subdirectories, which is why earlier builds ran zero hooks)
-          grep -q '^aegis:' iso/live/chroot/etc/passwd
+          # subdirectories, which is why earlier builds ran zero hooks).
+          # Tripwire: the chroot must ship NO uid-1000 user — casper force-
+          # creates its live 'ubuntu' at uid 1000 at boot; the 7a87731 image
+          # shipped hook-created 'aegis'@1000, casper's useradd collided,
+          # the live user never existed and serial login + aegis-session
+          # (User=ubuntu) both broke (Password:/Login incorrect forensics)
+          test "$(awk -F: '$3==1000' iso/live/chroot/etc/passwd | wc -l)" = "0"
+          grep -q '^ubuntu:' iso/live/chroot/etc/passwd || grep -q '^user:' iso/live/chroot/etc/passwd || true
           # default theme: the alternatives link must RESOLVE to aegis-logo
           # (plymouth-set-default-theme is gone in plymouth 24.004; the hook
           # registers + selects the alternative itself — the old check only

@@ -1,19 +1,26 @@
 #!/bin/sh
-# 0100-aegis-session — the live session: a dedicated user, in video/input so
-# the Smithay logind seat works, autologged in on tty1 which launches
-# aegis-session (the compositor IS the session — there is no display manager).
+# 0100-aegis-session — the live session: the casper-created 'ubuntu' user,
+# in video/input so the Smithay logind seat works, autologged in on tty1
+# which launches aegis-session (the compositor IS the session — there is no
+# display manager).
 
 set -e
 
-# the live user casper creates is 'ubuntu' (live-build's is 'user'); give it
-# the seat groups AND create the canonical 'aegis' account the session uses
-for u in aegis user ubuntu; do
+# seat groups for every plausible live user (casper creates 'ubuntu' at boot;
+# live-build's own default is 'user')
+for u in user ubuntu; do
 	if id "$u" >/dev/null 2>&1; then
 		usermod -aG video,input,audio,render "$u" 2>/dev/null || true
 	fi
 done
-if ! id aegis >/dev/null 2>&1; then
-	useradd -m -s /bin/bash -G video,input,audio,render aegis
-fi
+
+# DO NOT create extra users here — casper force-creates its live user at
+# UID 1000 (casper-bottom/25adduser: db_set passwd/user-uid 1000); a
+# build-time useradd (default 1000) collides at boot, the 'ubuntu' user is
+# never created, and the serial login / aegis-session.service (User=ubuntu)
+# both break. Verified on the 7a87731 image: hook-created 'aegis' took 1000,
+# 'ubuntu' login went Password:/Login incorrect (v2-era image without the
+# hook logged in passwordless). If an 'aegis' account is ever wanted, give
+# it an explicit high uid: useradd -u 1500 ...
 
 # plymouth (theme default + shutdown splash wiring) lives in 0110-aegis-plymouth
