@@ -128,7 +128,11 @@ def main():
     if args.kernel:
         qemu_cmd += [
             "-append",
-            "boot=casper quiet splash vt.global_cursor_default=0 console=ttyS0",
+            # tty1 LAST-but-one: kernel text + getty banner paint the
+            # framebuffer even if plymouth can't render on virtio-gpu;
+            # ttyS0 stays the primary /dev/console (login driver)
+            "boot=casper quiet splash vt.global_cursor_default=0 "
+            "console=tty1 console=ttyS0",
         ]
     if args.iso:
         qemu_cmd += ["-cdrom", args.iso]
