@@ -1,0 +1,177 @@
+chroot: can't execute 'glib-compile-schemas': No such file or directory
+passwd: password changed.
+ln: /root/usr/lib/update-notifier/apt-check: No such file or directory
+ln: /root/usr/lib/ubuntu-release-upgrader/check-new-release: No such file or directory
+ln: /root/usr/lib/ubuntu-release-upgrader/check-new-release-gtk: No such file or directory
+Ign:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
+Ign:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Ign:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
+Ign:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Ign:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
+Ign:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Err:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
+  Temporary failure resolving 'azure.archive.ubuntu.com'
+Err:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
+  Temporary failure resolving 'security.ubuntu.com'
+Err:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+  Temporary failure resolving 'azure.archive.ubuntu.com'
+Reading package lists...
+W: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/resolute/InRelease  Temporary failure resolving 'azure.archive.ubuntu.com'
+W: Failed to fetch http://security.ubuntu.com/ubuntu/dists/resolute-security/InRelease  Temporary failure resolving 'security.ubuntu.com'
+W: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/resolute-updates/InRelease  Temporary failure resolving 'azure.archive.ubuntu.com'
+W: Some index files failed to download. They have been ignored, or old ones used instead.
+chown: warning: '.' should be ':': 'ubuntu.ubuntu'
+grep: /root/etc/apt/apt.conf.d/50unattended-upgrades: No such file or directory
+chown: warning: '.' should be ':': 'ubuntu.ubuntu'
+P+q6E616D65\[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J]3008;start=296b81f8fda54d3283baebca93b832c0;user=root;hostname=ubuntu;machineid=e981646dbf89484db5fcba007eaea3b5;bootid=94fcab98e8754e6dabdb969dabb007b9;pid=1;pidfdid=1;comm=systemd;type=boot\-.mount
+cdrom.mount
+rofs.mount
+dev-hugepages.mount
+dev-mqueue.mount
+sys-kernel-debug.mount
+sys-kernel-tracing.mount
+kmod-static-nodes.service
+sys-kernel-config.mount
+sys-fs-fuse-connections.mount
+systemd-modules-load.service
+systemd-remount-fs.service
+systemd-udev-load-credentials.service
+systemd-journald.service
+systemd-random-seed.service
+keyboard-setup.service
+systemd-sysctl.service
+systemd-tmpfiles-setup-dev-early.service
+systemd-journal-flush.service
+systemd-sysusers.service
+systemd-tmpfiles-setup-dev.service
+tmp.mount
+finalrd.service
+plymouth-read-write.service
+console-setup.service
+         Mounting [0;1;39mproc-sys-fs-binfmt_misc.m…[0mcutable File Formats File System...
+[[0;32m  OK  [0m] Mounted [0;1;39mproc-sys-fs-binfmt_misc.mo…[0mxecutable File Formats File System.
+proc-sys-fs-binfmt_misc.mount
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-binfmt.service[0m - Set Up Additional Binary Formats.
+systemd-binfmt.service
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-tmpfiles-setup.se…[0mreate System Files and Directories.
+systemd-tmpfiles-setup.service
+         Starting [0;1;39mldconfig.service[0m - Rebuild Dynamic Linker Cache...
+         Starting [0;1;39msystemd-journal-catalog-u…ervice[0m - Rebuild Journal Catalog...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-udev-trigger.service[0m - Coldplug All udev Devices.
+systemd-udev-trigger.service
+[[0;32m  OK  [0m] Started [0;1;39msystemd-resolved.service[0m - Network Name Resolution.
+systemd-resolved.service
+[[0;32m  OK  [0m] Reached target [0;1;39mnss-lookup.target[0m - Host and Network Name Lookups.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-udevd.service[0m - Ru…anager for Device Events and Files.
+systemd-udevd.service
+         Starting [0;1;39mplymouth-start.service[0m - Show Plymouth Boot Screen...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-journal-catalog-u….service[0m - Rebuild Journal Catalog.
+systemd-journal-catalog-update.service
+plymouth-start.service
+[[0;32m  OK  [0m] Started [0;1;39mplymouth-start.service[0m - Show Plymouth Boot Screen.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-ask-password-plymo…[0mquests to Plymouth Directory Watch.
+[[0;32m  OK  [0m] Reached target [0;1;39mcryptsetup.target[0m - Local Encrypted Volumes.
+[[0;32m  OK  [0m] Finished [0;1;39mnetplan-configure.service[0m - Netplan Backend Configuration.
+netplan-configure.service
+[[0m[0;31m*     [0m] (1 of 2) Job ldconfig.service/start running (7s / no limit)
+M[K[[0;32m  OK  [0m] Found device [0;1;39mdev-ttyS0.device[0m - /dev/ttyS0.
+[K[[0;1;31m*[0m[0;31m*    [0m] Job ldconfig.service/start running (9s / no limit)
+M[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] Job ldconfig.service/start running (10s / no limit)
+M[K[ [0;31m*[0;1;31m*[0m[0;31m*  [0m] Job ldconfig.service/start running (10s / no limit)
+M[K[  [0;31m*[0;1;31m*[0m[0;31m* [0m] Job ldconfig.service/start running (11s / no limit)
+M[K[   [0;31m*[0;1;31m*[0m[0;31m*[0m] Job ldconfig.service/start running (11s / no limit)
+M[K[    [0;31m*[0;1;31m*[0m] Job ldconfig.service/start running (12s / no limit)
+M[K[     [0;31m*[0m] Job ldconfig.service/start running (12s / no limit)
+M[K[[0;32m  OK  [0m] Listening on [0;1;39msystemd-rfkill.socket[0m…ll Switch Status /dev/rfkill Watch.
+[K[[0;32m  OK  [0m] Finished [0;1;39mldconfig.service[0m - Rebuild Dynamic Linker Cache.
+ldconfig.service
+         Starting [0;1;39msystemd-update-done.service[0m - Update is Completed...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-update-done.service[0m - Update is Completed.
+systemd-update-done.service
+[[0;32m  OK  [0m] Reached target [0;1;39msysinit.target[0m - System Initialization.
+[[0;32m  OK  [0m] Started [0;1;39mapt-daily.timer[0m - Daily apt download activities.
+[[0;32m  OK  [0m] Started [0;1;39mapt-daily-upgrade.timer[0m - …y apt upgrade and clean activities.
+[[0;32m  OK  [0m] Started [0;1;39mdpkg-db-backup.timer[0m - Daily dpkg database backup timer.
+[[0;32m  OK  [0m] Started [0;1;39me2scrub_all.timer[0m - Period…Metadata Check for All Filesystems.
+[[0;32m  OK  [0m] Started [0;1;39mfstrim.timer[0m - Discard unused filesystem blocks once a week.
+[[0;32m  OK  [0m] Started [0;1;39mlogrotate.timer[0m - Daily rotation of log files.
+[[0;32m  OK  [0m] Started [0;1;39mmotd-news.timer[0m - Message of the Day.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-tmpfiles-clean.tim…[0my Cleanup of Temporary Directories.
+[[0;32m  OK  [0m] Reached target [0;1;39mboot-complete.target[0m - Boot Completion Check.
+[[0;32m  OK  [0m] Reached target [0;1;39mpaths.target[0m - Path Units.
+[[0;32m  OK  [0m] Reached target [0;1;39mtimers.target[0m - Timer Units.
+[[0;32m  OK  [0m] Listening on [0;1;39mdbus.socket[0m - D-Bus System Message Bus Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39mpolkit-agent-helper.s…[0mAuthorization Manager Agent Helper.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-hostnamed.socket[0m - Hostname Service Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39msystemd-logind-varlin…[0mer Login Management Varlink Socket.
+[[0;32m  OK  [0m] Listening on [0;1;39muuidd.socket[0m - UUID daemon activation socket.
+[[0;32m  OK  [0m] Reached target [0;1;39msockets.target[0m - Socket Units.
+[[0;32m  OK  [0m] Reached target [0;1;39mbasic.target[0m - Basic System.
+         Starting [0;1;39mapport.service[0m - automatic crash report generation...
+         Starting [0;1;39mchrony.service[0m - chrony, an NTP client/server...
+[[0;32m  OK  [0m] Started [0;1;39mcron.service[0m - Regular background program processing daemon.
+cron.service
+         Starting [0;1;39mdbus.service[0m - D-Bus System Message Bus...
+[[0;32m  OK  [0m] Started [0;1;39mdmesg.service[0m - Save initial kernel messages after boot.
+dmesg.service
+         Starting [0;1;39me2scrub_reap.service[0m - Re…ne ext4 Metadata Check Snapshots...
+         Starting [0;1;39mnetworkd-dispatcher.servi…[0mcher daemon for systemd-networkd...
+         Starting [0;1;39mpolkit.service[0m - Authorization Manager...
+         Starting [0;1;39mrsyslog.service[0m - System Logging Service...
+         Starting [0;1;39msystemd-logind.service[0m - User Login Management...
+         Starting [0;1;39mudisks2.service[0m - Disk Manager...
+[[0;32m  OK  [0m] Started [0;1;39mdbus.service[0m - D-Bus System Message Bus.
+dbus.service
+         Starting [0;1;39mNetworkManager.service[0m - Network Manager...
+         Starting [0;1;39mwpa_supplicant.service[0m - WPA supplicant...
+[[0;32m  OK  [0m] Finished [0;1;39me2scrub_reap.service[0m - Re…line ext4 Metadata Check Snapshots.
+[[0;32m  OK  [0m] Started [0;1;39msystemd-logind.service[0m - User Login Management.
+systemd-logind.service
+[[0;32m  OK  [0m] Started [0;1;39mchrony.service[0m - chrony, an NTP client/server.
+chrony.service
+[[0;32m  OK  [0m] Started [0;1;39mwpa_supplicant.service[0m - WPA supplicant.
+wpa_supplicant.service
+[[0;32m  OK  [0m] Started [0;1;39mrsyslog.service[0m - System Logging Service.
+rsyslog.service
+[[0;32m  OK  [0m] Started [0;1;39mpolkit.service[0m - Authorization Manager.
+polkit.service
+         Starting [0;1;39mModemManager.service[0m - Modem Manager...
+         Starting [0;1;39msystemd-hostnamed.service[0m - Hostname Service...
+[[0;32m  OK  [0m] Started [0;1;39mudisks2.service[0m - Disk Manager.
+udisks2.service
+[[0;32m  OK  [0m] Started [0;1;39mModemManager.service[0m - Modem Manager.
+ModemManager.service
+[[0;32m  OK  [0m] Started [0;1;39msystemd-hostnamed.service[0m - Hostname Service.
+systemd-hostnamed.service
+         Starting [0;1;39mNetworkManager-dispatcher…[0manager Script Dispatcher Service...
+[[0;32m  OK  [0m] Started [0;1;39mNetworkManager-dispatcher.…[0m Manager Script Dispatcher Service.
+NetworkManager-dispatcher.service
+[[0;32m  OK  [0m] Started [0;1;39mNetworkManager.service[0m - Network Manager.
+NetworkManager.service
+[[0;32m  OK  [0m] Reached target [0;1;39mnetwork.target[0m - Network.
+         Starting [0;1;39msystemd-user-sessions.service[0m - Permit User Sessions...
+[[0;32m  OK  [0m] Finished [0;1;39msystemd-user-sessions.service[0m - Permit User Sessions.
+systemd-user-sessions.service
+         Starting [0;1;39mplymouth-quit-wait.servic…[0md until boot process finishes up...
+         Starting [0;1;39mplymouth-quit.service[0m - Terminate Plymouth Boot Screen...
+[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n]3008;start=ced71ba98f814f30b9c58c6162c8a6be;user=root;hostname=ubuntu;machineid=e981646dbf89484db5fcba007eaea3b5;bootid=94fcab98e8754e6dabdb969dabb007b9;pid=799;pidfdid=4486;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=d2ed59a1f9cc46dc92e597d786cf4ce0;type=service\P+q6E616D65\
+AEGIS OS ubuntu ttyS0
+
+ubuntu login: ubuntu
+Welcome to Ubuntu 26.04.1 LTS (GNU/Linux 7.0.0-44-generic x86_64)
+
+ * Documentation:  https://docs.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+The programs included with the Ubuntu system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Ubuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by
+applicable law.
+
+]3008;start=51f420781d7d469f95f3f7d1dd76adff;user=root;hostname=ubuntu;machineid=e981646dbf89484db5fcba007eaea3b5;bootid=94fcab98e8754e6dabdb969dabb007b9;pid=799;pidfdid=4486;comm=login;targetuser=ubuntu;sessionid=3;type=session\]3008;start=d2757a2f-2ac4-4576-be61-d9aef339bf1c;type=shell;machineid=e981646dbf89484db5fcba007eaea3b5;user=ubuntu;hostname=ubuntu;bootid=94fcab98-e875-4e6d-abdb-969dabb007b9;pid=850;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ 
