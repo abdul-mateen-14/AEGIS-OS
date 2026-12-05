@@ -462,6 +462,67 @@ jobs:
           retention-days: 14
           compression-level: 0
 
+  live-screenshots:
+    name: AEGIS OS live — boot + framebuffer screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    steps:
+      - name: Checkout (qshot driver)
+        uses: actions/checkout@v4
+
+      - name: Fetch the newest green aegis-os-iso artifact (no rebuild)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          AUTH="Authorization: Bearer $GH_TOKEN"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions"
+          AID=""
+          for RID in $(curl -s -H "$AUTH" "$API/runs?status=success&per_page=10" | jq -r '.workflow_runs[].id'); do
+            AID=$(curl -s -H "$AUTH" "$API/runs/$RID/artifacts" \
+              | jq -r '.artifacts[] | select(.name=="aegis-os-iso") | .id' | head -1)
+            [ -n "$AID" ] && { echo "artifact $AID from run $RID"; break; }
+          done
+          test -n "$AID"
+          curl -sL -H "$AUTH" -o iso.zip "$API/artifacts/$AID/zip"
+          unzip -q iso.zip -d iso/ && rm iso.zip
+          ls -la iso/
+
+      - name: Toolchain (qemu + imagemagick + xorriso)
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq qemu-system-x86 imagemagick xorriso jq
+
+      - name: Extract kernel + initrd
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          echo "using $ISO"
+          xorriso -osirrox on -indev "$ISO" -extract /casper/vmlinuz /tmp/vmlinuz
+          xorriso -osirrox on -indev "$ISO" -extract /casper/initrd.img /tmp/initrd.img
+          ls -la /tmp/vmlinuz /tmp/initrd.img
+
+      - name: Boot + framebuffer screenshots
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          python3 tools/boot-tests/qshot.py \
+            --iso "$ISO" --kernel /tmp/vmlinuz --initrd /tmp/initrd.img \
+            --out screenshots --budget 420
+
+      - name: Verdict
+        if: always()
+        run: |
+          ls -la screenshots/ 2>/dev/null || true
+          file screenshots/*.png 2>/dev/null | head -12 || true
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-screenshots
+          path: screenshots/
+          retention-days: 90
+
   aegis-sync-os:
     name: aegis-sync-os — tests
     runs-on: ubuntu-latest

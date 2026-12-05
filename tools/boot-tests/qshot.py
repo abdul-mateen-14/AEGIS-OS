@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""qshot.py — boot the AEGIS OS ISO in QEMU and photograph it.
+
+Boots with a framebuffer (virtio-vga) headless, polls the serial console for
+milestones (getty login prompt, shell), and takes `screendump` captures from
+the QEMU human monitor at fixed times PLUS adaptively around each milestone.
+PPMs are converted to PNGs; a serial transcript lands alongside them.
+
+Usage: qshot.py --iso ISO --kernel VMLINUZ --initrd INITRD --out DIR \
+                [--serial /tmp/qser] [--monitor /tmp/qmon] [--budget 420]
+"""
+import argparse
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+PNG = "/usr/bin/convert"  # imagemagick (present on GitHub runners)
+
+
+def convert_ppm(ppm, png):
+    """PPM -> PNG via imagemagick, falling back to Pillow."""
+    if os.path.exists(PNG):
+        r = subprocess.run([PNG, ppm, png], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return r.returncode == 0
+    try:
+        from PIL import Image
+        Image.open(ppm).save(png)
+        return True
+    except Exception as e:
+        print("convert failed:", e, flush=True)
+        return False
+
+
+def mon_read(s, timeout, min_prompts):
+    """Raw recv until the monitor shows min_prompts '(qemu)' prompts."""
+    buf = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            d = s.recv(4096)
+        except socket.timeout:
+            if buf.count(b"(qemu)") >= min_prompts:
+                break
+            continue
+        if not d:
+            break
+        buf += d
+        if buf.count(b"(qemu)") >= min_prompts:
+            break
+    return buf
+
+
+def screendump(mpath, ppm_path):
+    """Issue 'screendump' over the human monitor via a raw socket."""
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(0.5)
+    s.connect(mpath)
+    mon_read(s, 6, 1)  # drain banner + first prompt
+    s.sendall(b"screendump %s\n" % ppm_path.encode())
+    mon_read(s, 6, 2)  # read echo + completion prompt
+    s.close()
+    return os.path.exists(ppm_path) and os.path.getsize(ppm_path) > 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--qemu", default="/usr/bin/qemu-system-x86_64")
+    ap.add_argument("--iso", default=None)
+    ap.add_argument("--kernel", default=None)
+    ap.add_argument("--initrd", default=None)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--serial", default="/tmp/qser")
+    ap.add_argument("--monitor", default="/tmp/qmon")
+    ap.add_argument("--budget", type=int, default=420)
+    ap.add_argument("--mem", default="3072")
+    ap.add_argument("--libdir", action="append", default=[],
+                    help="extra -L BIOS/resource dir (repeatable, e.g. unpacked deb trees)")
+    ap.add_argument("--vga", default="virtio-vga",
+                    help="framebuffer device; falls back to plain VGA if unsupported")
+    args = ap.parse_args()
+
+    os.makedirs(args.out, exist_ok=True)
+    accel = "kvm:tcg"
+    if not os.path.exists("/dev/kvm"):
+        print("no /dev/kvm — TCG only, slower boot", flush=True)
+        accel = "tcg"
+
+    # probe the framebuffer device (5s cap); qemu exits rc!=0 immediately on
+    # an unknown device, while a VALID device keeps running -> TimeoutExpired
+    # means the device is fine
+    vga_dev = args.vga
+    if args.qemu != "/usr/bin/qemu-system-x86_64" or args.libdir:
+        probe = [args.qemu]
+        for d in args.libdir:
+            probe += ["-L", d]
+        probe += ["-device", vga_dev, "-display", "none", "-nic", "none",
+                  "-serial", "none", "-monitor", "none", "-S"]
+        try:
+            pr = subprocess.run(probe, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=5)
+            if pr.returncode != 0:
+                print(f"{vga_dev} unavailable — falling back to VGA", flush=True)
+                vga_dev = "VGA"
+        except subprocess.TimeoutExpired:
+            pass  # device accepted; qemu kept running as expected
+
+    qemu_cmd = [args.qemu]
+    for d in args.libdir:
+        qemu_cmd += ["-L", d]
+    qemu_cmd += [
+        "-m", args.mem, "-smp", "2",
+        "-machine", f"accel={accel}",
+        "-nic", "none",
+        "-device", vga_dev,
+        "-display", "none",
+        "-monitor", f"unix:{args.monitor},server,nowait",
+        "-chardev", f"socket,id=ser0,path={args.serial},server=on,wait=off",
+        "-serial", "chardev:ser0",
+    ]
+    if args.kernel:
+        qemu_cmd += ["-kernel", args.kernel]
+    if args.initrd:
+        qemu_cmd += ["-initrd", args.initrd]
+    if args.kernel:
+        qemu_cmd += [
+            "-append",
+            "boot=casper quiet splash vt.global_cursor_default=0 console=ttyS0",
+        ]
+    if args.iso:
+        qemu_cmd += ["-cdrom", args.iso]
+    print("QEMU:", " ".join(qemu_cmd), flush=True)
+    qemu = subprocess.Popen(qemu_cmd, stdout=subprocess.DEVNULL, stderr=sys.stderr)
+
+    # wait for both sockets; bail out cleanly if qemu dies first
+    for path in (args.monitor, args.serial):
+        waited = 0.0
+        while not os.path.exists(path):
+            if qemu.poll() is not None:
+                print(f"qemu died before {path} appeared (rc={qemu.returncode})", flush=True)
+                return 1
+            time.sleep(0.2)
+            waited += 0.2
+            if waited > 30:
+                print(f"socket never appeared: {path}", flush=True)
+                qemu.terminate()
+                return 1
+
+    def connect_retry(path, attempts=30):
+        for _ in range(attempts):
+            if qemu.poll() is not None:
+                break
+            try:
+                s = socket.socket(socket.AF_UNIX)
+                s.connect(path)
+                return s
+            except (ConnectionRefusedError, FileNotFoundError):
+                time.sleep(0.5)
+        print(f"could not connect to {path}; qemu rc={qemu.returncode}", flush=True)
+        return None
+
+    ser_log_path = os.path.join(args.out, "serial-console.log")
+    ser_log = open(ser_log_path, "wb", buffering=0)
+    state = {"login": False, "shell": False}
+    adaptive = []  # (at_time, reason)
+
+    def poll_serial(sock):
+        buf = b""
+        sock.settimeout(0.5)
+        t0 = time.time()
+        while True:
+            try:
+                data = sock.recv(4096)
+                if not data:
+                    break
+                buf += data
+                ser_log.write(data)
+                tail = buf[-4096:].decode(errors="replace")
+                now = time.time() - t0
+                if not state["login"] and "login:" in tail:
+                    state["login"] = True
+                    print(f"[t={now:.0f}s] getty login prompt — logging in", flush=True)
+                    sock.sendall(b"ubuntu\n")
+                    adaptive.append((now + 3, "login-prompt"))
+                    adaptive.append((now + 20, "post-login"))
+                    adaptive.append((now + 60, "session-window"))
+                if not state["shell"] and "V5-SHELL" in tail:
+                    state["shell"] = True
+                    print(f"[t={now:.0f}s] shell confirmed", flush=True)
+                if b"reboot: Power down" in data or "reboot: Power down" in tail[-40:]:
+                    print(f"[t={now:.0f}s] guest powered off", flush=True)
+                    break
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+
+    sser = connect_retry(args.serial)
+    if sser is None:
+        if qemu.poll() is None:
+            qemu.terminate()
+            qemu.wait(10)
+        return 1
+    th = threading.Thread(target=poll_serial, args=(sser,), daemon=True)
+    th.start()
+
+    fixed = [12, 40, 90]
+    taken = []
+    t0 = time.time()
+    next_fixed = 0
+    next_adaptive = 0
+    end = t0 + args.budget
+    n = 0
+    while time.time() < end and qemu.poll() is None:
+        now = time.time() - t0
+        due = None
+        if next_fixed < len(fixed) and now >= fixed[next_fixed]:
+            due = f"t{fixed[next_fixed]:03d}s"
+            next_fixed += 1
+        elif next_adaptive < len(adaptive) and now >= adaptive[next_adaptive][0]:
+            due = f"t{now:04.0f}s-{adaptive[next_adaptive][1]}"
+            next_adaptive += 1
+        if due:
+            ppm = f"/tmp/shot-{n:02d}.ppm"
+            ok = False
+            try:
+                ok = screendump(args.monitor, ppm)
+            except OSError as e:
+                print("monitor error:", e, flush=True)
+            n += 1
+            if ok:
+                png = os.path.join(args.out, f"{len(taken)+1:02d}-{due.replace(' ', '_')}.png")
+                if convert_ppm(ppm, png):
+                    if os.path.exists(png):
+                        taken.append(png)
+                        print("shot:", png, os.path.getsize(png), "bytes", flush=True)
+            else:
+                print(f"screendump failed at {due}", flush=True)
+        time.sleep(1)
+
+    if qemu.poll() is None:
+        qemu.terminate()
+        try:
+            qemu.wait(5)
+        except subprocess.TimeoutExpired:
+            qemu.kill()
+            qemu.wait(5)
+    print(f"qemu exit={qemu.returncode}; screenshots={len(taken)}", flush=True)
+
+    # final consolidated dump list
+    for png in taken:
+        print(png, flush=True)
+    ser_log.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
