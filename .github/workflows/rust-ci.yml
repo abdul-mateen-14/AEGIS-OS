@@ -3,7 +3,7 @@ name: Rust CI
 on:
   push:
     branches: [main]
-    paths: ['aegis-rs/**', 'iso/**', 'branding/**', 'desktop/**', 'services/**', '.github/workflows/rust-ci.yml']
+    paths: ['aegis-rs/**', 'iso/**', 'branding/**', 'desktop/**', 'services/**', 'tools/**', '.github/workflows/rust-ci.yml']
   pull_request:
     paths: ['aegis-rs/**', 'iso/**', 'branding/**', 'desktop/**', 'services/**']
   workflow_dispatch:
