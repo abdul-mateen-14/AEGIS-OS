@@ -23,6 +23,22 @@ override_dh_auto_install:
 	for b in debian/aegis-core/usr/bin/*; do \
 	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
 	done
+	# The upstream session script (session/cutefish-wayland-session) exports
+	# WAYLAND_DISPLAY=cutefish-0 and UNSETS DISPLAY/XAUTHORITY because
+	# upstream's session IS the Wayland compositor. Ours NESTS the compositor
+	# inside Xorg (Rust/Smithay via winit's X11 backend): run b5c7a41 died at
+	# winit init with "neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY
+	# is set" — the script had cut the X11 env xinit had set. Patch at package
+	# time (same pattern as the cutefish-compositor bridge below): keep the
+	# X11 env, and point clients at OUR socket name (main.rs binds
+	# "wayland-aegis"), so autostarted shell clients don't chase a socket
+	# nobody binds. The compositor itself re-exports WAYLAND_DISPLAY after
+	# init; it must not SEE the value at init, which run_winit handles by
+	# removing it before winit::init_from_attributes.
+	sed -i 's/^unset DISPLAY XAUTHORITY WAYLAND_SOCKET$$/unset WAYLAND_SOCKET/' \
+		debian/aegis-core/usr/bin/cutefish-wayland-session
+	sed -i 's/^export WAYLAND_DISPLAY=cutefish-0$$/export WAYLAND_DISPLAY=wayland-aegis/' \
+		debian/aegis-core/usr/bin/cutefish-wayland-session
 	# The ported session supervises the compositor at the upstream path
 	# (desktop/core/session/processmanager.cpp:41 hardcodes
 	# /usr/bin/cutefish-compositor) and autostartentries.cpp expects the

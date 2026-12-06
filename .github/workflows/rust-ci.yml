@@ -166,6 +166,12 @@ jobs:
           test -L /usr/bin/cutefish-compositor || { echo "NOT A SYMLINK"; ls -la /usr/bin/cutefish-compositor 2>&1; exit 1; }
           readlink /usr/bin/cutefish-compositor | grep -q aegis-compositor || { echo "BRIDGE WRONG: $(readlink /usr/bin/cutefish-compositor)"; exit 1; }
           test -f /usr/share/wayland-sessions/cutefish-wayland.desktop || { echo "DESKTOP ENTRY MISSING"; dpkg -L aegis-core | grep -ai wayland || true; exit 1; }
+          # the session script must be package-patched for the nested-X design:
+          # keep DISPLAY/XAUTHORITY (the compositor renders through Xorg via
+          # winit's X11 backend) and point clients at OUR socket (wayland-aegis)
+          grep -q "^export WAYLAND_DISPLAY=wayland-aegis$" /usr/bin/cutefish-wayland-session || { echo "SESSION SCRIPT UNPATCHED (socket name)"; cat /usr/bin/cutefish-wayland-session; exit 1; }
+          grep -q "^unset WAYLAND_SOCKET$" /usr/bin/cutefish-wayland-session || { echo "SESSION SCRIPT UNPATCHED (unset line)"; cat /usr/bin/cutefish-wayland-session; exit 1; }
+          if grep -q "^unset DISPLAY" /usr/bin/cutefish-wayland-session; then echo "SESSION SCRIPT STILL CUTS DISPLAY"; exit 1; fi
           # the session's power path is the logind D-Bus bridge (power.cpp),
           # never the old QProcess systemctl hacks — assert the string in
           # the linked binary
