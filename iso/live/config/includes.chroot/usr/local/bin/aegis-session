@@ -43,6 +43,13 @@ fi
 # drop both vars for the whole xinit tree — the compositor re-exports
 # WAYLAND_DISPLAY for its own shell clients after its backend is up.
 unset WAYLAND_DISPLAY WAYLAND_SOCKET
+# The compositor renders through Xorg :0 (winit's X11 backend). xinit normally
+# exports DISPLAY for its client tree, but runs 91d5876/b5c7a41 proved the
+# compositor can reach winit init with NO display variable at all — export it
+# here so every layer below (session script, cutefish-session, spawned
+# children) carries it. The cookie lives in the default ~/.Xauthority: Xorg
+# and every client run as the same user.
+export DISPLAY=:0
 
 # dbus-run-session gives the whole xinit tree a session bus (cutefish-session
 # and its autostarted daemons all bind to it).

@@ -203,6 +203,7 @@ def main():
                         (now + 22, "echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE"),
                         (now + 36, "echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE"),
                         (now + 50, "echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE"),
+                        (now + 64, "echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo \"--- pid $p $(cat /proc/$p/comm 2>/dev/null)\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE"),
                     ])
                     adaptive.append((now + 3, "login-prompt"))
                     adaptive.append((now + 20, "xorg-up"))

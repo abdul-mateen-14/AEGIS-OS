@@ -228,6 +228,18 @@ pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
         std::env::remove_var("WAYLAND_DISPLAY");
         std::env::remove_var("WAYLAND_SOCKET");
     }
+    // Belt and braces: the session tree reaches us through several upstream
+    // layers (xinit client env, the session script, cutefish-session's spawn)
+    // and run b5c7a41/91d5876 proved the chain can arrive with NO display
+    // variable at all. Rather than dying at winit init, default to Xorg's :0 —
+    // the server THIS session owns on vt1 (same user, cookie in the default
+    // ~/.Xauthority).
+    if std::env::var_os("DISPLAY").is_none()
+        && std::env::var_os("WAYLAND_DISPLAY").is_none()
+        && std::env::var_os("WAYLAND_SOCKET").is_none()
+    {
+        std::env::set_var("DISPLAY", ":0");
+    }
     // Fullscreen is NOT expressible: winit-core 0.31.0-beta.4 keeps the
     // Fullscreen enum private (CI compile proved it). The screenshots VM's
     // framebuffer is 1280x800 — the same as smithay's default surface size —
