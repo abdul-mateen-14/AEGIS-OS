@@ -181,6 +181,55 @@ struct AegisState {
     seat: Seat<Self>,
 }
 
+/// The upstream session contract (session/compositorprocess.cpp in
+/// cutefishos/cutefish-core + cutefish-toolkit src/base/process.h):
+/// cutefish-session spawns this compositor as
+/// `cutefish-compositor --socket <name> --ready-fd <fd>
+/// [--shell-control-socket <fd>] [--xwayland-ready-file <path>]` and waits
+/// up to 15 s for ONE 'R' byte on the ready fd (handed over as descriptor 3,
+/// toolkit kInheritedFd) before it starts daemons and the desktop shell.
+/// No marker -> "Compositor startup timed out" -> the session tears down the
+/// whole X tree (run b817fa7: EGL/GLES initialized fine, then exactly that
+/// 15 s timeout). --shell-control-socket and --xwayland-ready-file are parsed
+/// and ignored: this port has no private shell protocol channel or nested
+/// Xwayland yet, and upstream treats a dead control channel as a warning.
+struct SessionArgs {
+    /// Name of the Wayland socket to bind (`--socket`); also re-exported as
+    /// WAYLAND_DISPLAY for the shell clients.
+    socket: String,
+    /// Ready-pipe write end (`--ready-fd`): write 'R' once the backend and
+    /// the socket are live. None when started bare (`aegis-compositor`).
+    ready_fd: Option<i32>,
+}
+
+fn parse_session_args() -> SessionArgs {
+    let mut args = SessionArgs {
+        socket: WAYLAND_DISPLAY.to_string(),
+        ready_fd: None,
+    };
+    let mut argv = std::env::args().skip(1);
+    while let Some(flag) = argv.next() {
+        match flag.as_str() {
+            "--socket" => {
+                if let Some(name) = argv.next() {
+                    args.socket = name;
+                }
+            }
+            "--ready-fd" => {
+                if let Some(fd) = argv.next().and_then(|v| v.parse::<i32>().ok()) {
+                    args.ready_fd = Some(fd);
+                }
+            }
+            // Accepted for protocol compatibility; no behavior behind them yet.
+            "--shell-control-socket" | "--xwayland-ready-file" => {
+                let _ = argv.next();
+            }
+            _ => {}
+        }
+    }
+    args
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Ok(env_filter) = tracing_subscriber::EnvFilter::try_from_default_env() {
         tracing_subscriber::fmt().with_env_filter(env_filter).init();
@@ -188,10 +237,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing_subscriber::fmt().init();
     }
 
-    run_winit()
+    run_winit(parse_session_args())
 }
 
-pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     let mut display: Display<AegisState> = Display::new()?;
     let dh = display.handle();
 
@@ -211,7 +260,7 @@ pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let listener = ListeningSocket::bind(WAYLAND_DISPLAY).unwrap();
+    let listener = ListeningSocket::bind(&args.socket).unwrap();
     let mut clients = Vec::new();
 
     // winit 0.31 picks the Wayland backend whenever WAYLAND_DISPLAY or
@@ -254,7 +303,19 @@ pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
 
     let keyboard = state.seat.add_keyboard(Default::default(), 200, 200).unwrap();
 
-    unsafe { std::env::set_var("WAYLAND_DISPLAY", WAYLAND_DISPLAY) };
+    unsafe { std::env::set_var("WAYLAND_DISPLAY", &args.socket) };
+    // The ready marker (see SessionArgs): socket bound, winit X11 backend and
+    // EGL live — cutefish-session may now start its daemons and the desktop
+    // shell. Kept open for the process lifetime: dropping the File would
+    // close the write end while the session may still watch the pipe.
+    if let Some(fd) = args.ready_fd {
+        use std::io::Write;
+        use std::os::unix::io::FromRawFd;
+        let mut ready = unsafe { std::fs::File::from_raw_fd(fd) };
+        let _ = ready.write_all(b"R");
+        let _ = ready.flush();
+        std::mem::forget(ready);
+    }
     // The shell process (island + dock, layer-shell clients). Until round
     // 3 it does not exist yet — degrade quietly like upstream does.
     std::process::Command::new(SHELL_PROCESS).spawn().ok();
