@@ -16,7 +16,8 @@ override_dh_auto_build:
 	python3 debian/patch-backend.py
 	cmake -S $(FM_SRC) -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-		-DCMAKE_PREFIX_PATH=/usr
+		-DCMAKE_PREFIX_PATH=/usr \
+		-DCMAKE_C_FLAGS="-march=x86-64" -DCMAKE_CXX_FLAGS="-march=x86-64"
 	cmake --build $(BUILDDIR)
 
 override_dh_auto_install:

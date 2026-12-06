@@ -114,6 +114,11 @@ def main():
     qemu_cmd += [
         "-m", args.mem, "-smp", "2",
         "-machine", f"accel={accel}",
+        # -cpu max: expose every ISA the accelerator supports (SSE4.2/POPCNT/
+        # AVX2 under TCG). Without it the guest defaults to qemu64 (x86-64-v1)
+        # and cutefish-session dies at ld.so with "CPU ISA level is lower than
+        # required" (the debs carry v2+ ISA notes) — the frozen-console bug.
+        "-cpu", "max",
         "-nic", "none",
         "-device", vga_dev,
         "-display", "none",

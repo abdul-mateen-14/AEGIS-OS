@@ -8,6 +8,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Generic x86-64 (v1) for every deb: the OS must boot on old CPUs too.
+# Binaries that inherit the runner's -march=native (Skia Release defaults)
+# die at ld.so with "CPU ISA level is lower than required" on any pre-v2
+# CPU — exactly what froze the screenshots VM (qemu64). Skia's targeted
+# -msse4.1/-mavx opt files still compile per-file and dispatch at runtime,
+# so only the global default changes here.
+export CFLAGS="-march=x86-64 ${CFLAGS:-}"
+export CXXFLAGS="-march=x86-64 ${CXXFLAGS:-}"
+export DEB_CFLAGS_APPEND="-march=x86-64"
+export DEB_CXXFLAGS_APPEND="-march=x86-64"
+
 COMPONENTS="${@:-aegis-icons aegis-id aegis-toolkit aegis-framework aegis-files aegis-compositor aegis-desktop}"
 
 # desktop/ build order:

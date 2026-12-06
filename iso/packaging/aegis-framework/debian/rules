@@ -19,7 +19,8 @@ override_dh_auto_build:
 	done; [ $$n -le 5 ] || { echo 'FATAL: pdfium fetch failed 5 times'; exit 1; }
 	cmake -S ../../../desktop/framework -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF
+		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF \
+		-DCMAKE_C_FLAGS="-march=x86-64" -DCMAKE_CXX_FLAGS="-march=x86-64"
 	cmake --build $(BUILDDIR)
 
 override_dh_auto_install:

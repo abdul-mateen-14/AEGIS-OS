@@ -18,19 +18,21 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-# Surface the session on the boot console (tty1/serial) so a dead session is
-# diagnosable from the screenshots run's serial transcript, not just journald.
-echo "aegis-session: XDG env set, launching Xorg on vt1" > /dev/console
+# Surface the session on the boot console (tty1/serial): the unit uses
+# StandardOutput=journal+console, so plain echo lands in BOTH journald and
+# the serial transcript. (A bare `> /dev/console` needs root — we don't
+# have it under User=ubuntu, and we don't need it.)
+echo "aegis-session: launching Xorg on vt1 (client selection follows)"
 
 # Prefer the full Cutefish session manager; fall back so SOMETHING always
 # renders under X rather than leaving a frozen console.
 if [ -x /usr/bin/cutefish-wayland-session ]; then
     CLIENT=/usr/bin/cutefish-wayland-session
 elif [ -x /usr/bin/cutefish-session ]; then
-    echo "aegis-session: cutefish-wayland-session missing, using cutefish-session" > /dev/console
+    echo "aegis-session: cutefish-wayland-session missing, using cutefish-session"
     CLIENT=/usr/bin/cutefish-session
 else
-    echo "aegis-session: session manager missing, using bare compositor" > /dev/console
+    echo "aegis-session: session manager missing, using bare compositor"
     CLIENT=/usr/bin/aegis-compositor
 fi
 
