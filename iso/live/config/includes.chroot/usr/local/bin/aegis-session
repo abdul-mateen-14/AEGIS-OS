@@ -36,6 +36,14 @@ else
     CLIENT=/usr/bin/aegis-compositor
 fi
 
+# The compositor must pick winit's X11 backend: winit 0.31 routes to Wayland
+# whenever WAYLAND_DISPLAY/WAYLAND_SOCKET are set (WINIT_UNIX_BACKEND is gone
+# in 0.31), and upstream's session manager exports WAYLAND_DISPLAY for its
+# real-Wayland-compositor design. This OS nests the compositor INSIDE Xorg, so
+# drop both vars for the whole xinit tree — the compositor re-exports
+# WAYLAND_DISPLAY for its own shell clients after its backend is up.
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+
 # dbus-run-session gives the whole xinit tree a session bus (cutefish-session
 # and its autostarted daemons all bind to it).
 exec dbus-run-session -- xinit "$CLIENT" -- /usr/bin/Xorg :0 -depth 24 vt1

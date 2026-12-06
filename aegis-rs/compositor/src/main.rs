@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use ::winit::event_loop::pump_events::PumpStatus;
+use ::winit::window::{Fullscreen, WindowAttributes};
 use smithay::{
     backend::{
         input::{InputEvent, InputTime, KeyboardKeyEvent},
@@ -212,7 +213,25 @@ pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
     let listener = ListeningSocket::bind(WAYLAND_DISPLAY).unwrap();
     let mut clients = Vec::new();
 
-    let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
+    // winit 0.31 picks the Wayland backend whenever WAYLAND_DISPLAY or
+    // WAYLAND_SOCKET is present in the env (the old WINIT_UNIX_BACKEND
+    // override is gone) — but this compositor RENDERS THROUGH Xorg (nested
+    // winit on vt1) and SERVES Wayland to its own clients. Upstream's
+    // session manager exports WAYLAND_DISPLAY for its real-Wayland-compositor
+    // design; drop both vars so winit selects the X11 backend (DISPLAY=:0
+    // comes from xinit). Run 47630223442/2d0716b proved the failure mode:
+    // winit-wayland-0.31.0-beta.4 "NoCompositor" -> "Compositor did not
+    // confirm startup" -> xinit exits -> frozen console frame. WAYLAND_DISPLAY
+    // is re-exported below, after the backend is up, for the shell clients.
+    unsafe {
+        std::env::remove_var("WAYLAND_DISPLAY");
+        std::env::remove_var("WAYLAND_SOCKET");
+    }
+    let (mut backend, mut winit) = winit::init_from_attributes::<GlesRenderer>(
+        WindowAttributes::default()
+            .with_title("AEGIS OS")
+            .with_fullscreen(Some(Fullscreen::Borderless(None))),
+    )?;
 
     let start_time = std::time::Instant::now();
 
