@@ -7,7 +7,7 @@ the QEMU human monitor at fixed times PLUS adaptively around each milestone.
 PPMs are converted to PNGs; a serial transcript lands alongside them.
 
 Usage: qshot.py --iso ISO --kernel VMLINUZ --initrd INITRD --out DIR \
-                [--serial /tmp/qser] [--monitor /tmp/qmon] [--budget 420]
+                [--serial /tmp/qser] [--monitor /tmp/qmon] [--budget 540]
 """
 import argparse
 import os
@@ -75,7 +75,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--serial", default="/tmp/qser")
     ap.add_argument("--monitor", default="/tmp/qmon")
-    ap.add_argument("--budget", type=int, default=420)
+    ap.add_argument("--budget", type=int, default=540)
     ap.add_argument("--mem", default="3072")
     ap.add_argument("--libdir", action="append", default=[],
                     help="extra -L BIOS/resource dir (repeatable, e.g. unpacked deb trees)")
@@ -189,8 +189,10 @@ def main():
                     print(f"[t={now:.0f}s] getty login prompt — logging in", flush=True)
                     sock.sendall(b"ubuntu\n")
                     adaptive.append((now + 3, "login-prompt"))
-                    adaptive.append((now + 20, "post-login"))
-                    adaptive.append((now + 60, "session-window"))
+                    adaptive.append((now + 20, "xorg-up"))
+                    adaptive.append((now + 60, "session-start"))
+                    adaptive.append((now + 110, "desktop-shell"))
+                    adaptive.append((now + 170, "desktop-settled"))
                 if not state["shell"] and "V5-SHELL" in tail:
                     state["shell"] = True
                     print(f"[t={now:.0f}s] shell confirmed", flush=True)

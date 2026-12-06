@@ -19,7 +19,10 @@ StandardInput=tty
 StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
-ExecStart=/usr/bin/cutefish-wayland-session
+# The wrapper nests the whole Cutefish session in Xorg on vt1: the Rust
+# compositor is Smithay backend_winit — winit REQUIRES an outer windowing
+# system, so the session must run under X (xinit), never bare on the tty.
+ExecStart=/usr/local/bin/aegis-session
 
 [Install]
 WantedBy=multi-user.target

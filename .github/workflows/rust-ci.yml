@@ -465,30 +465,19 @@ jobs:
   live-screenshots:
     name: AEGIS OS live — boot + framebuffer screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      actions: read
+    timeout-minutes: 30
+    # Always photograph THIS run's ISO — the session wiring changes, so an
+    # older green artifact would show stale behavior.
+    needs: [iso]
     steps:
       - name: Checkout (qshot driver)
         uses: actions/checkout@v4
 
-      - name: Fetch the newest green aegis-os-iso artifact (no rebuild)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          AUTH="Authorization: Bearer $GH_TOKEN"
-          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions"
-          AID=""
-          for RID in $(curl -s -H "$AUTH" "$API/runs?status=success&per_page=10" | jq -r '.workflow_runs[].id'); do
-            AID=$(curl -s -H "$AUTH" "$API/runs/$RID/artifacts" \
-              | jq -r '.artifacts[] | select(.name=="aegis-os-iso") | .id' | head -1)
-            [ -n "$AID" ] && { echo "artifact $AID from run $RID"; break; }
-          done
-          test -n "$AID"
-          curl -sL -H "$AUTH" -o iso.zip "$API/artifacts/$AID/zip"
-          unzip -q iso.zip -d iso/ && rm iso.zip
-          ls -la iso/
+      - name: Download this run's ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: aegis-os-iso
+          path: iso/
 
       - name: Toolchain (qemu + imagemagick + xorriso)
         run: |
@@ -508,7 +497,7 @@ jobs:
           ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
           python3 tools/boot-tests/qshot.py \
             --iso "$ISO" --kernel /tmp/vmlinuz --initrd /tmp/initrd.img \
-            --out screenshots --budget 420
+            --out screenshots --budget 540
 
       - name: Verdict
         if: always()

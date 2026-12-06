@@ -12,6 +12,13 @@ xserver-xorg
 xserver-xorg-video-fbdev
 xinit
 libgl1-mesa-dri
+# GL stack the Rust compositor's winit/GLX path and Xorg glamor need;
+# dbus-x11 provides dbus-launch for session scripts.
+libgl1
+libglx-mesa0
+libegl1
+libgbm1
+dbus-x11
 xfonts-base
 fonts-dejavu-core
 fonts-noto-core
