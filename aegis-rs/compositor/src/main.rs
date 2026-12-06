@@ -20,7 +20,8 @@
 use std::sync::Arc;
 
 use ::winit::event_loop::pump_events::PumpStatus;
-use ::winit::window::{Fullscreen, WindowAttributes};
+use ::winit::dpi::LogicalSize;
+use ::winit::window::WindowAttributes;
 use smithay::{
     backend::{
         input::{InputEvent, InputTime, KeyboardKeyEvent},
@@ -227,10 +228,14 @@ pub fn run_winit() -> Result<(), Box<dyn std::error::Error>> {
         std::env::remove_var("WAYLAND_DISPLAY");
         std::env::remove_var("WAYLAND_SOCKET");
     }
+    // Fullscreen is NOT expressible: winit-core 0.31.0-beta.4 keeps the
+    // Fullscreen enum private (CI compile proved it). The screenshots VM's
+    // framebuffer is 1280x800 — the same as smithay's default surface size —
+    // so a 1280x800 borderless-default window at (0,0) fills the screen.
     let (mut backend, mut winit) = winit::init_from_attributes::<GlesRenderer>(
         WindowAttributes::default()
             .with_title("AEGIS OS")
-            .with_fullscreen(Some(Fullscreen::Borderless(None))),
+            .with_surface_size(LogicalSize::new(1280.0, 800.0)),
     )?;
 
     let start_time = std::time::Instant::now();
