@@ -170,6 +170,7 @@ def main():
     ser_log = open(ser_log_path, "wb", buffering=0)
     state = {"login": False, "shell": False}
     adaptive = []  # (at_time, reason)
+    diag_queue = []  # (at_time, shell_command) — in-band session diagnostics
 
     def poll_serial(sock):
         buf = b""
@@ -188,6 +189,16 @@ def main():
                     state["login"] = True
                     print(f"[t={now:.0f}s] getty login prompt — logging in", flush=True)
                     sock.sendall(b"ubuntu\n")
+                    # In-band diagnostics: the serial shell answers AFTER the
+                    # GUI session has had time to start (or fail). Everything
+                    # printed lands in the serial transcript inside the
+                    # screenshots artifact — no extra CI cycle to debug.
+                    diag_queue.extend([
+                        (now + 8, "systemctl status aegis-session --no-pager -l | head -40; echo DIAG1-DONE"),
+                        (now + 22, "echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE"),
+                        (now + 36, "echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE"),
+                        (now + 50, "echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE"),
+                    ])
                     adaptive.append((now + 3, "login-prompt"))
                     adaptive.append((now + 20, "xorg-up"))
                     adaptive.append((now + 60, "session-start"))
@@ -218,6 +229,7 @@ def main():
     t0 = time.time()
     next_fixed = 0
     next_adaptive = 0
+    next_diag = 0
     end = t0 + args.budget
     n = 0
     while time.time() < end and qemu.poll() is None:
@@ -245,6 +257,15 @@ def main():
                         print("shot:", png, os.path.getsize(png), "bytes", flush=True)
             else:
                 print(f"screendump failed at {due}", flush=True)
+        # fire due diagnostics into the serial shell (answers -> serial log)
+        while next_diag < len(diag_queue) and now >= diag_queue[next_diag][0]:
+            cmd = diag_queue[next_diag][1]
+            next_diag += 1
+            print(f"[t={now:.0f}s] diag: {cmd[:60]}...", flush=True)
+            try:
+                sser.sendall(cmd.encode() + b"\n")
+            except OSError as e:
+                print("diag send failed:", e, flush=True)
         time.sleep(1)
 
     if qemu.poll() is None:

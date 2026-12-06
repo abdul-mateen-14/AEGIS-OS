@@ -19,6 +19,13 @@ libglx-mesa0
 libegl1
 libgbm1
 dbus-x11
+# X11 client-side libs the Smithay/winit compositor loads at runtime
+# (xkbcommon-x11 for keymaps, randr/xi/xcursor for the winit X backend)
+libxkbcommon-x11-0
+libxkbcommon0
+libxrandr2
+libxi6
+libxcursor1
 xfonts-base
 fonts-dejavu-core
 fonts-noto-core

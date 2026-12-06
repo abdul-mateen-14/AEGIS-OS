@@ -16,8 +16,10 @@ TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
 StandardInput=tty
-StandardOutput=journal
-StandardError=journal
+# journal+console: session failures must reach the boot console (tty1/serial)
+# so the screenshots run's serial transcript diagnoses a dead GUI session.
+StandardOutput=journal+console
+StandardError=journal+console
 UtmpIdentifier=tty1
 # The wrapper nests the whole Cutefish session in Xorg on vt1: the Rust
 # compositor is Smithay backend_winit — winit REQUIRES an outer windowing

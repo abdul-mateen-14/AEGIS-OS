@@ -18,6 +18,22 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
+# Surface the session on the boot console (tty1/serial) so a dead session is
+# diagnosable from the screenshots run's serial transcript, not just journald.
+echo "aegis-session: XDG env set, launching Xorg on vt1" > /dev/console
+
+# Prefer the full Cutefish session manager; fall back so SOMETHING always
+# renders under X rather than leaving a frozen console.
+if [ -x /usr/bin/cutefish-wayland-session ]; then
+    CLIENT=/usr/bin/cutefish-wayland-session
+elif [ -x /usr/bin/cutefish-session ]; then
+    echo "aegis-session: cutefish-wayland-session missing, using cutefish-session" > /dev/console
+    CLIENT=/usr/bin/cutefish-session
+else
+    echo "aegis-session: session manager missing, using bare compositor" > /dev/console
+    CLIENT=/usr/bin/aegis-compositor
+fi
+
 # dbus-run-session gives the whole xinit tree a session bus (cutefish-session
 # and its autostarted daemons all bind to it).
-exec dbus-run-session -- xinit /usr/bin/cutefish-wayland-session -- /usr/bin/Xorg :0 -depth 24 vt1
+exec dbus-run-session -- xinit "$CLIENT" -- /usr/bin/Xorg :0 -depth 24 vt1
