@@ -152,19 +152,25 @@ jobs:
 
       - name: install aegis-core + verify the power bridge
         run: |
+          set -x
           sudo apt-get install -y ./iso/packaging/aegis-compositor_*.deb ./iso/packaging/aegis-core_*.deb
-          test -x /usr/bin/cutefish-session
-          test -x /usr/bin/cutefish-services
-          test -x /usr/bin/cutefish-polkit-agent
-          test -x /usr/bin/aegis-compositor
-          test -L /usr/bin/cutefish-compositor
-          readlink /usr/bin/cutefish-compositor | grep -q aegis-compositor
-          test -f /usr/share/wayland-sessions/cutefish-wayland.desktop
+          for b in cutefish-session cutefish-services cutefish-polkit-agent aegis-compositor; do
+            test -x /usr/bin/$b || {
+              echo "MISSING /usr/bin/$b"
+              dpkg -L aegis-core 2>/dev/null | sed -n '1,60p'
+              dpkg -L aegis-compositor 2>/dev/null | sed -n '1,60p'
+              ls -la /usr/bin/ 2>/dev/null | grep -iE 'cutefish|aegis' || true
+              exit 1
+            }
+          done
+          test -L /usr/bin/cutefish-compositor || { echo "NOT A SYMLINK"; ls -la /usr/bin/cutefish-compositor 2>&1; exit 1; }
+          readlink /usr/bin/cutefish-compositor | grep -q aegis-compositor || { echo "BRIDGE WRONG: $(readlink /usr/bin/cutefish-compositor)"; exit 1; }
+          test -f /usr/share/wayland-sessions/cutefish-wayland.desktop || { echo "DESKTOP ENTRY MISSING"; dpkg -L aegis-core | grep -ai wayland || true; exit 1; }
           # the session's power path is the logind D-Bus bridge (power.cpp),
           # never the old QProcess systemctl hacks — assert the string in
           # the linked binary
-          strings /usr/bin/cutefish-session | grep -q "org.freedesktop.login1"
-          test -f iso/live/config/includes.chroot/lib/systemd/system/aegis-session.service
+          strings /usr/bin/cutefish-session | grep -q "org.freedesktop.login1" || { echo "LOGIN1 STRING MISSING"; exit 1; }
+          test -f iso/live/config/includes.chroot/lib/systemd/system/aegis-session.service || { echo "SERVICE UNIT MISSING IN TREE"; exit 1; }
           echo "session core OK: logind power bridge + polkit agent shipped"
 
       - name: build aegis-files (.deb, the unblocked one)
