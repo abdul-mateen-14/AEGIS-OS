@@ -193,7 +193,7 @@ struct AegisState {
 /// 15 s timeout). --shell-control-socket and --xwayland-ready-file are parsed
 /// and ignored: this port has no private shell protocol channel or nested
 /// Xwayland yet, and upstream treats a dead control channel as a warning.
-struct SessionArgs {
+pub struct SessionArgs {
     /// Name of the Wayland socket to bind (`--socket`); also re-exported as
     /// WAYLAND_DISPLAY for the shell clients.
     socket: String,
