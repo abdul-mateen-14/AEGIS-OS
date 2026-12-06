@@ -192,7 +192,18 @@ jobs:
           grep -q "Name=Aegis Files" /usr/share/applications/aegis-files.desktop
           grep -q "Exec=aegis-files" /usr/share/applications/aegis-files.desktop
           test -d /usr/lib/*/cmake/CutefishToolkit
-          echo "package chain OK"
+          # ISA-note guard: the runner's glibc-dev crt1.o stamps x86-64-v2/v3
+          # notes into every C++ executable, which makes ld.so REFUSE to load
+          # them on pre-v2 CPUs (qemu64 VM, pre-2009 hardware). The packaging
+          # rules strip .note.gnu.property — verify nothing slipped through.
+          for b in /usr/bin/cutefish-session /usr/bin/cutefish-services /usr/bin/cutefish-polkit-agent /usr/bin/cutefish-appruntime /usr/bin/aegis-files /usr/bin/aegis-id; do
+            if readelf -n "$b" 2>/dev/null | grep -aqE "x86-64-v[23]"; then
+              echo "ISA NOTE STILL PRESENT (would not load on old CPUs): $b"
+              readelf -n "$b" | grep -a "ISA needed"
+              exit 1
+            fi
+          done
+          echo "package chain OK (executables are ISA-note-free — loadable on any x86-64 CPU)"
 
       - name: build aegis-desktop (.deb, metapackage)
         working-directory: iso/packaging/aegis-desktop
