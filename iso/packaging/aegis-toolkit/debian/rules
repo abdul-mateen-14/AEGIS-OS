@@ -10,7 +10,7 @@ BUILDDIR := build/aegis-toolkit
 override_dh_auto_build:
 	$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh
 	cmake -S ../../../desktop/toolkit -B $(BUILDDIR) -G Ninja \
-		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 	cmake --build $(BUILDDIR)
 
 override_dh_auto_install:

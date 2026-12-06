@@ -8,7 +8,7 @@ BUILDDIR := build/aegis-core
 override_dh_auto_build:
 	cmake -S ../../../desktop/core -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF \
+		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF
 	cmake --build $(BUILDDIR)
 
 override_dh_auto_install:
