@@ -36,6 +36,11 @@ override_dh_auto_install:
 	  for b in cutefish-filemanager filemanager; do \
 	    test -x $$b && mv $$b aegis-files || true; \
 	  done )
+	# the session manager's startShell() looks for cutefish-filemanager by
+	# name (cutefish-core session/processmanager.cpp:230); keep a
+	# compatibility symlink so the desktop process actually starts on the
+	# ISO instead of failing into the restart policy every boot.
+	ln -s aegis-files debian/aegis-files/usr/bin/cutefish-filemanager
 	# rebrand at package time: desktop entry
 	install -d debian/aegis-files/usr/share/applications
 	sed -e 's|^Name=.*|Name=Aegis Files|' \

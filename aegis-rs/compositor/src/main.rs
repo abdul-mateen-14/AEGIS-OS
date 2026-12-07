@@ -29,6 +29,7 @@ use smithay::{
             Color32F, Frame, Renderer,
             element::{
                 Kind,
+                solid::{SolidColorBuffer, SolidColorRenderElement},
                 surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
             },
             gles::GlesRenderer,
@@ -38,7 +39,7 @@ use smithay::{
     },
     input::{Seat, SeatHandler, SeatState, keyboard::FilterResult},
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Rectangle, Serial, Transform},
+    utils::{Rectangle, Serial, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -69,6 +70,74 @@ use wayland_server::{
 /// The AEGIS abyss — the wallpaper base tone the whole shell floats on
 /// (`docs/DESIGN-TOKENS.md` §1: #0B1020).
 pub const ABYSS: (f32, f32, f32, f32) = (0.043, 0.063, 0.125, 1.0);
+
+/// The shell chrome, drawn by the compositor itself until island-core grows a
+/// real layer-shell binary: the top panel and the bottom dock plate, in the
+/// `docs/DESIGN-TOKENS.md` glass recipe — ink #101216 at 52 % over the
+/// wallpaper, white 14 % hairlines, accent #3E8BFF running dot, and the
+/// §2.1/§2.2 geometry (panel 28 px; dock 549×80 with 10 px margin; five
+/// 56×64 tiles with 2 px gaps). Flat quads via SolidColorRenderElement:
+/// rounded corners, magnification and blur arrive with the actual shell
+/// client. Drawn BELOW the client surfaces (chrome pass first).
+pub fn chrome(size: Size<i32, smithay::utils::Physical>) -> Vec<SolidColorRenderElement> {
+    const INK: (f32, f32, f32) = (0.0627, 0.0706, 0.0863); // #101216
+    const GLASS_ALPHA: f32 = 0.52;
+    const HAIRLINE_ALPHA: f32 = 0.14;
+    const ACCENT: (f32, f32, f32) = (0.243, 0.545, 1.0); // #3E8BFF
+    const PANEL_H: i32 = 28;
+    const DOCK_W: i32 = 549;
+    const DOCK_H: i32 = 80;
+    const DOCK_MARGIN: i32 = 10;
+    const TILE_W: i32 = 56;
+    const TILE_H: i32 = 64;
+    const TILE_GAP: i32 = 2;
+    const TILES: i32 = 5;
+
+    let (w, h) = (size.w, size.h);
+    let mut out = Vec::new();
+    let mut push = |loc: (i32, i32), sz: (i32, i32), color: Color32F| {
+        out.push(SolidColorRenderElement::from_buffer(
+            &SolidColorBuffer::new(sz, color),
+            loc,
+            1.0,
+            1.0,
+            Kind::Unspecified,
+        ));
+    };
+
+    // Top panel: full-width glass bar, hairline bottom (§2.1).
+    push((0, 0), (w, PANEL_H), Color32F::new(INK.0, INK.1, INK.2, GLASS_ALPHA));
+    push((0, PANEL_H - 1), (w, 1), Color32F::new(1.0, 1.0, 1.0, HAIRLINE_ALPHA));
+
+    // Dock plate, centered on the bottom edge (§2.2 Table 4), glass fill and
+    // a white hairline frame.
+    let dock_x = (w - DOCK_W) / 2;
+    let dock_y = h - DOCK_H - DOCK_MARGIN;
+    push((dock_x, dock_y), (DOCK_W, DOCK_H), Color32F::new(INK.0, INK.1, INK.2, GLASS_ALPHA));
+    push((dock_x, dock_y), (DOCK_W, 1), Color32F::new(1.0, 1.0, 1.0, HAIRLINE_ALPHA));
+    push((dock_x, dock_y + DOCK_H - 1), (DOCK_W, 1), Color32F::new(1.0, 1.0, 1.0, HAIRLINE_ALPHA));
+    push((dock_x, dock_y), (1, DOCK_H), Color32F::new(1.0, 1.0, 1.0, HAIRLINE_ALPHA));
+    push((dock_x + DOCK_W - 1, dock_y), (1, DOCK_H), Color32F::new(1.0, 1.0, 1.0, HAIRLINE_ALPHA));
+
+    // Five app tiles (56×64, gap 2) centered in the plate; the first one
+    // carries the 4 px accent running dot (4 px clear, §2.2).
+    let tiles_w = TILES * TILE_W + (TILES - 1) * TILE_GAP;
+    let tiles_x = dock_x + (DOCK_W - tiles_w) / 2;
+    let tiles_y = dock_y + (DOCK_H - TILE_H) / 2;
+    for i in 0..TILES {
+        let tx = tiles_x + i * (TILE_W + TILE_GAP);
+        push((tx, tiles_y), (TILE_W, TILE_H), Color32F::new(1.0, 1.0, 1.0, 0.10));
+        if i == 0 {
+            push(
+                (tx + (TILE_W - 4) / 2, tiles_y + TILE_H - 8),
+                (4, 4),
+                Color32F::new(ACCENT.0, ACCENT.1, ACCENT.2, 1.0),
+            );
+        }
+    }
+
+    out
+}
 
 /// The socket name clients connect to (`WAYLAND_DISPLAY=wayland-aegis`).
 pub const WAYLAND_DISPLAY: &str = "wayland-aegis";
@@ -395,6 +464,9 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 .render(&mut framebuffer, size, Transform::Flipped180)
                 .unwrap();
             frame.clear(Color32F::new(ABYSS.0, ABYSS.1, ABYSS.2, ABYSS.3), &[damage]).unwrap();
+            // Shell chrome below every client surface: panel + dock, then the
+            // windows on top.
+            draw_render_elements(&mut frame, 1.0, &chrome(size), &[damage]).unwrap();
             draw_render_elements(&mut frame, 1.0, &elements, &[damage]).unwrap();
             // We rely on the nested compositor to do the sync for us
             let _ = frame.finish().unwrap();
