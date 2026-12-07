@@ -187,7 +187,11 @@ struct AegisState {
     // Globals every cutefish-toolkit client binds at startup and DIES without
     // (toolkit src/wayland/connection.cpp: "the compositor lacks a required
     // global" — run 98ce952: cutefish-services crash-looping on exactly this).
+    // Never read directly: they must merely STAY ALIVE here — dropping them
+    // revokes the Wayland globals and every client would die again.
+    #[allow(dead_code)]
     viewporter_state: ViewporterState,
+    #[allow(dead_code)]
     fractional_scale_state: FractionalScaleManagerState,
 
     seat: Seat<Self>,
