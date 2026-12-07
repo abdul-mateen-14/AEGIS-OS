@@ -45,6 +45,7 @@ use smithay::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
             with_surface_tree_downward,
         },
+        fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
         pointer_constraints::PointerConstraintsHandler,
         selection::{
             SelectionHandler,
@@ -52,6 +53,7 @@ use smithay::{
         },
         shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
         shm::{ShmHandler, ShmState},
+        viewporter::ViewporterState,
     },
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
@@ -171,12 +173,22 @@ impl SeatHandler for AegisState {
 
 impl PointerConstraintsHandler for AegisState {}
 
+/// Required by FractionalScaleManagerState::new — the only hook is "a client
+/// instantiated wp_fractional_scale on a surface"; nothing to do here, the
+/// preferred scale (1.0) is already the default.
+impl FractionalScaleHandler for AegisState {}
+
 struct AegisState {
     compositor_state: CompositorState,
     xdg_shell_state: XdgShellState,
     shm_state: ShmState,
     seat_state: SeatState<Self>,
     data_device_state: DataDeviceState,
+    // Globals every cutefish-toolkit client binds at startup and DIES without
+    // (toolkit src/wayland/connection.cpp: "the compositor lacks a required
+    // global" — run 98ce952: cutefish-services crash-looping on exactly this).
+    viewporter_state: ViewporterState,
+    fractional_scale_state: FractionalScaleManagerState,
 
     seat: Seat<Self>,
 }
@@ -256,6 +268,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             shm_state,
             seat_state,
             data_device_state: DataDeviceState::new::<AegisState>(&dh),
+            viewporter_state: ViewporterState::new::<AegisState>(&dh),
+            fractional_scale_state: FractionalScaleManagerState::new::<AegisState>(&dh),
             seat,
         }
     };
