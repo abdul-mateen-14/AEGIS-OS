@@ -12,3 +12,4 @@ wayland-server = "0.31.13"
 wayland-protocols = { version = "0.32.13", features = ["server"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+png = "0.17"

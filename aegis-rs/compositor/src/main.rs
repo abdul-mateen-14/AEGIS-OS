@@ -24,6 +24,7 @@ use ::winit::dpi::LogicalSize;
 use ::winit::window::WindowAttributes;
 use smithay::{
     backend::{
+        allocator::Fourcc,
         input::{InputEvent, InputTime, KeyboardKeyEvent},
         renderer::{
             Color32F, Frame, Renderer,
@@ -31,9 +32,11 @@ use smithay::{
                 Kind,
                 solid::{SolidColorBuffer, SolidColorRenderElement},
                 surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
+                texture::{TextureBuffer, TextureRenderElement},
             },
-            gles::GlesRenderer,
+            gles::{GlesRenderer, GlesTexture},
             utils::{draw_render_elements, on_commit_buffer_handler},
+            ImportMem,
         },
         winit::{self, WinitEvent},
     },
@@ -137,6 +140,35 @@ pub fn chrome(size: Size<i32, smithay::utils::Physical>) -> Vec<SolidColorRender
     }
 
     out
+}
+
+/// The shell sprites (scripts/gen-shell-sprites.py → committed PNGs, baked
+/// into the binary so the deb carries no extra data files).
+const WALLPAPER_PNG: &[u8] = include_bytes!("../assets/wallpaper.png");
+const PANEL_PNG: &[u8] = include_bytes!("../assets/panel.png");
+
+/// Decode a sprite PNG into a texture buffer. The generator saves RGBA, so
+/// Fourcc::Abgr8888 (bytes R,G,B,A in DRM little-endian naming) always
+/// matches and there is exactly one decode path.
+fn sprite_buffer(
+    renderer: &mut GlesRenderer,
+    bytes: &[u8],
+) -> Result<TextureBuffer<GlesTexture>, Box<dyn std::error::Error>> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder.read_info()?;
+    let mut data = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut data)?;
+    let size = Size::new(info.width as i32, info.height as i32);
+    Ok(TextureBuffer::from_memory(
+        renderer,
+        &data[..info.buffer_size()],
+        Fourcc::Abgr8888,
+        size,
+        false,
+        1,
+        Transform::Normal,
+        None,
+    )?)
 }
 
 /// The socket name clients connect to (`WAYLAND_DISPLAY=wayland-aegis`).
@@ -407,6 +439,13 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     // 3 it does not exist yet — degrade quietly like upstream does.
     std::process::Command::new(SHELL_PROCESS).spawn().ok();
 
+    // The shell look, loaded once on the first frame: wallpaper.png (aurora
+    // ink + dock with the five real cutefish icons + island clock, baked in,
+    // drawn below every window) and panel.png (28 px glass strip, drawn above
+    // them). Flat chrome quads stay as the fallback when the sprites fail.
+    let mut sprites: Option<(TextureBuffer<GlesTexture>, TextureBuffer<GlesTexture>)> = None;
+    let mut sprite_tried = false;
+
     loop {
         let status = winit.dispatch_new_events(|event| match event {
             WinitEvent::Resized { .. } => {}
@@ -464,14 +503,54 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 .render(&mut framebuffer, size, Transform::Flipped180)
                 .unwrap();
             frame.clear(Color32F::new(ABYSS.0, ABYSS.1, ABYSS.2, ABYSS.3), &[damage]).unwrap();
-            // Shell chrome below every client surface: panel + dock, then the
-            // windows on top. SolidColorRenderElement implements Element<R>
-            // for EVERY renderer, so unlike the surface pass it cannot pin R
-            // — anchor the renderer generic only and let the scale and
-            // element generics infer (E0107: the function takes <R, S, E>).
-            draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &chrome(size), &[damage])
-                .unwrap();
+
+            if !sprite_tried {
+                sprite_tried = true;
+                let loaded = sprite_buffer(renderer, WALLPAPER_PNG).and_then(|wall| {
+                    sprite_buffer(renderer, PANEL_PNG).map(|panel| (wall, panel))
+                });
+                match loaded {
+                    Ok(pair) => sprites = Some(pair),
+                    Err(e) => {
+                        tracing::warn!("shell sprites unavailable, flat-chrome fallback: {e}");
+                        sprites = None;
+                    }
+                }
+            }
+
+            // Wallpaper sprite below every client surface. SolidColorRender-
+            // Element and TextureRenderElement implement Element<R> for every
+            // renderer, so unlike the surface pass they cannot pin R — anchor
+            // the renderer generic only (E0107: the function takes <R, S, E>).
+            if let Some((wall, _)) = &sprites {
+                let elem = TextureRenderElement::from_texture_buffer(
+                    (0.0, 0.0),
+                    wall,
+                    None,
+                    None,
+                    None,
+                    Kind::Unspecified,
+                );
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[elem], &[damage])
+                    .unwrap();
+            } else {
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &chrome(size), &[damage])
+                    .unwrap();
+            }
             draw_render_elements(&mut frame, 1.0, &elements, &[damage]).unwrap();
+            // The panel strip floats above the windows.
+            if let Some((_, panel)) = &sprites {
+                let elem = TextureRenderElement::from_texture_buffer(
+                    (0.0, 0.0),
+                    panel,
+                    None,
+                    None,
+                    None,
+                    Kind::Unspecified,
+                );
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[elem], &[damage])
+                    .unwrap();
+            }
             // We rely on the nested compositor to do the sync for us
             let _ = frame.finish().unwrap();
 
