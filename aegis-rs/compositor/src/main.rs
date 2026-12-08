@@ -36,7 +36,6 @@ use smithay::{
             },
             gles::{GlesRenderer, GlesTexture},
             utils::{draw_render_elements, on_commit_buffer_handler},
-            ImportMem,
         },
         winit::{self, WinitEvent},
     },
