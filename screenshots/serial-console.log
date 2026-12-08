@@ -10,12 +10,12 @@ Ign:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
 Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
 Ign:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
 Ign:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
-Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
 Ign:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
-Err:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
-  Temporary failure resolving 'security.ubuntu.com'
+Ign:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
 Err:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease
   Temporary failure resolving 'azure.archive.ubuntu.com'
+Err:2 http://security.ubuntu.com/ubuntu resolute-security InRelease
+  Temporary failure resolving 'security.ubuntu.com'
 Err:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
   Temporary failure resolving 'azure.archive.ubuntu.com'
 Reading package lists...
@@ -26,7 +26,7 @@ W: Some index files failed to download. They have been ignored, or old ones used
 chown: warning: '.' should be ':': 'ubuntu.ubuntu'
 grep: /root/etc/apt/apt.conf.d/50unattended-upgrades: No such file or directory
 chown: warning: '.' should be ':': 'ubuntu.ubuntu'
-P+q6E616D65\[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J]3008;start=d7f5a83e953c4b22bcf34611808a5387;user=root;hostname=ubuntu;machineid=f844d7b00e1e461b85b4581dbb61891a;bootid=69b52cb362f14590a4ba91ffab1540a9;pid=1;pidfdid=1;comm=systemd;type=boot\-.mount
+P+q6E616D65\[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J]3008;start=6039bb9adaad408593a89d75ea891768;user=root;hostname=ubuntu;machineid=fe26ebab74824490876c9995ec641513;bootid=649582aa0d484d7db6ca58adeccca398;pid=1;pidfdid=1;comm=systemd;type=boot\-.mount
 rofs.mount
 cdrom.mount
 systemd-journald.service
@@ -40,19 +40,19 @@ sys-fs-fuse-connections.mount
 systemd-modules-load.service
 systemd-remount-fs.service
 systemd-udev-load-credentials.service
-keyboard-setup.service
 systemd-random-seed.service
+keyboard-setup.service
 systemd-journal-flush.service
 systemd-sysctl.service
 systemd-tmpfiles-setup-dev-early.service
 systemd-sysusers.service
 systemd-tmpfiles-setup-dev.service
-systemd-udev-trigger.service
 tmp.mount
-finalrd.service
-plymouth-read-write.service
-[[0;32m  OK  [0m] Started [0;1;39msystemd-resolved.service[0m - Network Name Resolution.
 systemd-resolved.service
+systemd-udev-trigger.service
+finalrd.service
+[[0;32m  OK  [0m] Finished [0;1;39mplymouth-read-write.servi…[0mPlymouth To Write Out Runtime Data.
+plymouth-read-write.service
 [[0;32m  OK  [0m] Reached target [0;1;39mnss-lookup.target[0m - Host and Network Name Lookups.
          Mounting [0;1;39mproc-sys-fs-binfmt_misc.m…[0mcutable File Formats File System...
 [[0;32m  OK  [0m] Finished [0;1;39msystemd-tmpfiles-setup.se…[0mreate System Files and Directories.
@@ -72,30 +72,29 @@ systemd-journal-catalog-update.service
 plymouth-start.service
 [[0;32m  OK  [0m] Started [0;1;39msystemd-ask-password-plymo…[0mquests to Plymouth Directory Watch.
 [[0;32m  OK  [0m] Reached target [0;1;39mcryptsetup.target[0m - Local Encrypted Volumes.
-[[0m[0;31m*     [0m] (1 of 4) Job netplan-configure.service/start running (7s / no limit)
-M[K[[0;32m  OK  [0m] Finished [0;1;39mnetplan-configure.service[0m - Netplan Backend Configuration.
-[Knetplan-configure.service
-[[0;1;31m*[0m[0;31m*    [0m] (1 of 3) Job console-setup.service/start running (9s / no limit)
-M[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] (1 of 3) Job console-setup.service/start running (9s / no limit)
-M[K[ [0;31m*[0;1;31m*[0m[0;31m*  [0m] (2 of 3) Job dev-ttyS0.device/start running (10s / 1min 30s)
-M[K[  [0;31m*[0;1;31m*[0m[0;31m* [0m] (2 of 3) Job dev-ttyS0.device/start running (10s / 1min 30s)
-M[K[   [0;31m*[0;1;31m*[0m[0;31m*[0m] (2 of 3) Job dev-ttyS0.device/start running (11s / 1min 30s)
-M[K[    [0;31m*[0;1;31m*[0m] (3 of 3) Job ldconfig.service/start running (11s / no limit)
+[[0;32m  OK  [0m] Finished [0;1;39mnetplan-configure.service[0m - Netplan Backend Configuration.
+netplan-configure.service
+[[0m[0;31m*     [0m] (1 of 3) Job ldconfig.service/start running (8s / no limit)
+M[K[[0;1;31m*[0m[0;31m*    [0m] (1 of 3) Job ldconfig.service/start running (9s / no limit)
+M[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] (1 of 3) Job ldconfig.service/start running (9s / no limit)
+M[K[ [0;31m*[0;1;31m*[0m[0;31m*  [0m] (2 of 3) Job dev-ttyS0.device/start running (9s / 1min 30s)
 M[K[[0;32m  OK  [0m] Found device [0;1;39mdev-ttyS0.device[0m - /dev/ttyS0.
-[K[     [0;31m*[0m] (1 of 2) Job console-setup.service/start running (14s / no limit)
-M[K[    [0;31m*[0;1;31m*[0m] (1 of 2) Job console-setup.service/start running (14s / no limit)
+[K[  [0;31m*[0;1;31m*[0m[0;31m* [0m] (2 of 2) Job console-setup.service/start running (12s / no limit)
+M[K[   [0;31m*[0;1;31m*[0m[0;31m*[0m] (2 of 2) Job console-setup.service/start running (12s / no limit)
 M[K[[0;32m  OK  [0m] Finished [0;1;39mconsole-setup.service[0m - Set console font and keymap.
 [Kconsole-setup.service
-[   [0;31m*[0;1;31m*[0m[0;31m*[0m] Job ldconfig.service/start running (16s / no limit)
+[    [0;31m*[0;1;31m*[0m] Job ldconfig.service/start running (15s / no limit)
+M[K[     [0;31m*[0m] Job ldconfig.service/start running (15s / no limit)
+M[K[    [0;31m*[0;1;31m*[0m] Job ldconfig.service/start running (16s / no limit)
+M[K[   [0;31m*[0;1;31m*[0m[0;31m*[0m] Job ldconfig.service/start running (16s / no limit)
 M[K[  [0;31m*[0;1;31m*[0m[0;31m* [0m] Job ldconfig.service/start running (17s / no limit)
 M[K[ [0;31m*[0;1;31m*[0m[0;31m*  [0m] Job ldconfig.service/start running (17s / no limit)
-M[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] Job ldconfig.service/start running (18s / no limit)
-M[K[[0;1;31m*[0m[0;31m*    [0m] Job ldconfig.service/start running (18s / no limit)
-M[K[[0;32m  OK  [0m] Finished [0;1;39mldconfig.service[0m - Rebuild Dynamic Linker Cache.
-[Kldconfig.service
+M[K[[0;32m  OK  [0m] Listening on [0;1;39msystemd-rfkill.socket[0m…ll Switch Status /dev/rfkill Watch.
+[K[[0;32m  OK  [0m] Finished [0;1;39mldconfig.service[0m - Rebuild Dynamic Linker Cache.
+ldconfig.service
          Starting [0;1;39msystemd-update-done.service[0m - Update is Completed...
-systemd-update-done.service
 [[0;32m  OK  [0m] Finished [0;1;39msystemd-update-done.service[0m - Update is Completed.
+systemd-update-done.service
 [[0;32m  OK  [0m] Reached target [0;1;39msysinit.target[0m - System Initialization.
 [[0;32m  OK  [0m] Started [0;1;39mapt-daily.timer[0m - Daily apt download activities.
 [[0;32m  OK  [0m] Started [0;1;39mapt-daily-upgrade.timer[0m - …y apt upgrade and clean activities.
@@ -117,9 +116,9 @@ systemd-update-done.service
 [[0;32m  OK  [0m] Reached target [0;1;39mbasic.target[0m - Basic System.
          Starting [0;1;39mapport.service[0m - automatic crash report generation...
          Starting [0;1;39mchrony.service[0m - chrony, an NTP client/server...
+cron.service
 [[0;32m  OK  [0m] Started [0;1;39mcron.service[0m - Regular background program processing daemon.
          Starting [0;1;39mdbus.service[0m - D-Bus System Message Bus...
-cron.service
 [[0;32m  OK  [0m] Started [0;1;39mdmesg.service[0m - Save initial kernel messages after boot.
 dmesg.service
          Starting [0;1;39me2scrub_reap.service[0m - Re…ne ext4 Metadata Check Snapshots...
@@ -128,18 +127,17 @@ dmesg.service
          Starting [0;1;39mrsyslog.service[0m - System Logging Service...
          Starting [0;1;39msystemd-logind.service[0m - User Login Management...
          Starting [0;1;39mudisks2.service[0m - Disk Manager...
-[[0;32m  OK  [0m] Listening on [0;1;39msystemd-rfkill.socket[0m…ll Switch Status /dev/rfkill Watch.
+[[0;32m  OK  [0m] Finished [0;1;39me2scrub_reap.service[0m - Re…line ext4 Metadata Check Snapshots.
 [[0;32m  OK  [0m] Started [0;1;39mdbus.service[0m - D-Bus System Message Bus.
 dbus.service
          Starting [0;1;39mNetworkManager.service[0m - Network Manager...
          Starting [0;1;39mwpa_supplicant.service[0m - WPA supplicant...
-[[0;32m  OK  [0m] Started [0;1;39msystemd-logind.service[0m - User Login Management.
-systemd-logind.service
-[[0;32m  OK  [0m] Finished [0;1;39me2scrub_reap.service[0m - Re…line ext4 Metadata Check Snapshots.
-[[0;32m  OK  [0m] Started [0;1;39mchrony.service[0m - chrony, an NTP client/server.
-chrony.service
 [[0;32m  OK  [0m] Started [0;1;39mrsyslog.service[0m - System Logging Service.
 rsyslog.service
+[[0;32m  OK  [0m] Started [0;1;39msystemd-logind.service[0m - User Login Management.
+systemd-logind.service
+[[0;32m  OK  [0m] Started [0;1;39mchrony.service[0m - chrony, an NTP client/server.
+chrony.service
 [[0;32m  OK  [0m] Started [0;1;39mwpa_supplicant.service[0m - WPA supplicant.
 wpa_supplicant.service
 [[0;32m  OK  [0m] Started [0;1;39mpolkit.service[0m - Authorization Manager.
@@ -163,7 +161,7 @@ NetworkManager-dispatcher.service
 systemd-user-sessions.service
          Starting [0;1;39mplymouth-quit-wait.servic…[0md until boot process finishes up...
          Starting [0;1;39mplymouth-quit.service[0m - Terminate Plymouth Boot Screen...
-[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n]3008;start=a93a7c88b56d444cb7a8d6b1ce54b1c8;user=root;hostname=ubuntu;machineid=f844d7b00e1e461b85b4581dbb61891a;bootid=69b52cb362f14590a4ba91ffab1540a9;pid=1025;pidfdid=4631;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=a63285c3c95c4ea795b3ba8b1c257762;type=service\P+q6E616D65\
+[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n[!p]104\[0m[?7h[1G[0J[6n[32766;32766H[6n]3008;start=08c2118ce29a477d927c9a94ad8248da;user=root;hostname=ubuntu;machineid=fe26ebab74824490876c9995ec641513;bootid=649582aa0d484d7db6ca58adeccca398;pid=1017;pidfdid=4629;comm=(agetty);servicename=serial-getty@ttyS0.service;invocationid=1398fb8ff5dd4c25b3292163b9acaa6c;type=service\P+q6E616D65\
 AEGIS OS ubuntu ttyS0
 
 ubuntu login: ubuntu
@@ -172,6 +170,7 @@ Welcome to Ubuntu 26.04.1 LTS (GNU/Linux 7.0.0-48-generic x86_64)
  * Documentation:  https://docs.ubuntu.com
  * Management:     https://landscape.canonical.com
  * Support:        https://ubuntu.com/pro
+[   77.001851] aegis-session[1016]: aegis-session: launching Xorg on vt1 (client selection follows)
 
 The programs included with the Ubuntu system are free software;
 the exact distribution terms for each program are described in the
@@ -180,155 +179,155 @@ individual files in /usr/share/doc/*/copyright.
 Ubuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by
 applicable law.
 
-[   78.316722] aegis-session[1024]: aegis-session: launching Xorg on vt1 (client selection follows)
-]3008;start=8b003c73a0ce4f57a8561efc20e9ee97;user=root;hostname=ubuntu;machineid=f844d7b00e1e461b85b4581dbb61891a;bootid=69b52cb362f14590a4ba91ffab1540a9;pid=1025;pidfdid=4631;comm=login;targetuser=ubuntu;sessionid=3;type=session\[   78.906400] aegis-session[1077]: X.Org X Server 1.21.1.22
-[   78.907516] aegis-session[1077]: X Protocol Version 11, Revision 0
-[   78.912801] aegis-session[1077]: Current Operating System: Linux ubuntu 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64
-[   78.916827] aegis-session[1077]: Kernel command line: boot=casper quiet splash vt.global_cursor_default=0 console=tty1 console=ttyS0
-[   78.919975] aegis-session[1077]: xorg-server 2:21.1.22-1ubuntu1.3 (For technical support please see http://www.ubuntu.com/support)
-[   78.920797] aegis-session[1077]: Current version of pixman: 0.46.4
-[   78.931113] aegis-session[1077]: 	Before reporting problems, check http://wiki.x.org
-[   78.933429] aegis-session[1077]: 	to make sure that you have the latest version.
-[   78.936911] aegis-session[1077]: Markers: (--) probed, (**) from config file, (==) default setting,
-[   78.942365] aegis-session[1077]: 	(++) from command line, (!!) notice, (II) informational,
-[   78.943807] aegis-session[1077]: 	(WW) warning, (EE) error, (NI) not implemented, (??) unknown.
-[   78.947156] aegis-session[1077]: (==) Log file: "/home/ubuntu/.local/share/xorg/Xorg.0.log", Time: Mon Dec  7 06:01:03 2026
-[   78.950317] aegis-session[1077]: (==) Using system config directory "/usr/share/X11/xorg.conf.d"
-]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [   79.136001] aegis-session[1077]: xf86EnableIO: failed to enable I/O ports access (Operation not permitted)
-[   85.548846] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=1000 pid=1099 comm="dbus-update-activation-environment --systemd --all" label="unconfined")
-[   85.585465] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
-[   85.635548] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=1000 pid=1096 comm="/usr/bin/cutefish-session" label="unconfined")
-[   85.668422] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+]3008;start=8a1002672937464495d0e319fdd37429;user=root;hostname=ubuntu;machineid=fe26ebab74824490876c9995ec641513;bootid=649582aa0d484d7db6ca58adeccca398;pid=1017;pidfdid=4629;comm=login;targetuser=ubuntu;sessionid=3;type=session\[   77.405610] aegis-session[1067]: X.Org X Server 1.21.1.22
+[   77.407001] aegis-session[1067]: X Protocol Version 11, Revision 0
+[   77.413307] aegis-session[1067]: Current Operating System: Linux ubuntu 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64
+[   77.423833] aegis-session[1067]: Kernel command line: boot=casper quiet splash vt.global_cursor_default=0 console=tty1 console=ttyS0
+[   77.430752] aegis-session[1067]: xorg-server 2:21.1.22-1ubuntu1.3 (For technical support please see http://www.ubuntu.com/support)
+[   77.439615] aegis-session[1067]: Current version of pixman: 0.46.4
+[   77.446909] aegis-session[1067]: 	Before reporting problems, check http://wiki.x.org
+[   77.453941] aegis-session[1067]: 	to make sure that you have the latest version.
+[   77.461161] aegis-session[1067]: Markers: (--) probed, (**) from config file, (==) default setting,
+[   77.465223] aegis-session[1067]: 	(++) from command line, (!!) notice, (II) informational,
+[   77.469239] aegis-session[1067]: 	(WW) warning, (EE) error, (NI) not implemented, (??) unknown.
+[   77.475290] aegis-session[1067]: (==) Log file: "/home/ubuntu/.local/share/xorg/Xorg.0.log", Time: Tue Dec  8 14:49:02 2026
+[   77.479318] aegis-session[1067]: (==) Using system config directory "/usr/share/X11/xorg.conf.d"
+[   77.651877] aegis-session[1067]: xf86EnableIO: failed to enable I/O ports access (Operation not permitted)
+]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [   84.537492] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=1000 pid=1090 comm="dbus-update-activation-environment --systemd --all" label="unconfined")
+[   84.571931] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+[   84.622554] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=1000 pid=1087 comm="/usr/bin/cutefish-session" label="unconfined")
+[   84.654226] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
 systemctl status aegis-session --no-pager -l | head -40; echo DIAG1-DONE
-[?2004l]3008;start=6d4d6ac7-a36a-4f1b-a6ea-d159aad0439e;type=command;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\● aegis-session.service - AEGIS session (CutefishOS session core on the Rust compositor)
+[?2004l]3008;start=b5db6e82-6811-4a2f-a11c-9bb556c53ecd;type=command;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\● aegis-session.service - AEGIS session (CutefishOS session core on the Rust compositor)
      Loaded: loaded (/usr/lib/systemd/system/aegis-session.service; enabled; preset: enabled)
-     Active: active (running) since Mon 2026-12-07 06:00:59 UTC; 13s ago
- Invocation: 89d6fc4083fd4ea28635e0fc57ac74e2
-   Main PID: 1024 (dbus-run-sessio)
+     Active: active (running) since Tue 2026-12-08 14:48:58 UTC; 12s ago
+ Invocation: 31922c94aa59467b88aea0f801414003
+   Main PID: 1016 (dbus-run-sessio)
       Tasks: 0 (limit: 2508)
-     Memory: 2.5M (peak: 3.1M)
-        CPU: 321ms
+     Memory: 2.5M (peak: 3M)
+        CPU: 220ms
      CGroup: /system.slice/aegis-session.service
-             ‣ 1024 dbus-run-session -- xinit /usr/bin/cutefish-wayland-session -- /usr/bin/Xorg :0 -depth 24 vt1
+             ‣ 1016 dbus-run-session -- xinit /usr/bin/cutefish-wayland-session -- /usr/bin/Xorg :0 -depth 24 vt1
 
-Dec 07 06:00:59 ubuntu systemd[1]: Started aegis-session.service - AEGIS session (CutefishOS session core on the Rust compositor).
-Dec 07 06:01:00 ubuntu (aegis-session)[1024]: pam_unix(login:session): session opened for user ubuntu(uid=1000) by ubuntu(uid=0)
+Dec 08 14:48:58 ubuntu systemd[1]: Started aegis-session.service - AEGIS session (CutefishOS session core on the Rust compositor).
+Dec 08 14:48:58 ubuntu (aegis-session)[1016]: pam_unix(login:session): session opened for user ubuntu(uid=1000) by ubuntu(uid=0)
 DIAG1-DONE
-]3008;end=6d4d6ac7-a36a-4f1b-a6ea-d159aad0439e;exit=success\]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [   99.062390] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.2' (uid=1000 pid=1122 comm="dbus-update-activation-environment --systemd DISPL" label="unconfined")
-[   99.092163] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+]3008;end=b5db6e82-6811-4a2f-a11c-9bb556c53ecd;exit=success\]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [   98.048779] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.2' (uid=1000 pid=1113 comm="dbus-update-activation-environment --systemd DISPL" label="unconfined")
+[   98.103372] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
 echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE
-[?2004l]3008;start=7d1561af-e526-4a62-b164-373f46d31dea;type=command;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\===DIAG-XORG===
-[    85.104] (II) config/udev: Adding input device AT Translated Set 2 keyboard (/dev/input/event1)
-[    85.105] (**) AT Translated Set 2 keyboard: Applying InputClass "libinput keyboard catchall"
-[    85.105] (II) Using input driver 'libinput' for 'AT Translated Set 2 keyboard'
-[    85.113] (II) systemd-logind: got fd for /dev/input/event1 13:65 fd 24 paused 0
-[    85.113] (**) AT Translated Set 2 keyboard: always reports core events
-[    85.113] (**) Option "Device" "/dev/input/event1"
-[    85.123] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
-[    85.124] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
-[    85.126] (II) event1  - AT Translated Set 2 keyboard: device removed
-[    85.127] (**) Option "config_info" "udev:/sys/devices/platform/i8042/serio0/input/input1/event1"
-[    85.127] (II) XINPUT: Adding extended input device "AT Translated Set 2 keyboard" (type: KEYBOARD, id 7)
-[    85.127] (**) Option "xkb_model" "pc105"
-[    85.127] (**) Option "xkb_layout" "us"
-[    85.136] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
-[    85.136] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
-[    85.144] (II) config/udev: Adding input device ImExPS/2 Generic Explorer Mouse (/dev/input/event2)
-[    85.144] (**) ImExPS/2 Generic Explorer Mouse: Applying InputClass "libinput pointer catchall"
-[    85.144] (II) Using input driver 'libinput' for 'ImExPS/2 Generic Explorer Mouse'
-[    85.150] (II) systemd-logind: got fd for /dev/input/event2 13:66 fd 25 paused 0
-[    85.151] (**) ImExPS/2 Generic Explorer Mouse: always reports core events
-[    85.151] (**) Option "Device" "/dev/input/event2"
-[    85.160] (II) event2  - ImExPS/2 Generic Explorer Mouse: is tagged by udev as: Mouse
-[    85.160] (II) event2  - ImExPS/2 Generic Explorer Mouse: emulating high-resolution scroll wheel events.
-[    85.163] (II) event2  - ImExPS/2 Generic Explorer Mouse: device is a pointer
-[    85.166] (II) event2  - ImExPS/2 Generic Explorer Mouse: device removed
-[    85.166] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
-[    85.166] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
-[    85.167] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
-[    85.168] (**) Option "config_info" "udev:/sys/devices/platform/i8042/serio1/input/input3/event2"
-[    85.168] (II) XINPUT: Adding extended input device "ImExPS/2 Generic Explorer Mouse" (type: MOUSE, id 8)
-[    85.172] (**) Option "AccelerationScheme" "none"
-[    85.172] (**) ImExPS/2 Generic Explorer Mouse: (accel) selected scheme none/0
-[    85.172] (**) ImExPS/2 Generic Explorer Mouse: (accel) acceleration factor: 2.000
-[    85.172] (**) ImExPS/2 Generic Explorer Mouse: (accel) acceleration threshold: 4
-[    85.180] (II) event2  - ImExPS/2 Generic Explorer Mouse: is tagged by udev as: Mouse
-[    85.180] (II) event2  - ImExPS/2 Generic Explorer Mouse: emulating high-resolution scroll wheel events.
-[    85.181] (II) event2  - ImExPS/2 Generic Explorer Mouse: device is a pointer
-[    85.187] (II) config/udev: Adding input device ImExPS/2 Generic Explorer Mouse (/dev/input/mouse0)
-[    85.188] (II) No input driver specified, ignoring this device.
-[    85.188] (II) This device may have been added with another device file.
+[?2004l]3008;start=ac6f41e8-b2e9-4d37-a53b-0ebf962151d2;type=command;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\===DIAG-XORG===
+[    84.088] (II) config/udev: Adding input device AT Translated Set 2 keyboard (/dev/input/event1)
+[    84.088] (**) AT Translated Set 2 keyboard: Applying InputClass "libinput keyboard catchall"
+[    84.088] (II) Using input driver 'libinput' for 'AT Translated Set 2 keyboard'
+[    84.096] (II) systemd-logind: got fd for /dev/input/event1 13:65 fd 24 paused 0
+[    84.096] (**) AT Translated Set 2 keyboard: always reports core events
+[    84.096] (**) Option "Device" "/dev/input/event1"
+[    84.106] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
+[    84.107] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
+[    84.109] (II) event1  - AT Translated Set 2 keyboard: device removed
+[    84.110] (**) Option "config_info" "udev:/sys/devices/platform/i8042/serio0/input/input1/event1"
+[    84.110] (II) XINPUT: Adding extended input device "AT Translated Set 2 keyboard" (type: KEYBOARD, id 7)
+[    84.110] (**) Option "xkb_model" "pc105"
+[    84.110] (**) Option "xkb_layout" "us"
+[    84.119] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
+[    84.120] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
+[    84.127] (II) config/udev: Adding input device ImExPS/2 Generic Explorer Mouse (/dev/input/event2)
+[    84.127] (**) ImExPS/2 Generic Explorer Mouse: Applying InputClass "libinput pointer catchall"
+[    84.127] (II) Using input driver 'libinput' for 'ImExPS/2 Generic Explorer Mouse'
+[    84.135] (II) systemd-logind: got fd for /dev/input/event2 13:66 fd 25 paused 0
+[    84.135] (**) ImExPS/2 Generic Explorer Mouse: always reports core events
+[    84.135] (**) Option "Device" "/dev/input/event2"
+[    84.148] (II) event2  - ImExPS/2 Generic Explorer Mouse: is tagged by udev as: Mouse
+[    84.148] (II) event2  - ImExPS/2 Generic Explorer Mouse: emulating high-resolution scroll wheel events.
+[    84.151] (II) event2  - ImExPS/2 Generic Explorer Mouse: device is a pointer
+[    84.154] (II) event2  - ImExPS/2 Generic Explorer Mouse: device removed
+[    84.154] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
+[    84.154] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
+[    84.155] (II) libinput: ImExPS/2 Generic Explorer Mouse: Step value 0 was provided, libinput Fallback acceleration function is used.
+[    84.156] (**) Option "config_info" "udev:/sys/devices/platform/i8042/serio1/input/input3/event2"
+[    84.156] (II) XINPUT: Adding extended input device "ImExPS/2 Generic Explorer Mouse" (type: MOUSE, id 8)
+[    84.160] (**) Option "AccelerationScheme" "none"
+[    84.161] (**) ImExPS/2 Generic Explorer Mouse: (accel) selected scheme none/0
+[    84.161] (**) ImExPS/2 Generic Explorer Mouse: (accel) acceleration factor: 2.000
+[    84.161] (**) ImExPS/2 Generic Explorer Mouse: (accel) acceleration threshold: 4
+[    84.168] (II) event2  - ImExPS/2 Generic Explorer Mouse: is tagged by udev as: Mouse
+[    84.168] (II) event2  - ImExPS/2 Generic Explorer Mouse: emulating high-resolution scroll wheel events.
+[    84.169] (II) event2  - ImExPS/2 Generic Explorer Mouse: device is a pointer
+[    84.175] (II) config/udev: Adding input device ImExPS/2 Generic Explorer Mouse (/dev/input/mouse0)
+[    84.176] (II) No input driver specified, ignoring this device.
+[    84.176] (II) This device may have been added with another device file.
 DIAG2-DONE
-]3008;end=7d1561af-e526-4a62-b164-373f46d31dea;exit=success\]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [  109.576248] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.4' (uid=1000 pid=1129 comm="cutefish-services" label="unconfined")
-[  109.634608] aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+]3008;end=ac6f41e8-b2e9-4d37-a53b-0ebf962151d2;exit=success\]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ [  108.326507] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.4' (uid=1000 pid=1120 comm="cutefish-services" label="unconfined")
+[  108.448211] aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
 echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE
-[?2004l]3008;start=95ef4582-6e86-4c2e-8cf1-67ee22674f04;type=command;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\===DIAG-SESSION-JOURNAL===
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.244727Z  INFO backend_winit{window=4194306}: smithay::backend::egl::display: Supported EGL display extensions: EGLExtensions { extensions: ["EGL_ANDROID_blob_cache", "EGL_ANDROID_native_fence_sync", "EGL_ANGLE_sync_control_rate", "EGL_EXT_buffer_age", "EGL_EXT_config_select_group", "EGL_EXT_create_context_robustness", "EGL_EXT_image_dma_buf_import", "EGL_EXT_image_dma_buf_import_modifiers", "EGL_EXT_query_reset_notification_strategy", "EGL_EXT_surface_compression", "EGL_EXT_swap_buffers_with_damage", "EGL_KHR_cl_event2", "EGL_KHR_config_attribs", "EGL_KHR_context_flush_control", "EGL_KHR_create_context", "EGL_KHR_create_context_no_error", "EGL_KHR_fence_sync", "EGL_KHR_get_all_proc_addresses", "EGL_KHR_gl_colorspace", "EGL_KHR_gl_renderbuffer_image", "EGL_KHR_gl_texture_2D_image", "EGL_KHR_gl_texture_3D_image", "EGL_KHR_gl_texture_cubemap_image", "EGL_KHR_image_base", "EGL_KHR_no_config_context", "EGL_KHR_reusable_sync", "EGL_KHR_surfaceless_context", "EGL_KHR_swap_buffers_with_damage", "EGL_EXT_pixel_format_float", "EGL_KHR_wait_sync", "EGL_MESA_configless_context", "EGL_MESA_gl_interop", "EGL_MESA_image_dma_buf_export", "EGL_MESA_query_driver", "EGL_MESA_x11_native_visual_id", ""], has_fences: true, has_native_fences: true, has_image_base: true, has_import_dmabuf: true, has_import_dmabuf_modifiers: true, has_export_dmabuf: true }
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.255359Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context: smithay::backend::egl::display: Selected color format: PixelFormat { hardware_accelerated: true, color_bits: 24, alpha_bits: 8, depth_bits: 24, stencil_bits: 8, stereoscopy: false, multisampling: None, srgb: false }
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.397308Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}: smithay::backend::egl::context: EGL context created priority=None
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.428389Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}:renderer_gles2: smithay::backend::renderer::gles: Initializing OpenGL ES Renderer
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.428709Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}:renderer_gles2: smithay::backend::renderer::gles: GL Version: "OpenGL ES 3.2 Mesa 26.2.4-1ubuntu1~26.04.1"
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.429487Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}:renderer_gles2: smithay::backend::renderer::gles: GL Vendor: "Mesa"
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.429747Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}:renderer_gles2: smithay::backend::renderer::gles: GL Renderer: "llvmpipe (LLVM 22.1.2, 256 bits)"
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.429980Z  INFO backend_winit{window=4194306}:egl{platform="PLATFORM_X11_KHR" version=(1, 5)}:egl_context{ptr=94776443554752}:renderer_gles2: smithay::backend::renderer::gles: Supported GL Extensions: ["GL_EXT_blend_minmax", "GL_EXT_multi_draw_arrays", "GL_EXT_texture_filter_anisotropic", "GL_EXT_texture_compression_s3tc", "GL_EXT_texture_compression_dxt1", "GL_EXT_texture_compression_rgtc", "GL_EXT_texture_format_BGRA8888", "GL_OES_compressed_ETC1_RGB8_texture", "GL_OES_depth24", "GL_OES_element_index_uint", "GL_OES_fbo_render_mipmap", "GL_OES_mapbuffer", "GL_OES_rgb8_rgba8", "GL_OES_standard_derivatives", "GL_OES_stencil8", "GL_OES_texture_3D", "GL_OES_texture_float", "GL_OES_texture_float_linear", "GL_OES_texture_half_float", "GL_OES_texture_half_float_linear", "GL_OES_texture_npot", "GL_OES_vertex_half_float", "GL_EXT_draw_instanced", "GL_EXT_texture_sRGB_decode", "GL_OES_EGL_image", "GL_OES_depth_texture", "GL_OES_packed_depth_stencil", "GL_EXT_texture_type_2_10_10_10_REV", "GL_NV_conditional_render", "GL_OES_get_program_binary", "GL_APPLE_texture_max_level", "GL_EXT_discard_framebuffer", "GL_EXT_read_format_bgra", "GL_EXT_texture_storage", "GL_NV_pack_subimage", "GL_NV_texture_barrier", "GL_EXT_frag_depth", "GL_NV_fbo_color_attachments", "GL_OES_EGL_image_external", "GL_OES_EGL_sync", "GL_OES_vertex_array_object", "GL_OES_viewport_array", "GL_ANGLE_pack_reverse_row_order", "GL_ANGLE_texture_compression_dxt3", "GL_ANGLE_texture_compression_dxt5", "GL_EXT_occlusion_query_boolean", "GL_EXT_robustness", "GL_EXT_sRGB", "GL_EXT_texture_rg", "GL_EXT_unpack_subimage", "GL_NV_draw_buffers", "GL_NV_read_buffer", "GL_NV_read_depth", "GL_NV_read_depth_stencil", "GL_NV_read_stencil", "GL_APPLE_sync", "GL_EXT_draw_buffers", "GL_EXT_instanced_arrays", "GL_EXT_map_buffer_range", "GL_EXT_shadow_samplers", "GL_KHR_debug", "GL_KHR_robustness", "GL_KHR_texture_compression_astc_ldr", "GL_NV_generate_mipmap_sRGB", "GL_NV_pixel_buffer_object", "GL_OES_depth_texture_cube_map", "GL_OES_required_internalformat", "GL_OES_surfaceless_context", "GL_EXT_color_buffer_float", "GL_EXT_debug_label", "GL_EXT_sRGB_write_control", "GL_EXT_separate_shader_objects", "GL_EXT_shader_framebuffer_fetch", "GL_EXT_shader_group_vote", "GL_EXT_shader_implicit_conversions", "GL_EXT_shader_integer_mix", "GL_EXT_tessellation_point_size", "GL_EXT_tessellation_shader", "GL_ANDROID_extension_pack_es31a", "GL_ARM_shader_framebuffer_fetch_depth_stencil", "GL_EXT_base_instance", "GL_EXT_compressed_ETC1_RGB8_sub_texture", "GL_EXT_copy_image", "GL_EXT_draw_buffers_indexed", "GL_EXT_draw_elements_base_vertex", "GL_EXT_gpu_shader5", "GL_EXT_multi_draw_indirect", "GL_EXT_polygon_offset_clamp", "GL_EXT_primitive_bounding_box", "GL_EXT_render_snorm", "GL_EXT_shader_io_blocks", "GL_EXT_texture_border_clamp", "GL_EXT_texture_buffer", "GL_EXT_texture_cube_map_array", "GL_EXT_texture_norm16", "GL_EXT_texture_view", "GL_KHR_blend_equation_advanced", "GL_KHR_blend_equation_advanced_coherent", "GL_KHR_context_flush_control", "GL_KHR_robust_buffer_access_behavior", "GL_NV_image_formats", "GL_NV_shader_noperspective_interpolation", "GL_OES_copy_image", "GL_OES_draw_buffers_indexed", "GL_OES_draw_elements_base_vertex", "GL_OES_gpu_shader5", "GL_OES_primitive_bounding_box", "GL_OES_sample_shading", "GL_OES_sample_variables", "GL_OES_shader_io_blocks", "GL_OES_shader_multisample_interpolation", "GL_OES_tessellation_point_size", "GL_OES_tessellation_shader", "GL_OES_texture_border_clamp", "GL_OES_texture_buffer", "GL_OES_texture_cube_map_array", "GL_OES_texture_stencil8", "GL_OES_texture_storage_multisample_2d_array", "GL_OES_texture_view", "GL_EXT_blend_func_extended", "GL_EXT_buffer_storage", "GL_EXT_float_blend", "GL_EXT_geometry_point_size", "GL_EXT_geometry_shader", "GL_EXT_texture_filter_minmax", "GL_EXT_texture_sRGB_R8", "GL_EXT_texture_sRGB_RG8", "GL_KHR_no_error", "GL_KHR_texture_compression_astc_sliced_3d", "GL_NV_sample_locations", "GL_OES_EGL_image_external_essl3", "GL_OES_geometry_point_size", "GL_OES_geometry_shader", "GL_OES_shader_image_atomic", "GL_EXT_clear_texture", "GL_EXT_clip_cull_distance", "GL_EXT_conservative_depth", "GL_EXT_disjoint_timer_query", "GL_EXT_texture_compression_s3tc_srgb", "GL_MESA_shader_integer_functions", "GL_EXT_clip_control", "GL_EXT_color_buffer_half_float", "GL_EXT_memory_object", "GL_EXT_memory_object_fd", "GL_EXT_texture_compression_bptc", "GL_EXT_texture_mirror_clamp_to_edge", "GL_KHR_parallel_shader_compile", "GL_NV_alpha_to_coverage_dither_control", "GL_EXT_EGL_image_storage", "GL_EXT_shader_framebuffer_fetch_non_coherent", "GL_EXT_texture_shadow_lod", "GL_MESA_framebuffer_flip_y", "GL_OVR_multiview", "GL_OVR_multiview2", "GL_EXT_depth_clamp", "GL_EXT_texture_query_lod", "GL_MESA_sampler_objects", "GL_EXT_EGL_image_storage_compression", "GL_EXT_texture_storage_compression", "GL_MESA_bgra", "GL_EXT_mesh_shader", "GL_EXT_shader_clock", ""]
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.767682Z  INFO input_seat{name="winit"}:add_keyboard_with_context_flags{xkb_config=XkbConfig { rules: "", model: "", layout: "", variant: "", options: None } repeat_delay=200 repeat_rate=200 context_flags=0}:input_keyboard: smithay::input::keyboard: Initializing a xkbcommon handler with keymap query
-Dec 07 06:01:11 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:11.819514Z  INFO input_seat{name="winit"}:add_keyboard_with_context_flags{xkb_config=XkbConfig { rules: "", model: "", layout: "", variant: "", options: None } repeat_delay=200 repeat_rate=200 context_flags=0}:input_keyboard: smithay::input::keyboard: Loaded Keymap name="English (US)"
-Dec 07 06:01:23 ubuntu cutefish-session[1096]: cutefish.session: warning: Xwayland readiness timed out; continuing with native Wayland
-Dec 07 06:01:23 ubuntu aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.2' (uid=1000 pid=1122 comm="dbus-update-activation-environment --systemd DISPL" label="unconfined")
-Dec 07 06:01:23 ubuntu aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
-Dec 07 06:01:23 ubuntu cutefish-session[1122]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
-Dec 07 06:01:28 ubuntu cutefish-session[1096]: cutefish.session: warning: Cannot reach the compositor control socket /run/user/1000/wayland-aegis-shell.control
-Dec 07 06:01:28 ubuntu cutefish-session[1096]: cutefish.session: warning: No compositor control channel; the shell will run without the private Cutefish protocols
-Dec 07 06:01:29 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:29.384522Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 19 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:29 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:29.399187Z  INFO aegis_compositor: initialized
-Dec 07 06:01:30 ubuntu cutefish-services[1129]: MESA-EGL: warning: failed to get driver name for fd -1
-Dec 07 06:01:30 ubuntu cutefish-services[1129]: MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
-Dec 07 06:01:30 ubuntu cutefish-services[1129]: MESA-EGL: warning: failed to get driver name for fd -1
-Dec 07 06:01:32 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:32.659414Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 20 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:32 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:32.659718Z  INFO aegis_compositor: initialized
-Dec 07 06:01:32 ubuntu cutefish-services[1129]: MESA: error: ZINK: failed to choose pdev
-Dec 07 06:01:32 ubuntu cutefish-services[1129]: MESA-EGL: warning: egl: failed to create dri2 screen
-Dec 07 06:01:32 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:32.886284Z  INFO aegis_compositor: disconnected
-Dec 07 06:01:34 ubuntu aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.4' (uid=1000 pid=1129 comm="cutefish-services" label="unconfined")
-Dec 07 06:01:34 ubuntu aegis-session[1074]: dbus-daemon[1074]: [session uid=1000 pid=1074 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.511336Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 20 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.511596Z  INFO aegis_compositor: initialized
-Dec 07 06:01:34 ubuntu cutefish-session[1096]: cutefish.session: warning: Starting cutefish-filemanager without a privileged connection; there will be no desktop
-Dec 07 06:01:34 ubuntu cutefish-session[1096]: cutefish.session: warning: cutefish-filemanager failed to start
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.628857Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 21 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.634358Z  INFO aegis_compositor: initialized
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.783343Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 22 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:34 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:34.783576Z  INFO aegis_compositor: initialized
-Dec 07 06:01:34 ubuntu dbus-daemon[875]: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.15' (uid=1000 pid=1129 comm="cutefish-services" label="unconfined")
-Dec 07 06:01:34 ubuntu dbus-daemon[875]: [system] Activating via systemd: service name='org.cutefish.Locales' unit='cutefish-locales.service' requested by ':1.15' (uid=1000 pid=1129 comm="cutefish-services" label="unconfined")
-Dec 07 06:01:34 ubuntu cutefish-services[1129]: cutefish.services: PackageKit is not available; software updates are off
-Dec 07 06:01:34 ubuntu systemd[1]: Starting cutefish-locales.service - Cutefish locale generation...
-Dec 07 06:01:35 ubuntu dbus-daemon[875]: [system] Successfully activated service 'org.cutefish.Locales'
-Dec 07 06:01:35 ubuntu systemd[1]: Started cutefish-locales.service - Cutefish locale generation.
-Dec 07 06:01:35 ubuntu cutefish-polkit-agent[1148]: MESA-EGL: warning: failed to get driver name for fd -1
-Dec 07 06:01:35 ubuntu cutefish-polkit-agent[1148]: MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
-Dec 07 06:01:35 ubuntu cutefish-polkit-agent[1148]: MESA-EGL: warning: failed to get driver name for fd -1
-Dec 07 06:01:36 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:36.613317Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 23 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
-Dec 07 06:01:36 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:36.620840Z  INFO aegis_compositor: initialized
-Dec 07 06:01:36 ubuntu cutefish-polkit-agent[1148]: MESA: error: ZINK: failed to choose pdev
-Dec 07 06:01:36 ubuntu cutefish-polkit-agent[1148]: MESA-EGL: warning: egl: failed to create dri2 screen
-Dec 07 06:01:36 ubuntu cutefish-compositor[1105]: 2026-12-07T06:01:36.825462Z  INFO aegis_compositor: disconnected
+[?2004l]3008;start=e511184e-a81b-42d1-bde5-3b2b0512aac6;type=command;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\===DIAG-SESSION-JOURNAL===
+Dec 08 14:49:22 ubuntu cutefish-session[1087]: cutefish.session: warning: Xwayland readiness timed out; continuing with native Wayland
+Dec 08 14:49:22 ubuntu aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.2' (uid=1000 pid=1113 comm="dbus-update-activation-environment --systemd DISPL" label="unconfined")
+Dec 08 14:49:22 ubuntu aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 08 14:49:22 ubuntu cutefish-session[1113]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
+Dec 08 14:49:27 ubuntu cutefish-session[1087]: cutefish.session: warning: Cannot reach the compositor control socket /run/user/1000/wayland-aegis-shell.control
+Dec 08 14:49:27 ubuntu cutefish-session[1087]: cutefish.session: warning: No compositor control channel; the shell will run without the private Cutefish protocols
+Dec 08 14:49:28 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:28.221432Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 19 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:28 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:28.227339Z  INFO aegis_compositor: initialized
+Dec 08 14:49:28 ubuntu cutefish-services[1120]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:29 ubuntu cutefish-services[1120]: MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+Dec 08 14:49:29 ubuntu cutefish-services[1120]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:31 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:31.857278Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 20 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:31 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:31.866190Z  INFO aegis_compositor: initialized
+Dec 08 14:49:32 ubuntu cutefish-services[1120]: MESA: error: ZINK: failed to choose pdev
+Dec 08 14:49:32 ubuntu cutefish-services[1120]: MESA-EGL: warning: egl: failed to create dri2 screen
+Dec 08 14:49:32 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:32.126972Z  INFO aegis_compositor: disconnected
+Dec 08 14:49:33 ubuntu aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activating service name='org.freedesktop.systemd1' requested by ':1.4' (uid=1000 pid=1120 comm="cutefish-services" label="unconfined")
+Dec 08 14:49:33 ubuntu aegis-session[1065]: dbus-daemon[1065]: [session uid=1000 pid=1065 pidfd=5] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 08 14:49:33 ubuntu cutefish-session[1087]: cutefish.session: warning: Starting cutefish-filemanager without a privileged connection; there will be no desktop
+Dec 08 14:49:33 ubuntu cutefish-session[1087]: cutefish.session: Session started cutefish-filemanager PID 1138
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.274936Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 20 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.283169Z  INFO aegis_compositor: initialized
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.470448Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 21 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.470662Z  INFO aegis_compositor: initialized
+Dec 08 14:49:33 ubuntu dbus-daemon[914]: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.15' (uid=1000 pid=1120 comm="cutefish-services" label="unconfined")
+Dec 08 14:49:33 ubuntu dbus-daemon[914]: [system] Activating via systemd: service name='org.cutefish.Locales' unit='cutefish-locales.service' requested by ':1.15' (uid=1000 pid=1120 comm="cutefish-services" label="unconfined")
+Dec 08 14:49:33 ubuntu cutefish-services[1120]: cutefish.services: PackageKit is not available; software updates are off
+Dec 08 14:49:33 ubuntu systemd[1]: Starting cutefish-locales.service - Cutefish locale generation...
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.794508Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 22 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.795686Z  INFO aegis_compositor: initialized
+Dec 08 14:49:33 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:33.995438Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 23 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:34 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:34.000959Z  INFO aegis_compositor: initialized
+Dec 08 14:49:34 ubuntu dbus-daemon[914]: [system] Successfully activated service 'org.cutefish.Locales'
+Dec 08 14:49:34 ubuntu systemd[1]: Started cutefish-locales.service - Cutefish locale generation.
+Dec 08 14:49:35 ubuntu cutefish-polkit-agent[1139]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:35 ubuntu cutefish-polkit-agent[1139]: MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+Dec 08 14:49:35 ubuntu cutefish-polkit-agent[1139]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:35 ubuntu cutefish-filemanager[1138]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:35 ubuntu cutefish-filemanager[1138]: MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+Dec 08 14:49:35 ubuntu cutefish-filemanager[1138]: MESA-EGL: warning: failed to get driver name for fd -1
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.229272Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 24 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.229521Z  INFO aegis_compositor: initialized
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.342299Z  INFO aegis_compositor: Got a client: UnixStream { fd: FileDesc(OwnedFd { fd: 25 }), local: "/run/user/1000/wayland-aegis" (pathname), peer: (unnamed) }
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.342524Z  INFO aegis_compositor: initialized
+Dec 08 14:49:36 ubuntu cutefish-filemanager[1138]: MESA: error: ZINK: failed to choose pdev
+Dec 08 14:49:36 ubuntu cutefish-filemanager[1138]: MESA-EGL: warning: egl: failed to create dri2 screen
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.464670Z  INFO aegis_compositor: disconnected
+Dec 08 14:49:36 ubuntu cutefish-polkit-agent[1139]: MESA: error: ZINK: failed to choose pdev
+Dec 08 14:49:36 ubuntu cutefish-polkit-agent[1139]: MESA-EGL: warning: egl: failed to create dri2 screen
+Dec 08 14:49:36 ubuntu cutefish-compositor[1096]: 2026-12-08T14:49:36.608511Z  INFO aegis_compositor: disconnected
 DIAG3-DONE
-]3008;end=95ef4582-6e86-4c2e-8cf1-67ee22674f04;exit=success\]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE
-[?2004l]3008;start=a94a6a32-9390-460d-ade9-aadabe9e9028;type=command;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\===DIAG-BINS===
--rwxr-xr-x 1 root root 7333056 Nov 28 05:30 /usr/bin/aegis-compositor
+]3008;end=e511184e-a81b-42d1-bde5-3b2b0512aac6;exit=success\]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE
+[?2004l]3008;start=3ae807e8-b75d-435f-9f5b-f72bbfb6eae7;type=command;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\===DIAG-BINS===
+-rwxr-xr-x 1 root root 7392352 Nov 28 05:30 /usr/bin/aegis-compositor
 -rwxr-xr-x 1 root root 2227816 Nov 28 10:00 /usr/bin/aegis-files
 -rwxr-xr-x 1 root root   64160 Nov 28 08:30 /usr/bin/aegis-id
 -rwxr-xr-x 1 root root  363008 Dec  2 10:00 /usr/bin/cutefish-appruntime
 lrwxrwxrwx 1 root root      16 Dec  2 10:00 /usr/bin/cutefish-compositor -> aegis-compositor
+lrwxrwxrwx 1 root root      11 Nov 28 10:00 /usr/bin/cutefish-filemanager -> aegis-files
 -rwxr-xr-x 1 root root  186912 Dec  2 10:00 /usr/bin/cutefish-polkit-agent
 -rwxr-xr-x 1 root root 1359664 Dec  2 10:00 /usr/bin/cutefish-services
 -rwxr-xr-x 1 root root  420384 Dec  2 10:00 /usr/bin/cutefish-session
 -rwxr-xr-x 1 root root     319 Dec  2 10:00 /usr/bin/cutefish-wayland-session
 aegis.desktop  cutefish-wayland.desktop
 DIAG4-DONE
-]3008;end=a94a6a32-9390-460d-ade9-aadabe9e9028;exit=success\]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo "--- pid $p $(cat /proc/$p/comm 2>/dev/null)"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE
-[?2004l]3008;start=5a4026b3-6408-49d5-84d4-98c8ffc61b52;type=command;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\===DIAG-ENV===
+]3008;end=3ae807e8-b75d-435f-9f5b-f72bbfb6eae7;exit=success\]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo "--- pid $p $(cat /proc/$p/comm 2>/dev/null)"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE
+[?2004l]3008;start=25d0d282-d15f-4fb7-a8f7-0c74c2bf6192;type=command;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\===DIAG-ENV===
 #!/bin/sh
 # Session management stays in core/session; it supervises cutefish-compositor.
 export XDG_CURRENT_DESKTOP=Cutefish
@@ -338,16 +337,16 @@ export XDG_SESSION_TYPE=wayland
 export WAYLAND_DISPLAY=wayland-aegis
 unset WAYLAND_SOCKET
 exec /usr/bin/cutefish-session "$@"
---- pid 1024 dbus-run-sessio
--bash: /proc/1024/environ: Permission denied
---- pid 1075 xinit
--bash: /proc/1075/environ: Permission denied
---- pid 1077 Xorg
+--- pid 1016 dbus-run-sessio
+-bash: /proc/1016/environ: Permission denied
+--- pid 1066 xinit
+-bash: /proc/1066/environ: Permission denied
+--- pid 1067 Xorg
 XDG_RUNTIME_DIR=/run/user/1000
 DISPLAY=:0
---- pid 1096 cutefish-sessio
+--- pid 1087 cutefish-sessio
+-bash: /proc/1087/environ: Permission denied
+--- pid 1096 cutefish-compos
 -bash: /proc/1096/environ: Permission denied
---- pid 1105 cutefish-compos
--bash: /proc/1105/environ: Permission denied
 DIAG5-DONE
-]3008;end=5a4026b3-6408-49d5-84d4-98c8ffc61b52;exit=success\]3008;start=984eacee-b10d-4a69-a8c0-df3484fd3e04;type=shell;machineid=f844d7b00e1e461b85b4581dbb61891a;user=ubuntu;hostname=ubuntu;bootid=69b52cb3-62f1-4590-a4ba-91ffab1540a9;pid=1076;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ 
+]3008;end=25d0d282-d15f-4fb7-a8f7-0c74c2bf6192;exit=success\]3008;start=9373f9d5-bc3e-4794-b117-90e68fd90203;type=shell;machineid=fe26ebab74824490876c9995ec641513;user=ubuntu;hostname=ubuntu;bootid=649582aa-0d48-4d7d-b6ca-58adeccca398;pid=1068;cwd=/home/ubuntu\[?2004hubuntu@ubuntu:~$ 
