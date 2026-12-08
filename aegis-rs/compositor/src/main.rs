@@ -154,7 +154,7 @@ fn sprite_buffer(
     renderer: &mut GlesRenderer,
     bytes: &[u8],
 ) -> Result<TextureBuffer<GlesTexture>, Box<dyn std::error::Error>> {
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     let mut reader = decoder.read_info()?;
     let mut data = vec![0; reader.output_buffer_size()];
     let info = reader.next_frame(&mut data)?;
@@ -499,11 +499,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 })
                 .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
 
-            let mut frame = renderer
-                .render(&mut framebuffer, size, Transform::Flipped180)
-                .unwrap();
-            frame.clear(Color32F::new(ABYSS.0, ABYSS.1, ABYSS.2, ABYSS.3), &[damage]).unwrap();
-
+            // Load the sprites BEFORE the frame takes its mutable borrow of
+            // the renderer (E0499: frame and import_memory both need &mut).
             if !sprite_tried {
                 sprite_tried = true;
                 let loaded = sprite_buffer(renderer, WALLPAPER_PNG).and_then(|wall| {
@@ -517,6 +514,11 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+
+            let mut frame = renderer
+                .render(&mut framebuffer, size, Transform::Flipped180)
+                .unwrap();
+            frame.clear(Color32F::new(ABYSS.0, ABYSS.1, ABYSS.2, ABYSS.3), &[damage]).unwrap();
 
             // Wallpaper sprite below every client surface. SolidColorRender-
             // Element and TextureRenderElement implement Element<R> for every
