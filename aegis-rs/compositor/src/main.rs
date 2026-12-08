@@ -465,8 +465,16 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 .unwrap();
             frame.clear(Color32F::new(ABYSS.0, ABYSS.1, ABYSS.2, ABYSS.3), &[damage]).unwrap();
             // Shell chrome below every client surface: panel + dock, then the
-            // windows on top.
-            draw_render_elements(&mut frame, 1.0, &chrome(size), &[damage]).unwrap();
+            // windows on top. SolidColorRenderElement implements Element<R>
+            // for EVERY renderer, so unlike the surface pass it cannot pin R
+            // — the turbofish anchors it to the GLES renderer (E0283).
+            draw_render_elements::<GlesRenderer, SolidColorRenderElement>(
+                &mut frame,
+                1.0,
+                &chrome(size),
+                &[damage],
+            )
+            .unwrap();
             draw_render_elements(&mut frame, 1.0, &elements, &[damage]).unwrap();
             // We rely on the nested compositor to do the sync for us
             let _ = frame.finish().unwrap();
