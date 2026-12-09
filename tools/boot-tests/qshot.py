@@ -205,11 +205,15 @@ def main():
                         (now + 50, "echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE"),
                         (now + 64, "echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo \"--- pid $p $(cat /proc/$p/comm 2>/dev/null)\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE"),
                     ])
-                    adaptive.append((now + 3, "login-prompt"))
-                    adaptive.append((now + 20, "xorg-up"))
-                    adaptive.append((now + 60, "session-start"))
-                    adaptive.append((now + 110, "desktop-shell"))
-                    adaptive.append((now + 170, "desktop-settled"))
+                    adaptive.append((now + 3, "debug", "login-prompt"))
+                    adaptive.append((now + 20, "debug", "xorg-up"))
+                    adaptive.append((now + 60, "gui", "session-start"))
+                    adaptive.append((now + 110, "gui", "desktop-shell"))
+                    adaptive.append((now + 170, "gui", "desktop-settled"))
+                    # Late capture: Qt clients on llvmpipe take tens of seconds
+                    # to their first frame; this is where the filemanager
+                    # window should finally be visible.
+                    adaptive.append((now + 300, "gui", "desktop-live"))
                 if not state["shell"] and "V5-SHELL" in tail:
                     state["shell"] = True
                     print(f"[t={now:.0f}s] shell confirmed", flush=True)
@@ -230,8 +234,13 @@ def main():
     th = threading.Thread(target=poll_serial, args=(sser,), daemon=True)
     th.start()
 
-    fixed = [12, 40, 90]
+    # Debug frames go to debug/ (boot console, X start) so the user-facing
+    # artifact top level carries ONLY the desktop story; run 235e2c4-era
+    # artifacts mixed both and the release zip looked like a boot log.
+    fixed = [(12, "debug", "early-boot"), (40, "debug", "boot-console")]
     taken = []
+    gui_n = 0
+    debug_n = 0
     t0 = time.time()
     next_fixed = 0
     next_adaptive = 0
@@ -241,13 +250,14 @@ def main():
     while time.time() < end and qemu.poll() is None:
         now = time.time() - t0
         due = None
-        if next_fixed < len(fixed) and now >= fixed[next_fixed]:
-            due = f"t{fixed[next_fixed]:03d}s"
+        if next_fixed < len(fixed) and now >= fixed[next_fixed][0]:
+            due = fixed[next_fixed]
             next_fixed += 1
         elif next_adaptive < len(adaptive) and now >= adaptive[next_adaptive][0]:
-            due = f"t{now:04.0f}s-{adaptive[next_adaptive][1]}"
+            due = adaptive[next_adaptive]
             next_adaptive += 1
         if due:
+            kind, label = due[1], due[2]
             ppm = f"/tmp/shot-{n:02d}.ppm"
             ok = False
             try:
@@ -256,7 +266,14 @@ def main():
                 print("monitor error:", e, flush=True)
             n += 1
             if ok:
-                png = os.path.join(args.out, f"{len(taken)+1:02d}-{due.replace(' ', '_')}.png")
+                if kind == "gui":
+                    gui_n += 1
+                    rel = f"{gui_n:02d}-{label}-t{int(now)}s.png"
+                else:
+                    debug_n += 1
+                    rel = f"debug/{debug_n:02d}-{label}-t{int(now)}s.png"
+                os.makedirs(os.path.dirname(os.path.join(args.out, rel)), exist_ok=True)
+                png = os.path.join(args.out, rel)
                 if convert_ppm(ppm, png):
                     if os.path.exists(png):
                         taken.append(png)

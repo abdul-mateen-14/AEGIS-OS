@@ -518,21 +518,25 @@ jobs:
       - name: Boot + framebuffer screenshots
         run: |
           ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          # shots-out, NOT the committed screenshots/: the artifact must carry
+          # only qshot's own frames — GUI story at the top level, boot-console
+          # debug frames under debug/ (v0.6.103's zip mixed both and looked
+          # like a boot log to users).
           python3 tools/boot-tests/qshot.py \
             --iso "$ISO" --kernel /tmp/vmlinuz --initrd /tmp/initrd.img \
-            --out screenshots --budget 540
+            --out shots-out --budget 540
 
       - name: Verdict
         if: always()
         run: |
-          ls -la screenshots/ 2>/dev/null || true
-          file screenshots/*.png 2>/dev/null | head -12 || true
+          ls -la shots-out/ shots-out/debug/ 2>/dev/null || true
+          file shots-out/*.png 2>/dev/null | head -12 || true
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
         with:
           name: aegis-screenshots
-          path: screenshots/
+          path: shots-out/
           retention-days: 90
 
   aegis-sync-os:
