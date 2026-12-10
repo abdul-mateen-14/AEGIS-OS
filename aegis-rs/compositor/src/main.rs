@@ -66,7 +66,7 @@ use smithay::wayland::dmabuf::{
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
-    Client, DataInit, DisplayHandle, ListeningSocket, New,
+    Client, DataInit, DisplayHandle, ListeningSocket, New, Resource,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{
         wl_buffer,
@@ -102,8 +102,8 @@ pub mod shell_v1 {
 
     wayland_scanner::generate_server_code!("./protocols/cutefish-shell-v1.xml");
 }
-use shell_v1::cutefish_shell_surface_v1::{CutefishShellSurfaceV1, CutefishShellSurfaceV1Request};
-use shell_v1::cutefish_shell_v1::{CutefishShellV1, CutefishShellV1Request};
+use shell_v1::cutefish_shell_surface_v1::{CutefishShellSurfaceV1, Request as CutefishShellSurfaceV1Request};
+use shell_v1::cutefish_shell_v1::{CutefishShellV1, Request as CutefishShellV1Request};
 
 /// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
 /// §2.1/§2.2, same numbers as `chrome()`): the desktop window lays its icons
@@ -854,8 +854,10 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
         }
         {
             let (renderer, mut framebuffer) = backend.bind().unwrap();
-            let mut desktop_elements = Vec::new();
-            let mut window_elements = Vec::new();
+            let mut desktop_elements =
+                Vec::<WaylandSurfaceRenderElement<GlesRenderer>>::new();
+            let mut window_elements =
+                Vec::<WaylandSurfaceRenderElement<GlesRenderer>>::new();
             for surface in state.xdg_shell_state.toplevel_surfaces() {
                 let elems = render_elements_from_surface_tree(
                     renderer,
