@@ -102,7 +102,8 @@ pub mod shell_v1 {
 
     wayland_scanner::generate_server_code!("./protocols/cutefish-shell-v1.xml");
 }
-use shell_v1::{CutefishShellSurfaceV1, CutefishShellSurfaceV1Request, CutefishShellV1, CutefishShellV1Request};
+use shell_v1::cutefish_shell_surface_v1::{CutefishShellSurfaceV1, CutefishShellSurfaceV1Request};
+use shell_v1::cutefish_shell_v1::{CutefishShellV1, CutefishShellV1Request};
 
 /// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
 /// §2.1/§2.2, same numbers as `chrome()`): the desktop window lays its icons
@@ -1036,8 +1037,6 @@ impl ClientData for ClientState {
         tracing::info!("disconnected");
     }
 }
-
-smithay::delegate_dispatch2!(AegisState);
 
 #[cfg(test)]
 mod tests {
