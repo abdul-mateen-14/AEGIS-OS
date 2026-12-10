@@ -648,7 +648,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     let mut display: Display<AegisState> = Display::new()?;
-    // Mutable because insert_client (the trusted shell connections) needs it.
+    // Mutable: insert_client (the trusted shell connections handed over by
+    // the session) takes &mut self in wayland-server 0.31.14.
     let mut dh = display.handle();
 
     let compositor_state = CompositorState::new::<AegisState>(&dh);
