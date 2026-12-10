@@ -59,6 +59,11 @@ use smithay::{
         viewporter::ViewporterState,
     },
 };
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::allocator::{Fourcc, Modifier};
+use smithay::wayland::dmabuf::{
+    DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier,
+};
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, ListeningSocket, New,
@@ -71,7 +76,7 @@ use wayland_server::{
 use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 
-/// The private cutefish shell protocol, generated at build time from the
+/// The private cutefish shell protocol, generated at compile time from the
 /// vendored XML (`protocols/cutefish-shell-v1.xml`, a verbatim copy of
 /// desktop/toolkit/protocols/). The trusted session client — the filemanager
 /// daemon the session starts with `--desktop-socket` — binds `cutefish_shell_v1`
@@ -80,7 +85,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 /// work area its icons go in. It is an extension of plain xdg-shell: the
 /// client still creates an ordinary xdg_toplevel, the metadata only adds the
 /// role, focus policy and work area.
-include!(concat!(env!("OUT_DIR"), "/cutefish_shell_v1.rs"));
+wayland_scanner::generate_server_code!("protocols/cutefish-shell-v1.xml");
 
 /// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
 /// §2.1/§2.2, same numbers as `chrome()`): the desktop window lays its icons
@@ -218,6 +223,23 @@ pub fn stack_layout(
 
 impl BufferHandler for AegisState {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
+}
+
+impl DmabufHandler for AegisState {
+    fn dmabuf_state(&mut self) -> &mut DmabufState {
+        &mut self.dmabuf_state
+    }
+
+    fn dmabuf_imported(
+        &mut self,
+        _global: &DmabufGlobal,
+        _dmabuf: Dmabuf,
+        notifier: ImportNotifier,
+    ) {
+        // Ack the buffer; the actual GPU-side import happens at render time
+        // through the GlesRenderer (llvmpipe: EGL_EXT_image_dma_buf_import).
+        let _ = notifier.successful::<AegisState>();
+    }
 }
 
 impl XdgShellHandler for AegisState {
@@ -498,6 +520,17 @@ struct AegisState {
     /// Last known output size, for the work_area event the desktop window
     /// needs before its first configure.
     last_size: (i32, i32),
+    /// linux-dmabuf support: the toolkit client initializes EGL on the
+    /// Wayland platform (gpu/egl_context.cpp, EGL_PLATFORM_WAYLAND_KHR) and
+    /// std::exit(1)s if the compositor cannot receive dmabufs — without this
+    /// global Mesa's client EGL fails ("failed to create dri2 screen") and
+    /// the filemanager dies seconds after start. Buffers are imported at
+    /// render time through the GlesRenderer (llvmpipe exposes
+    /// EGL_EXT_image_dma_buf_import).
+    #[allow(dead_code)]
+    dmabuf_state: DmabufState,
+    #[allow(dead_code)]
+    dmabuf_global: DmabufGlobal,
 }
 
 /// The cutefish_shell_surface_v1 metadata of one trusted-client surface.
@@ -594,6 +627,29 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     let mut seat_state = SeatState::new();
     let seat = seat_state.new_wl_seat(&dh, "winit");
 
+    // linux-dmabuf, version 4 with a default feedback — BEFORE the state
+    // literal (create_global_with_default_feedback takes &mut self; the state
+    // then moves into AegisState and must stay alive, same rule as the
+    // viewporter). Mesa clients refuse EGL-on-Wayland with anything less
+    // than v4 or wl_drm (anvil: "egl on Mesa requires either v4 or wl_drm"),
+    // and the toolkit std::exit(1)s when that fails — this global IS the
+    // difference between the filemanager living and dying. No DRM device
+    // exists in this VM, so the feedback's main device is 0 and only linear
+    // ARGB/XRGB are advertised; llvmpipe allocates memfd-backed dmabufs on
+    // both the client and the compositor side.
+    let mut dmabuf_state = DmabufState::new();
+    let dmabuf_feedback: DmabufFeedback = DmabufFeedbackBuilder::new(
+        0,
+        [
+            (Fourcc::Argb8888, Modifier::Linear),
+            (Fourcc::Xrgb8888, Modifier::Linear),
+        ],
+    )
+    .build()
+    .map_err(|e| format!("dmabuf feedback build failed: {e}"))?;
+    let dmabuf_global =
+        dmabuf_state.create_global_with_default_feedback::<AegisState>(&dh, &dmabuf_feedback);
+
     let mut state = {
         AegisState {
             compositor_state,
@@ -606,6 +662,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             seat,
             desktop_surfaces: std::collections::HashMap::new(),
             last_size: (0, 0),
+            dmabuf_state,
+            dmabuf_global,
         }
     };
 
