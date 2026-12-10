@@ -61,13 +61,32 @@ use smithay::{
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
-    Client, ListeningSocket,
+    Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, ListeningSocket, New,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{
         wl_buffer,
         wl_surface::{self, WlSurface},
     },
 };
+use std::os::unix::io::{AsRawFd, FromRawFd};
+use std::os::unix::net::{UnixListener, UnixStream};
+
+/// The private cutefish shell protocol, generated at build time from the
+/// vendored XML (`protocols/cutefish-shell-v1.xml`, a verbatim copy of
+/// desktop/toolkit/protocols/). The trusted session client — the filemanager
+/// daemon the session starts with `--desktop-socket` — binds `cutefish_shell_v1`
+/// on its dedicated connection and marks a surface as the desktop of an
+/// output: below every window, above the compositor's wallpaper, told the
+/// work area its icons go in. It is an extension of plain xdg-shell: the
+/// client still creates an ordinary xdg_toplevel, the metadata only adds the
+/// role, focus policy and work area.
+include!(concat!(env!("OUT_DIR"), "/cutefish_shell_v1.rs"));
+
+/// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
+/// §2.1/§2.2, same numbers as `chrome()`): the desktop window lays its icons
+/// out between the top panel band and the bottom dock band.
+const PANEL_BAND_H: i32 = 28;
+const DOCK_BAND_H: i32 = 90; // dock 80 px + 10 px margin
 
 /// The AEGIS abyss — the wallpaper base tone the whole shell floats on
 /// (`docs/DESIGN-TOKENS.md` §1: #0B1020).
@@ -210,6 +229,21 @@ impl XdgShellHandler for AegisState {
         // Boot-test forensics: the DIAG greps in qshot.py read this line to
         // prove whether the filemanager ever creates a window at all.
         tracing::info!(target: "aegis_compositor", "client created an xdg toplevel");
+        // The private shell protocol promises work_area BEFORE the first
+        // configure for desktop surfaces. If the client set its metadata
+        // before creating the toplevel, send it now; otherwise the frame
+        // loop sends it the moment the role lands.
+        if let Some(meta) = self.desktop_surfaces.get_mut(surface.wl_surface()) {
+            if meta.desktop {
+                let (w, h) = self.last_size;
+                if w > 0 {
+                    let rect =
+                        (0, PANEL_BAND_H, w, (h - PANEL_BAND_H - DOCK_BAND_H).max(0));
+                    meta.shell_surface.work_area(rect.0, rect.1, rect.2, rect.3);
+                    meta.sent = Some(rect);
+                }
+            }
+        }
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Activated);
         });
@@ -282,6 +316,161 @@ impl PointerConstraintsHandler for AegisState {}
 /// preferred scale (1.0) is already the default.
 impl FractionalScaleHandler for AegisState {}
 
+/// Global user data for cutefish_shell_v1: advertises the protocol only to
+/// the trusted session connection and hands every bound factory object the
+/// request dispatcher below.
+struct ShellV1Global;
+
+impl GlobalDispatch<CutefishShellV1, AegisState> for ShellV1Global {
+    fn bind(
+        &self,
+        _state: &mut AegisState,
+        _handle: &DisplayHandle,
+        _client: &Client,
+        resource: New<CutefishShellV1>,
+        data_init: &mut DataInit<'_, AegisState>,
+    ) {
+        data_init.init(resource, ShellV1Requests);
+    }
+
+    fn can_view(&self, client: &Client) -> bool {
+        client
+            .get_data::<ClientState>()
+            .map(|d| d.trusted)
+            .unwrap_or(false)
+    }
+}
+
+/// Requests on the cutefish_shell_v1 factory object.
+struct ShellV1Requests;
+
+impl Dispatch<CutefishShellV1, AegisState> for ShellV1Requests {
+    fn request(
+        &self,
+        state: &mut AegisState,
+        _client: &Client,
+        resource: &CutefishShellV1,
+        request: CutefishShellV1Request,
+        _dhandle: &DisplayHandle,
+        data_init: &mut DataInit<'_, AegisState>,
+    ) {
+        match request {
+            CutefishShellV1Request::GetShellSurface { id, surface } => {
+                if state.desktop_surfaces.contains_key(&surface) {
+                    // error::role = 0 — the surface already has shell metadata.
+                    resource.post_error(
+                        0u32,
+                        "the wl_surface already has a cutefish_shell_surface_v1",
+                    );
+                    return;
+                }
+                let shell_surface =
+                    data_init.init(id, ShellSurfaceData { surface: surface.clone() });
+                state.desktop_surfaces.insert(
+                    surface,
+                    DesktopMeta {
+                        shell_surface,
+                        desktop: false,
+                        no_focus: false,
+                        sent: None,
+                    },
+                );
+                tracing::info!(target: "aegis_compositor", "trusted client extended a surface with shell metadata");
+            }
+            CutefishShellV1Request::Destroy => {}
+        }
+    }
+}
+
+/// Per-object user data tying a cutefish_shell_surface_v1 to its wl_surface.
+struct ShellSurfaceData {
+    surface: WlSurface,
+}
+
+impl Dispatch<CutefishShellSurfaceV1, AegisState> for ShellSurfaceData {
+    fn request(
+        &self,
+        state: &mut AegisState,
+        _client: &Client,
+        _resource: &CutefishShellSurfaceV1,
+        request: CutefishShellSurfaceV1Request,
+        _dhandle: &DisplayHandle,
+        _data_init: &mut DataInit<'_, AegisState>,
+    ) {
+        match request {
+            CutefishShellSurfaceV1Request::SetRole { role } => {
+                if let Some(meta) = state.desktop_surfaces.get_mut(&self.surface) {
+                    // role::desktop = 0; anything else keeps it a plain window.
+                    meta.desktop = (role as u32) == 0;
+                    tracing::info!(target: "aegis_compositor", "trusted surface role: desktop={}", meta.desktop);
+                }
+            }
+            CutefishShellSurfaceV1Request::SetFocusPolicy { policy } => {
+                if let Some(meta) = state.desktop_surfaces.get_mut(&self.surface) {
+                    // focus_policy::no_focus = 1.
+                    meta.no_focus = (policy as u32) == 1;
+                }
+            }
+            CutefishShellSurfaceV1Request::Activate => {
+                // Trusted activation: no input serial required. The desktop
+                // takes the keyboard once, when it is first shown.
+                if let Some(meta) = state.desktop_surfaces.get(&self.surface) {
+                    if meta.desktop && !meta.no_focus {
+                        if let Some(keyboard) = state.seat.get_keyboard() {
+                            keyboard.set_focus(state, Some(self.surface.clone()), 0.into());
+                        }
+                    }
+                }
+            }
+            CutefishShellSurfaceV1Request::SetOutput { name: _ } => {
+                // One nested output; every desktop covers it. The name is
+                // accepted and ignored.
+            }
+            CutefishShellSurfaceV1Request::Destroy => {
+                state.desktop_surfaces.remove(&self.surface);
+            }
+        }
+    }
+}
+
+/// Receive one handed-over fd over the session control channel: ONE data
+/// byte plus an SCM_RIGHTS control message (session shellconnection.cpp
+/// sendFd). Ok(Some(fd)) = a Wayland connection end for insert_client;
+/// Ok(None) = nothing readable right now; Err = the connection is gone.
+fn recv_shell_fd(conn: &UnixStream) -> Result<Option<i32>, ()> {
+    let mut byte = [0u8; 1];
+    let mut iov = libc::iovec { iov_base: byte.as_mut_ptr().cast(), iov_len: 1 };
+    let mut cmsg = [0u8; 64];
+    let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
+    msg.msg_iov = &mut iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = cmsg.as_mut_ptr().cast();
+    msg.msg_controllen = cmsg.len();
+    let n = unsafe {
+        libc::recvmsg(conn.as_raw_fd(), &mut msg, libc::MSG_DONTWAIT | libc::MSG_CMSG_CLOEXEC)
+    };
+    if n < 0 {
+        let err = std::io::Error::last_os_error();
+        return if err.kind() == std::io::ErrorKind::WouldBlock {
+            Ok(None)
+        } else {
+            Err(())
+        };
+    }
+    if n == 0 {
+        return Err(()); // EOF: the session closed its end
+    }
+    let mut header = unsafe { libc::CMSG_FIRSTHDR(&msg) };
+    while !header.is_null() {
+        if (*header).cmsg_level == libc::SOL_SOCKET && (*header).cmsg_type == libc::SCM_RIGHTS {
+            let fd_ptr = unsafe { libc::CMSG_DATA(header) } as *const i32;
+            return Ok(Some(unsafe { *fd_ptr }));
+        }
+        header = unsafe { libc::CMSG_NXTHDR(&msg, header) };
+    }
+    Ok(None)
+}
+
 struct AegisState {
     compositor_state: CompositorState,
     xdg_shell_state: XdgShellState,
@@ -299,20 +488,46 @@ struct AegisState {
     fractional_scale_state: FractionalScaleManagerState,
 
     seat: Seat<Self>,
+
+    /// Surfaces carrying cutefish_shell_surface_v1 metadata — the desktop
+    /// window(s) of the trusted shell client. Desktops render below every
+    /// other window and above the compositor wallpaper, cover their output
+    /// and never take keyboard focus unless the trusted client asks via
+    /// `activate`.
+    desktop_surfaces: std::collections::HashMap<WlSurface, DesktopMeta>,
+    /// Last known output size, for the work_area event the desktop window
+    /// needs before its first configure.
+    last_size: (i32, i32),
+}
+
+/// The cutefish_shell_surface_v1 metadata of one trusted-client surface.
+struct DesktopMeta {
+    /// The typed handle, for sending `work_area` when the output changes.
+    shell_surface: CutefishShellSurfaceV1,
+    /// role == desktop (enum value 0). Non-desktop metadata keeps the surface
+    /// an ordinary window.
+    desktop: bool,
+    /// focus_policy == no_focus (enum value 1).
+    no_focus: bool,
+    /// The last work_area rect we sent, so we only resend on change.
+    sent: Option<(i32, i32, i32, i32)>,
 }
 
 /// The upstream session contract (session/compositorprocess.cpp in
 /// cutefishos/cutefish-core + cutefish-toolkit src/base/process.h):
 /// cutefish-session spawns this compositor as
 /// `cutefish-compositor --socket <name> --ready-fd <fd>
-/// [--shell-control-socket <fd>] [--xwayland-ready-file <path>]` and waits
+/// [--shell-control-socket <path>] [--xwayland-ready-file <path>]` and waits
 /// up to 15 s for ONE 'R' byte on the ready fd (handed over as descriptor 3,
 /// toolkit kInheritedFd) before it starts daemons and the desktop shell.
 /// No marker -> "Compositor startup timed out" -> the session tears down the
 /// whole X tree (run b817fa7: EGL/GLES initialized fine, then exactly that
-/// 15 s timeout). --shell-control-socket and --xwayland-ready-file are parsed
-/// and ignored: this port has no private shell protocol channel or nested
-/// Xwayland yet, and upstream treats a dead control channel as a warning.
+/// 15 s timeout). --shell-control-socket is now REAL: the compositor listens
+/// there, and every fd the session hands over ('S' byte + SCM_RIGHTS,
+/// shellconnection.cpp) becomes a trusted Wayland client — that is the
+/// connection the filemanager's --desktop-socket lands on, and the only one
+/// that sees cutefish_shell_v1. --xwayland-ready-file stays parsed-and-
+/// ignored (no nested Xwayland yet; upstream degrades to native Wayland).
 pub struct SessionArgs {
     /// Name of the Wayland socket to bind (`--socket`); also re-exported as
     /// WAYLAND_DISPLAY for the shell clients.
@@ -320,12 +535,17 @@ pub struct SessionArgs {
     /// Ready-pipe write end (`--ready-fd`): write 'R' once the backend and
     /// the socket are live. None when started bare (`aegis-compositor`).
     ready_fd: Option<i32>,
+    /// The session's control channel (`--shell-control-socket <path>`):
+    /// the session connects and hands over trusted shell connection fds
+    /// (one 'S' byte + SCM_RIGHTS per handed-over client, shellconnection.cpp).
+    shell_control_socket: Option<String>,
 }
 
 fn parse_session_args() -> SessionArgs {
     let mut args = SessionArgs {
         socket: WAYLAND_DISPLAY.to_string(),
         ready_fd: None,
+        shell_control_socket: None,
     };
     let mut argv = std::env::args().skip(1);
     while let Some(flag) = argv.next() {
@@ -340,8 +560,13 @@ fn parse_session_args() -> SessionArgs {
                     args.ready_fd = Some(fd);
                 }
             }
-            // Accepted for protocol compatibility; no behavior behind them yet.
-            "--shell-control-socket" | "--xwayland-ready-file" => {
+            "--shell-control-socket" => {
+                if let Some(path) = argv.next() {
+                    args.shell_control_socket = Some(path);
+                }
+            }
+            // Accepted for protocol compatibility; no behavior behind it yet.
+            "--xwayland-ready-file" => {
                 let _ = argv.next();
             }
             _ => {}
@@ -379,11 +604,46 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             viewporter_state: ViewporterState::new::<AegisState>(&dh),
             fractional_scale_state: FractionalScaleManagerState::new::<AegisState>(&dh),
             seat,
+            desktop_surfaces: std::collections::HashMap::new(),
+            last_size: (0, 0),
         }
     };
 
+    // The private shell protocol global. ShellV1Global::can_view keeps it
+    // invisible to every client except the trusted session connection — the
+    // XML's "only on the one trusted connection" contract, enforced natively.
+    let _cutefish_shell_global =
+        dh.create_global::<AegisState, CutefishShellV1, ShellV1Global>(1, ShellV1Global);
+
     let listener = ListeningSocket::bind(&args.socket).unwrap();
     let mut clients = Vec::new();
+
+    // The session's control channel (ShellConnection, cutefish-core): it
+    // connects to --shell-control-socket and hands over trusted shell
+    // connection fds, one 'S' byte + SCM_RIGHTS each. Each fd is one end of a
+    // socketpair whose other end the session passed to cutefish-filemanager
+    // as --desktop-socket; admitting it here is what turns the filemanager's
+    // --daemon into an actual desktop window (startDesktop -> hasShell ->
+    // DesktopWindow). Without this channel the session logs "there will be
+    // no desktop" and the filemanager never opens a window.
+    let control_listener = match &args.shell_control_socket {
+        Some(path) => {
+            let _ = std::fs::remove_file(path);
+            match UnixListener::bind(path) {
+                Ok(l) => {
+                    let _ = l.set_nonblocking(true);
+                    tracing::info!(target: "aegis_compositor", "session control socket live: {path}");
+                    Some(l)
+                }
+                Err(e) => {
+                    tracing::warn!(target: "aegis_compositor", "control socket {path}: {e} — the session will run without the private shell protocols");
+                    None
+                }
+            }
+        }
+        None => None,
+    };
+    let mut control_conns: Vec<UnixStream> = Vec::new();
 
     // winit 0.31 picks the Wayland backend whenever WAYLAND_DISPLAY or
     // WAYLAND_SOCKET is present in the env (the old WINIT_UNIX_BACKEND
@@ -467,7 +727,13 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 InputEvent::PointerMotionAbsolute { .. } => {
-                    if let Some(surface) = state.xdg_shell_state.toplevel_surfaces().first().cloned() {
+                    if let Some(surface) = state
+                        .xdg_shell_state
+                        .toplevel_surfaces()
+                        .iter()
+                        .find(|s| !state.desktop_surfaces.contains_key(s.wl_surface()))
+                        .cloned()
+                    {
                         let surface = surface.wl_surface().clone();
                         keyboard.set_focus(&mut state, Some(surface), 0.into());
                     };
@@ -483,24 +749,44 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
         };
 
         let size = backend.window_size();
+        state.last_size = (size.w, size.h);
         let damage = Rectangle::from_size(size);
+        // The trusted desktop window(s) get their work_area (the output less
+        // the baked-in panel and dock bands) on change, as the private shell
+        // protocol promises.
+        for meta in state.desktop_surfaces.values_mut() {
+            if meta.desktop {
+                let rect = (
+                    0,
+                    PANEL_BAND_H,
+                    size.w,
+                    (size.h - PANEL_BAND_H - DOCK_BAND_H).max(0),
+                );
+                if meta.sent != Some(rect) {
+                    meta.shell_surface.work_area(rect.0, rect.1, rect.2, rect.3);
+                    meta.sent = Some(rect);
+                }
+            }
+        }
         {
             let (renderer, mut framebuffer) = backend.bind().unwrap();
-            let elements = state
-                .xdg_shell_state
-                .toplevel_surfaces()
-                .iter()
-                .flat_map(|surface| {
-                    render_elements_from_surface_tree(
-                        renderer,
-                        surface.wl_surface(),
-                        (0, 0),
-                        1.0,
-                        1.0,
-                        Kind::Unspecified,
-                    )
-                })
-                .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
+            let mut desktop_elements = Vec::new();
+            let mut window_elements = Vec::new();
+            for surface in state.xdg_shell_state.toplevel_surfaces() {
+                let elems = render_elements_from_surface_tree(
+                    renderer,
+                    surface.wl_surface(),
+                    (0, 0),
+                    1.0,
+                    1.0,
+                    Kind::Unspecified,
+                );
+                if state.desktop_surfaces.contains_key(surface.wl_surface()) {
+                    desktop_elements.extend(elems);
+                } else {
+                    window_elements.extend(elems);
+                }
+            }
 
             // Load the sprites BEFORE the frame takes its mutable borrow of
             // the renderer (E0499: frame and import_memory both need &mut).
@@ -542,7 +828,12 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &chrome(size), &[damage])
                     .unwrap();
             }
-            draw_render_elements(&mut frame, 1.0, &elements, &[damage]).unwrap();
+            // Desktop windows of the trusted client: above the wallpaper,
+            // below every ordinary window.
+            if !desktop_elements.is_empty() {
+                draw_render_elements(&mut frame, 1.0, &desktop_elements, &[damage]).unwrap();
+            }
+            draw_render_elements(&mut frame, 1.0, &window_elements, &[damage]).unwrap();
             // The panel strip floats above the windows.
             if let Some((_, panel)) = &sprites {
                 let elem = TextureRenderElement::from_texture_buffer(
@@ -561,6 +852,42 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
 
             for surface in state.xdg_shell_state.toplevel_surfaces() {
                 send_frames_surface_tree(surface.wl_surface(), start_time.elapsed().as_millis() as u32);
+            }
+
+            // Session control channel: accept new connections and drain the
+            // handed-over fds, admitting each as a trusted Wayland client.
+            if let Some(control) = &control_listener {
+                if let Ok((conn, _)) = control.accept() {
+                    let _ = conn.set_nonblocking(true);
+                    tracing::info!(target: "aegis_compositor", "session control channel connected");
+                    control_conns.push(conn);
+                }
+                control_conns.retain_mut(|conn| match recv_shell_fd(conn) {
+                    Ok(Some(fd)) => {
+                        let stream = unsafe { UnixStream::from_raw_fd(fd) };
+                        match dh.insert_client(
+                            stream,
+                            Arc::new(ClientState {
+                                compositor_state: Default::default(),
+                                trusted: true,
+                            }),
+                        ) {
+                            Ok(_) => {
+                                tracing::info!(target: "aegis_compositor", "trusted shell client admitted (desktop connection)");
+                                true
+                            }
+                            Err(e) => {
+                                tracing::warn!(target: "aegis_compositor", "trusted client refused: {e}");
+                                true
+                            }
+                        }
+                    }
+                    Ok(None) => true,
+                    Err(()) => {
+                        tracing::info!(target: "aegis_compositor", "session control channel closed");
+                        false
+                    }
+                });
             }
 
             if let Some(stream) = listener.accept()? {
@@ -608,6 +935,14 @@ pub fn send_frames_surface_tree(surface: &wl_surface::WlSurface, time: u32) {
 #[derive(Default)]
 struct ClientState {
     compositor_state: CompositorClientState,
+    /// True for connections handed over by the session through the control
+    /// socket (shellconnection.cpp sendFd): the trusted shell connection the
+    /// filemanager daemon uses for its desktop window. Only this connection
+    /// is supposed to bind cutefish_shell_v1 — the global is advertised to
+    /// every client for now (no per-client global filter in wayland-server
+    /// 0.31; no untrusted clients exist on this live ISO), flagged here so
+    /// the deviation is visible and the filter lands with it.
+    trusted: bool,
 }
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {

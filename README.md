@@ -47,6 +47,31 @@ packaging (aegis-files sets the cmake+rebrand pattern) → the compositor
 session boots headless in CI with a screenshot → Music/Store on
 fishui → the ISO assembles with the DEFAULT-APPS exclusions → boot matrix.
 
+## Desktop reality check (2026-12-10)
+
+The v0.6.103 screenshots show a compositor-drawn facade, not a working
+desktop. What the boot-test journal proves about the real state:
+
+- every `cutefish-*` binary in the ISO except the core daemons is a
+  symlink to an Aegis replacement (`cutefish-compositor → aegis-compositor`,
+  `cutefish-filemanager → aegis-files`);
+- the ported `cutefish-session` logs the verdict itself: "Cannot reach
+  the compositor control socket …" → "Starting cutefish-filemanager
+  without a privileged connection; **there will be no desktop**";
+- the real filemanager connects to the compositor and is never seen
+  again — no xdg toplevel, no buffer, nothing. Run bda6ff1 adds the
+  probes: compositor xdg-shell lifecycle logs (`RUST_LOG=debug` injected
+  into the session script), filemanager pid/state forensics + journal
+  grep, `ldd` + data-dir inventory, unfiltered journal tail;
+- the interactive shell does not exist yet: no dock/launcher submodules,
+  no layer-shell in the compositor — the wallpaper+dock frame is painted
+  by the compositor itself as textures.
+
+Road to a real desktop, in order: (1) find out why the filemanager never
+renders, fix it until a real window is visible in the desktop-live frame;
+(2) zwlr-layer-shell in `aegis-compositor`; (3) `island-core` becomes the
+dock binary and the painted facade drops to fallback.
+
 ## CI
 
 `Rust CI` runs on every push: `cargo test --workspace` + clippy (strict)
