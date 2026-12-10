@@ -66,7 +66,7 @@ use smithay::wayland::dmabuf::{
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
-    Client, DataInit, DisplayHandle, ListeningSocket, New, Resource,
+    Client, DataInit, DisplayHandle, ListeningSocket, New, Resource, WEnum,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{
         wl_buffer,
@@ -102,7 +102,9 @@ pub mod shell_v1 {
 
     wayland_scanner::generate_server_code!("./protocols/cutefish-shell-v1.xml");
 }
-use shell_v1::cutefish_shell_surface_v1::{CutefishShellSurfaceV1, Request as CutefishShellSurfaceV1Request};
+use shell_v1::cutefish_shell_surface_v1::{
+    CutefishShellSurfaceV1, FocusPolicy, Request as CutefishShellSurfaceV1Request, Role,
+};
 use shell_v1::cutefish_shell_v1::{CutefishShellV1, Request as CutefishShellV1Request};
 
 /// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
@@ -440,15 +442,15 @@ impl Dispatch2<CutefishShellSurfaceV1, AegisState> for ShellSurfaceData {
         match request {
             CutefishShellSurfaceV1Request::SetRole { role } => {
                 if let Some(meta) = state.desktop_surfaces.get_mut(&self.surface) {
-                    // role::desktop = 0; anything else keeps it a plain window.
-                    meta.desktop = (role as u32) == 0;
+                    // role::desktop; anything else keeps it a plain window.
+                    meta.desktop = matches!(role, WEnum::Value(Role::Desktop));
                     tracing::info!(target: "aegis_compositor", "trusted surface role: desktop={}", meta.desktop);
                 }
             }
             CutefishShellSurfaceV1Request::SetFocusPolicy { policy } => {
                 if let Some(meta) = state.desktop_surfaces.get_mut(&self.surface) {
-                    // focus_policy::no_focus = 1.
-                    meta.no_focus = (policy as u32) == 1;
+                    // focus_policy::no_focus.
+                    meta.no_focus = matches!(policy, WEnum::Value(FocusPolicy::NoFocus));
                 }
             }
             CutefishShellSurfaceV1Request::Activate => {
@@ -646,7 +648,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     let mut display: Display<AegisState> = Display::new()?;
-    let dh = display.handle();
+    // Mutable because insert_client (the trusted shell connections) needs it.
+    let mut dh = display.handle();
 
     let compositor_state = CompositorState::new::<AegisState>(&dh);
     let shm_state = ShmState::new::<AegisState>(&dh, vec![]);
