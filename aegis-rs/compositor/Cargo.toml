@@ -7,6 +7,7 @@ description = "The AEGIS Wayland compositor — Rust, built on Smithay."
 
 [dependencies]
 libc = "0.2"
+wayland-backend = "0.3"
 wayland-scanner = "0.31"
 smithay = { git = "https://github.com/Smithay/smithay", rev = "46643d204d61eef18bfb17faa814559af70504ed", default-features = false, features = ["backend_winit", "renderer_gl", "wayland_frontend"] }
 winit = "=0.31.0-beta.4"

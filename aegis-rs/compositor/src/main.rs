@@ -60,19 +60,20 @@ use smithay::{
     },
 };
 use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::backend::allocator::Modifier;
+use smithay::backend::allocator::{Format, Modifier};
 use smithay::wayland::dmabuf::{
     DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier,
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
-    Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, ListeningSocket, New,
+    Client, DataInit, DisplayHandle, ListeningSocket, New,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{
         wl_buffer,
         wl_surface::{self, WlSurface},
     },
 };
+use smithay::wayland::{Dispatch2, GlobalDispatch2};
 use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 
@@ -359,7 +360,7 @@ impl FractionalScaleHandler for AegisState {}
 /// request dispatcher below.
 struct ShellV1Global;
 
-impl GlobalDispatch<CutefishShellV1, AegisState> for ShellV1Global {
+impl GlobalDispatch2<CutefishShellV1, AegisState> for ShellV1Global {
     fn bind(
         &self,
         _state: &mut AegisState,
@@ -382,7 +383,7 @@ impl GlobalDispatch<CutefishShellV1, AegisState> for ShellV1Global {
 /// Requests on the cutefish_shell_v1 factory object.
 struct ShellV1Requests;
 
-impl Dispatch<CutefishShellV1, AegisState> for ShellV1Requests {
+impl Dispatch2<CutefishShellV1, AegisState> for ShellV1Requests {
     fn request(
         &self,
         state: &mut AegisState,
@@ -425,7 +426,7 @@ struct ShellSurfaceData {
     surface: WlSurface,
 }
 
-impl Dispatch<CutefishShellSurfaceV1, AegisState> for ShellSurfaceData {
+impl Dispatch2<CutefishShellSurfaceV1, AegisState> for ShellSurfaceData {
     fn request(
         &self,
         state: &mut AegisState,
@@ -471,6 +472,13 @@ impl Dispatch<CutefishShellSurfaceV1, AegisState> for ShellSurfaceData {
     }
 }
 
+// The bridge smithay's pinned stack expects: wayland_server::Dispatch /
+// GlobalDispatch for AegisState are satisfied through smithay's Dispatch2 /
+// GlobalDispatch2 (implemented above on the user-data types) via this
+// delegation macro — without it, DataInit::init has no way to see our user
+// data ("ShellSurfaceData: Dispatch2<_, AegisState> is not satisfied").
+smithay::delegate_dispatch2!(AegisState);
+
 /// Receive one handed-over fd over the session control channel: ONE data
 /// byte plus an SCM_RIGHTS control message (session shellconnection.cpp
 /// sendFd). Ok(Some(fd)) = a Wayland connection end for insert_client;
@@ -500,9 +508,10 @@ fn recv_shell_fd(conn: &UnixStream) -> Result<Option<i32>, ()> {
     }
     let mut header = unsafe { libc::CMSG_FIRSTHDR(&msg) };
     while !header.is_null() {
-        if (*header).cmsg_level == libc::SOL_SOCKET && (*header).cmsg_type == libc::SCM_RIGHTS {
-            let fd_ptr = unsafe { libc::CMSG_DATA(header) } as *const i32;
-            return Ok(Some(unsafe { *fd_ptr }));
+        let (level, ctype) = unsafe { ((*header).cmsg_level, (*header).cmsg_type) };
+        if level == libc::SOL_SOCKET && ctype == libc::SCM_RIGHTS {
+            let fd = unsafe { *(libc::CMSG_DATA(header) as *const i32) };
+            return Ok(Some(fd));
         }
         header = unsafe { libc::CMSG_NXTHDR(&msg, header) };
     }
@@ -657,8 +666,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     let dmabuf_feedback: DmabufFeedback = DmabufFeedbackBuilder::new(
         0,
         [
-            (Fourcc::Argb8888, Modifier::Linear),
-            (Fourcc::Xrgb8888, Modifier::Linear),
+            Format { code: Fourcc::Argb8888, modifier: Modifier::Linear },
+            Format { code: Fourcc::Xrgb8888, modifier: Modifier::Linear },
         ],
     )
     .build()
