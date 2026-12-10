@@ -207,6 +207,9 @@ impl XdgShellHandler for AegisState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        // Boot-test forensics: the DIAG greps in qshot.py read this line to
+        // prove whether the filemanager ever creates a window at all.
+        tracing::info!(target: "aegis_compositor", "client created an xdg toplevel");
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Activated);
         });
@@ -248,6 +251,7 @@ impl CompositorHandler for AegisState {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        tracing::debug!(target: "aegis_compositor", "client surface commit");
         on_commit_buffer_handler::<Self>(surface);
     }
 }

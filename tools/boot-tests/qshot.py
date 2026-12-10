@@ -204,6 +204,9 @@ def main():
                         (now + 36, "echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE"),
                         (now + 50, "echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE"),
                         (now + 64, "echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo \"--- pid $p $(cat /proc/$p/comm 2>/dev/null)\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE"),
+                        (now + 78, "echo ===DIAG-FM===; pgrep -af aegis-files; for p in $(pgrep -f aegis-files); do echo \"-- pid $p comm=$(cat /proc/$p/comm 2>/dev/null) state=$(awk '/^State/{print $2}' /proc/$p/status 2>/dev/null)\"; done; journalctl -b --no-pager 2>/dev/null | grep -aiE 'filemanager|toolkit|skia|fishui|qml|qt\\.' | tail -25; echo DIAG6-DONE"),
+                        (now + 92, "echo ===DIAG-LDD===; ldd /usr/bin/aegis-files 2>&1 | grep -iE 'not found|toolkit|skia|fishui|qt' | head -12; ls /usr/share/aegis-files/ /usr/share/cutefish-filemanager/ 2>&1 | head -10; echo DIAG7-DONE"),
+                        (now + 106, "echo ===DIAG-JTAIL===; journalctl -b --no-pager 2>/dev/null | tail -60; echo DIAG8-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))

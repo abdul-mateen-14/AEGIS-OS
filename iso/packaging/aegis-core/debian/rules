@@ -39,6 +39,12 @@ override_dh_auto_install:
 		debian/aegis-core/usr/bin/cutefish-wayland-session
 	sed -i 's/^export WAYLAND_DISPLAY=cutefish-0$$/export WAYLAND_DISPLAY=wayland-aegis/' \
 		debian/aegis-core/usr/bin/cutefish-wayland-session
+	# RUST_LOG=debug so the Rust compositor logs xdg-shell lifecycle (new
+	# toplevel, client commits) into the journal — the boot-test DIAG greps
+	# in tools/boot-tests/qshot.py read it to prove whether clients ever
+	# create windows or die silently after connecting.
+	sed -i 's|^exec /usr/bin/cutefish-session$$|export RUST_LOG=debug\nexec /usr/bin/cutefish-session|' \
+		debian/aegis-core/usr/bin/cutefish-wayland-session
 	# The ported session supervises the compositor at the upstream path
 	# (desktop/core/session/processmanager.cpp:41 hardcodes
 	# /usr/bin/cutefish-compositor) and autostartentries.cpp expects the
