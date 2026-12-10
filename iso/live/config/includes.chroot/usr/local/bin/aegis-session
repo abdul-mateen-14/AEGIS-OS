@@ -18,6 +18,18 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
+# Software rendering for the Qt clients of the session. The CI VM (and any
+# machine without a usable DRM render node) gives the Wayland clients no
+# EGL device: the compositor reaches GL through the outer X server
+# (PLATFORM_X11_KHR, llvmpipe), but a Wayland client's EGL platform needs a
+# render node, and without one Qt logs "failed to get driver name for fd -1"
+# and a QML app (the filemanager) can never create its first window — the
+# boot logs showed it admitted, trusted, and then silently surfacing nothing.
+# The QML software backend renders through CPU raster + wl_shm and needs no
+# EGL at all, which is exactly the right trade here.
+export QT_QUICK_BACKEND=software
+export LIBGL_ALWAYS_SOFTWARE=1
+
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and
 # the serial transcript. (A bare `> /dev/console` needs root — we don't
