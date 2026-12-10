@@ -60,7 +60,7 @@ use smithay::{
     },
 };
 use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::backend::allocator::{Fourcc, Modifier};
+use smithay::backend::allocator::Modifier;
 use smithay::wayland::dmabuf::{
     DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier,
 };
@@ -85,7 +85,23 @@ use std::os::unix::net::{UnixListener, UnixStream};
 /// work area its icons go in. It is an extension of plain xdg-shell: the
 /// client still creates an ordinary xdg_toplevel, the metadata only adds the
 /// role, focus policy and work area.
-wayland_scanner::generate_server_code!("protocols/cutefish-shell-v1.xml");
+///
+/// The scanner 0.31 macros generate code that resolves `wayland_server` and
+/// the interface statics through `super`, so per the crate's documented
+/// pattern the invocation lives in its own module that exposes both.
+pub mod shell_v1 {
+    use wayland_server;
+    use wayland_server::protocol::*;
+
+    pub mod __interfaces {
+        use wayland_server::protocol::__interfaces::*;
+        wayland_scanner::generate_interfaces!("./protocols/cutefish-shell-v1.xml");
+    }
+    use self::__interfaces::*;
+
+    wayland_scanner::generate_server_code!("./protocols/cutefish-shell-v1.xml");
+}
+use shell_v1::{CutefishShellSurfaceV1, CutefishShellSurfaceV1Request, CutefishShellV1, CutefishShellV1Request};
 
 /// Work-area bands matching the baked-in chrome geometry (`docs/DESIGN-TOKENS.md`
 /// §2.1/§2.2, same numbers as `chrome()`): the desktop window lays its icons
