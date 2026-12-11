@@ -47,7 +47,7 @@ use smithay::{
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
-            with_surface_tree_downward,
+            with_states, with_surface_tree_downward,
         },
         fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
         output::{OutputHandler, OutputManagerState},
@@ -338,6 +338,24 @@ impl CompositorHandler for AegisState {
                 && self.trusted_surfaces.insert(surface.clone())
             {
                 tracing::info!(target: "aegis_compositor", "trusted client surface created");
+            }
+            if self.trusted_surfaces.contains(surface) {
+                // The desktop path stalls exactly here if the client never
+                // attaches a buffer: initial (empty) commit, configure, then
+                // silence would mean its render path is stuck, not ours.
+                let buffered = with_states(surface, |states| {
+                    states
+                        .cached_state
+                        .get::<SurfaceAttributes>()
+                        .current()
+                        .buffer
+                        .is_some()
+                });
+                tracing::info!(
+                    target: "aegis_compositor",
+                    "trusted surface commit: buffer={}",
+                    buffered
+                );
             }
         }
         on_commit_buffer_handler::<Self>(surface);
@@ -868,6 +886,11 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     // them). Flat chrome quads stay as the fallback when the sprites fail.
     let mut sprites: Option<(TextureBuffer<GlesTexture>, TextureBuffer<GlesTexture>)> = None;
     let mut sprite_tried = false;
+    // One-shot render diagnostics: the first frame where the trusted client's
+    // surfaces actually produce render elements (or silently don't) answers
+    // whether the stall is client-side (no buffer) or compositor-side (import).
+    let mut desktop_draw_logged = false;
+    let mut window_draw_logged = false;
 
     loop {
         let status = winit.dispatch_new_events(|event| match event {
@@ -974,6 +997,23 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     window_elements.extend(elems);
                 }
+            }
+
+            if !desktop_draw_logged && !desktop_elements.is_empty() {
+                desktop_draw_logged = true;
+                tracing::info!(
+                    target: "aegis_compositor",
+                    "desktop surface rendering: {} element(s)",
+                    desktop_elements.len()
+                );
+            }
+            if !window_draw_logged && !window_elements.is_empty() {
+                window_draw_logged = true;
+                tracing::info!(
+                    target: "aegis_compositor",
+                    "client window rendering: {} element(s)",
+                    window_elements.len()
+                );
             }
 
             // Load the sprites BEFORE the frame takes its mutable borrow of
