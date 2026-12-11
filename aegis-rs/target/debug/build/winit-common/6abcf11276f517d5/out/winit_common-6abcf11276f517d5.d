@@ -1,0 +1,10 @@
+/home/z/my-project/work/AEGIS-OS/aegis-rs/target/debug/build/winit-common/6abcf11276f517d5/out/winit_common-6abcf11276f517d5.d: /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/lib.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/text.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/mod.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/compose.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/keymap.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/state.rs
+
+/home/z/my-project/work/AEGIS-OS/aegis-rs/target/debug/build/winit-common/6abcf11276f517d5/out/libwinit_common-6abcf11276f517d5.rmeta: /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/lib.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/text.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/mod.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/compose.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/keymap.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/state.rs
+
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/lib.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/text.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/mod.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/compose.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/keymap.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/winit-common-0.31.0-beta.4/src/xkb/state.rs:

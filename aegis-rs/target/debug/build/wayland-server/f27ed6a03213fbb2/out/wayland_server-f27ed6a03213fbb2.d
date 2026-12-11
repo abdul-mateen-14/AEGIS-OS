@@ -1,0 +1,10 @@
+/home/z/my-project/work/AEGIS-OS/aegis-rs/target/debug/build/wayland-server/f27ed6a03213fbb2/out/wayland_server-f27ed6a03213fbb2.d: /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/lib.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/client.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/dispatch.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/display.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/global.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/socket.rs
+
+/home/z/my-project/work/AEGIS-OS/aegis-rs/target/debug/build/wayland-server/f27ed6a03213fbb2/out/libwayland_server-f27ed6a03213fbb2.rmeta: /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/lib.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/client.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/dispatch.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/display.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/global.rs /home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/socket.rs
+
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/lib.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/client.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/dispatch.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/display.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/global.rs:
+/home/z/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wayland-server-0.31.14/src/socket.rs:

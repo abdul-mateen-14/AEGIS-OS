@@ -328,6 +328,16 @@ impl CompositorHandler for AegisState {
 
     fn commit(&mut self, surface: &WlSurface) {
         tracing::debug!(target: "aegis_compositor", "client surface commit");
+        if let Some(client) = surface.client() {
+            if client
+                .get_data::<ClientState>()
+                .map(|d| d.trusted)
+                .unwrap_or(false)
+                && self.trusted_surfaces.insert(surface.clone())
+            {
+                tracing::info!(target: "aegis_compositor", "trusted client surface created");
+            }
+        }
         on_commit_buffer_handler::<Self>(surface);
     }
 }
@@ -545,6 +555,12 @@ struct AegisState {
     /// and never take keyboard focus unless the trusted client asks via
     /// `activate`.
     desktop_surfaces: std::collections::HashMap<WlSurface, DesktopMeta>,
+    /// Every surface of a trusted client, registered on its first commit.
+    /// The desktop shell does not go through xdg_shell, so the render pass
+    /// must enumerate this set explicitly — the filemanager's desktop window
+    /// was admitted, committed buffers, and still never reached the
+    /// framebuffer because only xdg toplevels were drawn (run 207195c).
+    trusted_surfaces: std::collections::HashSet<WlSurface>,
     /// Last known output size, for the work_area event the desktop window
     /// needs before its first configure.
     last_size: (i32, i32),
@@ -691,6 +707,7 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             fractional_scale_state: FractionalScaleManagerState::new::<AegisState>(&dh),
             seat,
             desktop_surfaces: std::collections::HashMap::new(),
+            trusted_surfaces: std::collections::HashSet::new(),
             last_size: (0, 0),
             dmabuf_state,
             dmabuf_global,
@@ -878,6 +895,32 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
+            // The trusted shell client's surfaces never go through xdg_shell —
+            // the desktop window carries cutefish_shell_surface_v1 metadata, so
+            // draw them from the trusted-surface set: metadata'd surfaces sit
+            // below every ordinary window, the rest above the desktop layer.
+            for surface in state.trusted_surfaces.iter() {
+                if !surface.is_alive() {
+                    continue;
+                }
+                let elems = render_elements_from_surface_tree(
+                    renderer,
+                    surface,
+                    (0, 0),
+                    1.0,
+                    1.0,
+                    Kind::Unspecified,
+                );
+                if elems.is_empty() {
+                    continue;
+                }
+                if state.desktop_surfaces.contains_key(surface) {
+                    desktop_elements.extend(elems);
+                } else {
+                    window_elements.extend(elems);
+                }
+            }
+
             // Load the sprites BEFORE the frame takes its mutable borrow of
             // the renderer (E0499: frame and import_memory both need &mut).
             if !sprite_tried {
@@ -942,6 +985,14 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
 
             for surface in state.xdg_shell_state.toplevel_surfaces() {
                 send_frames_surface_tree(surface.wl_surface(), start_time.elapsed().as_millis() as u32);
+            }
+            // The trusted client only produces its next buffer once its frame
+            // callbacks fire — an xdg-only sweep left the desktop window with
+            // one frame forever (and most toolkits with zero frames).
+            for surface in state.trusted_surfaces.iter() {
+                if surface.is_alive() {
+                    send_frames_surface_tree(surface, start_time.elapsed().as_millis() as u32);
+                }
             }
 
             // Session control channel: accept new connections and drain the
