@@ -10,6 +10,16 @@ BUILDDIR := build/aegis-qt-plugins
 SRC := ../../../desktop/qt-plugins
 
 override_dh_auto_build:
+	# Qt 6.10 (the runner's Qt) removed the QWindow* overload of
+	# QWindowSystemInterface::handleThemeChange — only the no-arg overload
+	# remains (qtbase dev qwindowsysteminterface.h:203). The pinned plugin
+	# source predates the change; patch at package time per the house rule
+	# (no source forks). Idempotent: guarded by the grep, and the no-arg
+	# call also compiles against older Qt where the overload carried a
+	# defaulted QWindow* parameter.
+	if grep -q "handleThemeChange(window)" $(SRC)/platformtheme/platformtheme.cpp; then \
+	  sed -i 's/QWindowSystemInterface::handleThemeChange(window);/QWindowSystemInterface::handleThemeChange();/' $(SRC)/platformtheme/platformtheme.cpp; \
+	fi
 	cmake -S $(SRC) -B $(BUILDDIR) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
 		-DCMAKE_PREFIX_PATH=/usr
