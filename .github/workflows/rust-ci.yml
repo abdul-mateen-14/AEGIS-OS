@@ -93,9 +93,9 @@ jobs:
           ! grep -rqi 'google' services/aegis-id-portal/functions/ --include='*.js'
           echo "portal OK"
 
-      - name: 'aegis-files packaging definition (chain: toolkit → framework → files)'
+      - name: 'aegis-files packaging definition (chain: toolkit → framework → files → app stack)'
         run: |
-          for pkg in aegis-toolkit aegis-framework aegis-files; do
+          for pkg in aegis-toolkit aegis-framework aegis-files aegis-qt-plugins aegis-settings aegis-calculator aegis-text-editor aegis-system-monitor aegis-video-player; do
             d=iso/packaging/$pkg/debian
             test -f "$d/control" && test -f "$d/rules" && test -f "$d/changelog" && test -f "$d/copyright"
             test -x "$d/rules"
@@ -107,6 +107,19 @@ jobs:
           grep -q "aegis-toolkit, aegis-framework" iso/packaging/aegis-files/debian/control
           grep -q "desktop/apps/filemanager" iso/packaging/aegis-files/debian/rules
           grep -q "aegis-files" iso/packaging/aegis-files/debian/rules
+          grep -q "aegis-toolkit" iso/packaging/aegis-settings/debian/control
+          grep -q "libmpv-dev" iso/packaging/aegis-video-player/debian/control
+          grep -q "qt6-base-private-dev" iso/packaging/aegis-qt-plugins/debian/control
+          grep -q "aegis-video-player" iso/packaging/aegis-desktop/debian/control
+          # the power contract travels in the image (live-proven: polkit YES
+          # for active local users on every login1 action, explicit logind
+          # button handling, splash theme; hibernate cleanly refused without
+          # swap on a live medium)
+          test -f iso/live/config/includes.chroot/etc/polkit-1/rules.d/49-aegis-power.rules
+          grep -q "org.freedesktop.login1.power-off" iso/live/config/includes.chroot/etc/polkit-1/rules.d/49-aegis-power.rules
+          grep -q "HandlePowerKey=poweroff" iso/live/config/includes.chroot/etc/systemd/logind.conf.d/10-aegis-power.conf
+          test -f iso/live/config/includes.chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.plymouth
+          grep -q "aegis-desktop-icons" iso/live/config/hooks/0120-aegis-desktop-icons.hook.chroot
           echo "packaging chain OK"
 
   packaging-debs:
@@ -120,7 +133,7 @@ jobs:
           submodules: recursive
 
       - name: build deps
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-declarative-dev qt6-svg-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev libdrm-dev libgbm-dev libva-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev debhelper build-essential cmake ninja-build clang pkg-config git python3 file qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev qt6-svg-dev librsvg2-dev libmpv-dev libjxl-dev libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libsystemd-dev libpng-dev libpipewire-0.3-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev zlib1g-dev libexpat1-dev libfuse3-dev libarchive-dev liblzma-dev libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev libdrm-dev libgbm-dev libva-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
 
       - name: build aegis-toolkit (.deb, Skia fetched + compiled)
         working-directory: iso/packaging/aegis-toolkit
@@ -183,6 +196,32 @@ jobs:
         working-directory: iso/packaging/aegis-files
         run: dpkg-buildpackage -us -uc -b
 
+      - name: build aegis-qt-plugins (.deb, platform theme + plugins)
+        working-directory: iso/packaging/aegis-qt-plugins
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: build the Cutefish app debs (settings, calculator, text-editor, system-monitor, video-player)
+        run: |
+          for pkg in aegis-settings aegis-calculator aegis-text-editor aegis-system-monitor aegis-video-player; do
+            (cd iso/packaging/$pkg && dpkg-buildpackage -us -uc -b)
+          done
+
+      - name: install the desktop stack debs + verify rebrand
+        run: |
+          sudo apt-get install -y ./iso/packaging/aegis-qt-plugins_*.deb ./iso/packaging/aegis-settings_*.deb ./iso/packaging/aegis-calculator_*.deb ./iso/packaging/aegis-text-editor_*.deb ./iso/packaging/aegis-system-monitor_*.deb ./iso/packaging/aegis-video-player_*.deb
+          for b in aegis-settings aegis-calculator aegis-text-editor aegis-system-monitor aegis-video-player; do
+            test -x /usr/bin/$b || { echo "MISSING /usr/bin/$b"; exit 1; }
+            grep -q "Exec=$b" /usr/share/applications/$b.desktop || { echo "DESKTOP ENTRY WRONG for $b"; exit 1; }
+          done
+          ls /usr/lib/*/qt6/plugins/platformthemes/ | grep -qi cutefish || { echo "PLATFORM THEME PLUGIN MISSING"; exit 1; }
+          for b in /usr/bin/aegis-settings /usr/bin/aegis-calculator /usr/bin/aegis-text-editor /usr/bin/aegis-system-monitor /usr/bin/aegis-video-player; do
+            if readelf -n "$b" 2>/dev/null | grep -aqE "x86-64-v[23]"; then
+              echo "ISA NOTE STILL PRESENT (would not load on old CPUs): $b"
+              exit 1
+            fi
+          done
+          echo "Cutefish app stack OK (settings, calculator, text editor, system monitor, video player + platform plugins)"
+
       - name: build aegis-icons + aegis-id (.debs)
         run: |
           (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
@@ -215,11 +254,11 @@ jobs:
         working-directory: iso/packaging/aegis-desktop
         run: dpkg-buildpackage -us -uc -b
 
-      - name: all eight debs exist
+      - name: all fourteen debs exist
         run: |
-          test "$(ls iso/packaging/aegis-*_*.deb | wc -l)" -eq 8
+          test "$(ls iso/packaging/aegis-*_*.deb | wc -l)" -eq 14
           ls -la iso/packaging/aegis-*_*.deb
-          echo "installable set complete (round 3 + session core)"
+          echo "installable set complete (round 3 + session core + Cutefish app stack)"
 
       - name: upload debs (consumed by the iso job)
         uses: actions/upload-artifact@v4
@@ -239,7 +278,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: download the seven debs
+      - name: download the fourteen debs
         uses: actions/download-artifact@v4
         with:
           name: debs

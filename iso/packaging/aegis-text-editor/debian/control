@@ -1,0 +1,18 @@
+Source: aegis-text-editor
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+# Builds against the installed aegis-toolkit deb (the CutefishToolkit CMake
+# package lands with it — the same export aegis-files builds against).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libicu-dev, libpcre2-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-text-editor
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit
+Description: Aegis Text Editor — the text editor of AEGIS OS
+ The adopted cutefish text editor (see desktop/apps/text-editor,
+ BSD-licensed upstream), rebranded at package time per the
+ AEGIS house rule (no source forks).
+ Upstream source: github.com/cutefishos/text-editor.

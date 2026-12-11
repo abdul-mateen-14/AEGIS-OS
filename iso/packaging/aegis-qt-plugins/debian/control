@@ -1,0 +1,19 @@
+Source: aegis-qt-plugins
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+# Builds against the installed aegis-toolkit deb (the CutefishToolkit CMake
+# package lands with it — the same export aegis-files builds against).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, qt6-base-dev, qt6-base-private-dev, qt6-declarative-dev, qt6-declarative-private-dev, librsvg2-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-qt-plugins
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit
+Description: Aegis Qt platform plugins — the adopted cutefish qt-plugins
+ The adopted cutefish qt-plugins (see desktop/qt-plugins,
+ BSD-licensed upstream): the 'cutefish' Qt platform theme
+ (QT_QPA_PLATFORMTHEME=cutefish resolves through it), the
+ scrolling event filter, the SVG image format plugin.
+ Upstream source: github.com/cutefishos/qt-plugins.

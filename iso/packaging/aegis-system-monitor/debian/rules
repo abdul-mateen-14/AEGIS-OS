@@ -1,0 +1,51 @@
+#!/usr/bin/make -f
+# Aegis System Monitor: build the adopted cutefish system-monitor, rebrand at
+# package time (binary name + desktop entry), never fork the source.
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-system-monitor
+SRC := ../../../desktop/apps/system-monitor
+
+override_dh_auto_build:
+	cmake -S $(SRC) -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr \
+		-DBUILD_TESTING=OFF
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-system-monitor cmake --install $(BUILDDIR)
+	# The runner's glibc-dev crt1.o carries x86-64-v2/v3 ISA notes; the
+	# linker merges them into every C++ executable, and ld.so then REFUSES
+	# to load the binary on pre-v2 CPUs (the frozen-console bug on the
+	# qemu64 screenshots VM). Strip the note section from the packaged
+	# executables and plugins (the code is portable Qt/C++).
+	for b in debian/aegis-system-monitor/usr/bin/*; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
+	for b in debian/aegis-system-monitor/usr/lib/*/qt6/plugins/*/*.so; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
+	# rebrand at package time: binary under the Aegis name
+	( cd debian/aegis-system-monitor/usr/bin && \
+	  test -x cutefish-system-monitor && mv cutefish-system-monitor aegis-system-monitor )
+	# rebrand at package time: desktop entry (the translated copy cmake
+	# installed is preferred, the upstream source file is the fallback)
+	DF=""; \
+	if [ -f debian/aegis-system-monitor/usr/share/applications/cutefish-system-monitor.desktop ]; then \
+	  DF=debian/aegis-system-monitor/usr/share/applications/cutefish-system-monitor.desktop; \
+	elif [ -f $(SRC)/cutefish-system-monitor.desktop ]; then \
+	  DF=$(SRC)/cutefish-system-monitor.desktop; \
+	fi; \
+	if [ -n "$$DF" ]; then \
+	  sed -e 's|^Name=.*|Name=Aegis System Monitor|' \
+	      -e 's|^Exec=.*|Exec=aegis-system-monitor %u|' \
+	      $$DF > debian/aegis-system-monitor/usr/share/applications/aegis-system-monitor.desktop && \
+	  rm -f debian/aegis-system-monitor/usr/share/applications/cutefish-system-monitor.desktop; \
+	fi
+
+override_dh_auto_test:
+	# the upstream test suite needs a display; CI packaging is build-only
+	true

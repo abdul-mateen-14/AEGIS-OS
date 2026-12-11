@@ -1,0 +1,19 @@
+Source: aegis-settings
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+# Builds against the installed aegis-toolkit deb (the CutefishToolkit CMake
+# package lands with it — the same export aegis-files builds against).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libsystemd-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-settings
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit
+Description: Aegis Settings — the system settings of AEGIS OS
+ The adopted cutefish settings app (see desktop/apps/settings,
+ BSD-licensed upstream): display, accounts, battery, network,
+ fonts, keyboard, language and every other settings page,
+ rebranded at package time per the AEGIS house rule.
+ Upstream source: github.com/cutefishos/settings.

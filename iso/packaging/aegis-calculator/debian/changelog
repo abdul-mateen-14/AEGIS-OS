@@ -1,0 +1,8 @@
+aegis-calculator (0.1.0) stable; urgency=medium
+
+  * First packaging of the adopted cutefish calculator for the AEGIS OS
+    desktop stack (rebrand at package time: binary + desktop entry;
+    no source fork). Builds against the installed aegis-toolkit deb
+    (CutefishToolkit CMake export) like aegis-files does.
+
+ -- Aegis OS <z@z.ai>  Sat, 29 Nov 2026 10:00:00 +0000

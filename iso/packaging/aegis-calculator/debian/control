@@ -1,0 +1,18 @@
+Source: aegis-calculator
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+# Builds against the installed aegis-toolkit deb (the CutefishToolkit CMake
+# package lands with it — the same export aegis-files builds against).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-calculator
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit
+Description: Aegis Calculator — the calculator of AEGIS OS
+ The adopted cutefish calculator (see desktop/apps/calculator,
+ BSD-licensed upstream), rebranded at package time per the
+ AEGIS house rule (no source forks).
+ Upstream source: github.com/cutefishos/calculator.

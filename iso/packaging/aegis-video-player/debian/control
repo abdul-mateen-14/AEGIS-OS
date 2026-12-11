@@ -1,0 +1,18 @@
+Source: aegis-video-player
+Section: x11
+Priority: optional
+Maintainer: Aegis OS <z@z.ai>
+# Builds against the installed aegis-toolkit deb (the CutefishToolkit CMake
+# package lands with it — the same export aegis-files builds against).
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, aegis-toolkit, libicu-dev, libmpv-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: aegis-video-player
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, aegis-icons, aegis-toolkit
+Description: Aegis Video Player — the media player of AEGIS OS
+ The adopted cutefish video player (see desktop/apps/video-player,
+ BSD-licensed upstream): libmpv-backed playback, rebranded at
+ package time per the AEGIS house rule (no source forks).
+ Upstream source: github.com/cutefishos/video-player.

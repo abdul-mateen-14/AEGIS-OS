@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# Aegis Qt platform plugins: build the adopted cutefish qt-plugins (theme,
+# scrolling, svg imageformat) and strip the runner's ISA notes from the
+# plugin objects; nothing to rebrand — plugins are discovered by Qt metadata.
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-qt-plugins
+SRC := ../../../desktop/qt-plugins
+
+override_dh_auto_build:
+	cmake -S $(SRC) -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-qt-plugins cmake --install $(BUILDDIR)
+	for b in debian/aegis-qt-plugins/usr/lib/*/qt6/plugins/*/*.so; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
+
+override_dh_auto_test:
+	true

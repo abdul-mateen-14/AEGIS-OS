@@ -1,0 +1,51 @@
+#!/usr/bin/make -f
+# Aegis Text Editor: build the adopted cutefish text-editor, rebrand at
+# package time (binary name + desktop entry), never fork the source.
+
+%:
+	dh $@
+
+BUILDDIR := build/aegis-text-editor
+SRC := ../../../desktop/apps/text-editor
+
+override_dh_auto_build:
+	cmake -S $(SRC) -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr \
+		-DBUILD_TESTING=OFF
+	cmake --build $(BUILDDIR)
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/aegis-text-editor cmake --install $(BUILDDIR)
+	# The runner's glibc-dev crt1.o carries x86-64-v2/v3 ISA notes; the
+	# linker merges them into every C++ executable, and ld.so then REFUSES
+	# to load the binary on pre-v2 CPUs (the frozen-console bug on the
+	# qemu64 screenshots VM). Strip the note section from the packaged
+	# executables and plugins (the code is portable Qt/C++).
+	for b in debian/aegis-text-editor/usr/bin/*; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
+	for b in debian/aegis-text-editor/usr/lib/*/qt6/plugins/*/*.so; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
+	# rebrand at package time: binary under the Aegis name
+	( cd debian/aegis-text-editor/usr/bin && \
+	  test -x cutefish-text-editor && mv cutefish-text-editor aegis-text-editor )
+	# rebrand at package time: desktop entry (the translated copy cmake
+	# installed is preferred, the upstream source file is the fallback)
+	DF=""; \
+	if [ -f debian/aegis-text-editor/usr/share/applications/cutefish-text-editor.desktop ]; then \
+	  DF=debian/aegis-text-editor/usr/share/applications/cutefish-text-editor.desktop; \
+	elif [ -f $(SRC)/cutefish-text-editor.desktop ]; then \
+	  DF=$(SRC)/cutefish-text-editor.desktop; \
+	fi; \
+	if [ -n "$$DF" ]; then \
+	  sed -e 's|^Name=.*|Name=Aegis Text Editor|' \
+	      -e 's|^Exec=.*|Exec=aegis-text-editor %u|' \
+	      $$DF > debian/aegis-text-editor/usr/share/applications/aegis-text-editor.desktop && \
+	  rm -f debian/aegis-text-editor/usr/share/applications/cutefish-text-editor.desktop; \
+	fi
+
+override_dh_auto_test:
+	# the upstream test suite needs a display; CI packaging is build-only
+	true

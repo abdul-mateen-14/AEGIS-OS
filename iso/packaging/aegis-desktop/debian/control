@@ -8,9 +8,12 @@ Rules-Requires-Root: no
 
 Package: aegis-desktop
 Architecture: amd64
-Depends: aegis-compositor, ${misc:Depends}
+Depends: aegis-compositor, aegis-core, aegis-files, aegis-icons, aegis-qt-plugins, aegis-settings, aegis-calculator, aegis-text-editor, aegis-system-monitor, aegis-video-player, ${misc:Depends}
 Description: The AEGIS OS desktop (metapackage)
- Pulls in the complete AEGIS desktop: the Rust compositor, the shell
- (island + dock), the Aegis apps, the icon theme and the branding.
- As the Rust migration rounds land (terminal, files, music, store,
- settings), each becomes a Depends here.
+ Pulls in the complete AEGIS desktop: the Rust compositor, the session
+ core (session manager, services daemon, polkit agent), the file
+ manager shell, the adopted Cutefish applications (settings,
+ calculator, text editor, system monitor, video player) and the Qt
+ platform plugins that give them the desktop look. Aegis Terminal
+ follows once libghostty-vt packaging lands (its upstream build needs
+ the Ghostty Zig toolchain).
