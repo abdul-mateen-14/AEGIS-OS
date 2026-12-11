@@ -29,7 +29,7 @@ use smithay::{
         renderer::{
             Color32F, Frame, Renderer,
             element::{
-                Kind,
+                Element, Kind,
                 solid::{SolidColorBuffer, SolidColorRenderElement},
                 surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
                 texture::{TextureBuffer, TextureRenderElement},
@@ -1001,10 +1001,47 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
 
             if !desktop_draw_logged && !desktop_elements.is_empty() {
                 desktop_draw_logged = true;
+                let geoms: Vec<String> = desktop_elements
+                    .iter()
+                    .map(|e| {
+                        let g = e.geometry(smithay::utils::Scale::from(1.0));
+                        format!("{}x{}@{},{}", g.size.w, g.size.h, g.loc.x, g.loc.y)
+                    })
+                    .collect();
+                let buffer_info: Vec<String> = state
+                    .desktop_surfaces
+                    .keys()
+                    .map(|s| {
+                        with_states(s, |states| {
+                            let mut attrs_guard =
+                                states.cached_state.get::<SurfaceAttributes>();
+                            let attrs = attrs_guard.current();
+                            match &attrs.buffer {
+                                Some(
+                                    smithay::wayland::compositor::BufferAssignment::NewBuffer(
+                                        buf,
+                                    ),
+                                ) => format!(
+                                    "{} {}",
+                                    smithay::backend::renderer::buffer_dimensions(buf)
+                                        .map(|d| format!("{}x{}", d.w, d.h))
+                                        .unwrap_or_else(|| "unknown".into()),
+                                    match smithay::backend::renderer::buffer_has_alpha(buf) {
+                                        Some(false) => "opaque".to_string(),
+                                        _ => "alpha".to_string(),
+                                    }
+                                ),
+                                _ => "none".into(),
+                            }
+                        })
+                    })
+                    .collect();
                 tracing::info!(
                     target: "aegis_compositor",
-                    "desktop surface rendering: {} element(s)",
-                    desktop_elements.len()
+                    "desktop surface rendering: {} element(s) geometry=[{}] buffer=[{}]",
+                    desktop_elements.len(),
+                    geoms.join(", "),
+                    buffer_info.join(", ")
                 );
             }
             if !window_draw_logged && !window_elements.is_empty() {
@@ -1054,6 +1091,22 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap();
             } else {
                 draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &chrome(size), &[damage])
+                    .unwrap();
+            }
+            // PROBE: a fixed green square drawn through the exact same path
+            // as the client layers. If it shows up in the screenshots the draw
+            // path is fine and the client element's geometry or content is the
+            // problem; if it doesn't, draw_render_elements itself is failing
+            // for the surface element type.
+            if !desktop_elements.is_empty() {
+                let probe = SolidColorRenderElement::from_buffer(
+                    &SolidColorBuffer::new((200, 200), Color32F::new(0.0, 1.0, 0.0, 1.0)),
+                    (0, 0),
+                    1.0,
+                    1.0,
+                    Kind::Unspecified,
+                );
+                draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[probe], &[damage])
                     .unwrap();
             }
             // Desktop windows of the trusted client: above the wallpaper,
