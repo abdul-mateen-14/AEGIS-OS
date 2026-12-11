@@ -196,6 +196,13 @@ jobs:
         working-directory: iso/packaging/aegis-files
         run: dpkg-buildpackage -us -uc -b
 
+      - name: build aegis-icons + aegis-id (.debs)
+        run: |
+          (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
+          (cd iso/packaging/aegis-id && dpkg-buildpackage -us -uc -b)
+
+      # The app stack debs Depends: aegis-icons — build them AFTER icons so
+      # the install step below can resolve everything from disk in one go.
       - name: build aegis-qt-plugins (.deb, platform theme + plugins)
         working-directory: iso/packaging/aegis-qt-plugins
         run: dpkg-buildpackage -us -uc -b
@@ -208,7 +215,7 @@ jobs:
 
       - name: install the desktop stack debs + verify rebrand
         run: |
-          sudo apt-get install -y ./iso/packaging/aegis-qt-plugins_*.deb ./iso/packaging/aegis-settings_*.deb ./iso/packaging/aegis-calculator_*.deb ./iso/packaging/aegis-text-editor_*.deb ./iso/packaging/aegis-system-monitor_*.deb ./iso/packaging/aegis-video-player_*.deb
+          sudo apt-get install -y ./iso/packaging/aegis-icons_*.deb ./iso/packaging/aegis-qt-plugins_*.deb ./iso/packaging/aegis-settings_*.deb ./iso/packaging/aegis-calculator_*.deb ./iso/packaging/aegis-text-editor_*.deb ./iso/packaging/aegis-system-monitor_*.deb ./iso/packaging/aegis-video-player_*.deb
           for b in aegis-settings aegis-calculator aegis-text-editor aegis-system-monitor aegis-video-player; do
             test -x /usr/bin/$b || { echo "MISSING /usr/bin/$b"; exit 1; }
             grep -q "Exec=$b" /usr/share/applications/$b.desktop || { echo "DESKTOP ENTRY WRONG for $b"; exit 1; }
@@ -221,11 +228,6 @@ jobs:
             fi
           done
           echo "Cutefish app stack OK (settings, calculator, text editor, system monitor, video player + platform plugins)"
-
-      - name: build aegis-icons + aegis-id (.debs)
-        run: |
-          (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
-          (cd iso/packaging/aegis-id && dpkg-buildpackage -us -uc -b)
 
       - name: artifacts exist + installable + rebrand verified
         run: |
