@@ -40,8 +40,9 @@ use smithay::{
         winit::{self, WinitEvent},
     },
     input::{Seat, SeatHandler, SeatState, keyboard::FilterResult},
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Rectangle, Serial, Size, Transform},
+    utils::{Point, Rectangle, Serial, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -49,6 +50,7 @@ use smithay::{
             with_surface_tree_downward,
         },
         fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState},
+        output::{OutputHandler, OutputManagerState},
         pointer_constraints::PointerConstraintsHandler,
         selection::{
             SelectionHandler,
@@ -368,6 +370,10 @@ impl PointerConstraintsHandler for AegisState {}
 /// preferred scale (1.0) is already the default.
 impl FractionalScaleHandler for AegisState {}
 
+/// Output events: a client bound the wl_output global. Nothing to track —
+/// the toolkit drives everything from its own registry listeners.
+impl OutputHandler for AegisState {}
+
 /// Global user data for cutefish_shell_v1: advertises the protocol only to
 /// the trusted session connection and hands every bound factory object the
 /// request dispatcher below.
@@ -546,6 +552,18 @@ struct AegisState {
     viewporter_state: ViewporterState,
     #[allow(dead_code)]
     fractional_scale_state: FractionalScaleManagerState,
+    /// zxdg_output_manager_v1 global: the toolkit reads output names from
+    /// zxdg_output_v1 (wayland/connection.cpp), falling back to "" when the
+    /// manager is absent — both paths work, but the names must match what the
+    /// work_area events carry.
+    #[allow(dead_code)]
+    output_manager_state: OutputManagerState,
+    /// The compositor's single Output. The wl_output global created from it is
+    /// what lets the trusted client's DesktopWindow::placeOn() resolve a size
+    /// (desktopwindow.cpp:236-251: an empty outputs() list leaves size at 0
+    /// and returns before setDesktopRole/show — the desktop never appears).
+    /// Kept alive here the same way as the viewporter state.
+    output: Option<Output>,
 
     seat: Seat<Self>,
 
@@ -705,6 +723,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             data_device_state: DataDeviceState::new::<AegisState>(&dh),
             viewporter_state: ViewporterState::new::<AegisState>(&dh),
             fractional_scale_state: FractionalScaleManagerState::new::<AegisState>(&dh),
+            output_manager_state: OutputManagerState::new_with_xdg_output::<AegisState>(&dh),
+            output: None,
             seat,
             desktop_surfaces: std::collections::HashMap::new(),
             trusted_surfaces: std::collections::HashSet::new(),
@@ -787,6 +807,41 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
     )?;
 
     let start_time = std::time::Instant::now();
+
+    // The wl_output global, created BEFORE the ready byte: the session only
+    // starts the desktop shell once it reads 'R', and the filemanager's
+    // placeOn() needs outputs() non-empty at that point (desktopwindow.cpp
+    // bails out on an empty list before ever calling setDesktopRole/show).
+    // PhysicalProperties carry the real panel size when one exists; the VM
+    // has none, so a standard 320x240 panel description plus the winit
+    // framebuffer's mode is what clients see.
+    {
+        let winit_size = backend.window_size();
+        let output = Output::new(
+            "aegis-virtual".into(),
+            PhysicalProperties {
+                size: (320, 240).into(),
+                subpixel: Subpixel::Unknown,
+                make: "AEGIS".into(),
+                model: "Virtual".into(),
+                serial_number: "0".into(),
+            },
+        );
+        let output_mode = Mode {
+            size: winit_size,
+            refresh: 60_000,
+        };
+        output.set_preferred(output_mode);
+        output.change_current_state(
+            Some(output_mode),
+            Some(Transform::Normal),
+            Some(Scale::Integer(1)),
+            Some(Point::<i32, smithay::utils::Logical>::from((0, 0))),
+        );
+        let global = output.create_global::<AegisState>(&dh);
+        state.output = Some(output);
+        tracing::info!(target: "aegis_compositor", "output global live: {global:?} ({}x{})", winit_size.w, winit_size.h);
+    }
 
     let keyboard = state.seat.add_keyboard(Default::default(), 200, 200).unwrap();
 

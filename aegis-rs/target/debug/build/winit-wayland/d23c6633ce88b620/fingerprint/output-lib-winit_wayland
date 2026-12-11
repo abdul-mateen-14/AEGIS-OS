@@ -1,1 +1,0 @@
-{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["bitflags","libc","memmap2","percent_encoding","smol_str","wayland_backend"]}
