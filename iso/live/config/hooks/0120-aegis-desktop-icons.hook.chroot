@@ -1,0 +1,44 @@
+#!/bin/sh
+# 0120-aegis-desktop-icons — seed the skel Desktop folder. The filemanager's
+# desktop window is transparent by design (desktopwindow.h: "the icons over
+# the whole output, transparent"): it paints ONLY the icons of the files in
+# ~/Desktop over the compositor's wallpaper. An empty Desktop folder means a
+# correctly rendering but completely invisible desktop — pixel-identical
+# frames that look exactly like a dead pipeline. Two launchers and a readme
+# give the desktop window real content to draw, which is what the boot
+# screenshots then prove.
+
+set -e
+
+SKEL=/etc/skel/Desktop
+mkdir -p "$SKEL"
+
+cat > "$SKEL/README.txt" <<'EOF'
+Welcome to AEGIS OS
+
+This file sits in your Desktop folder, and the desktop window draws
+one icon per file found there. Drag files into ~/Desktop to pin them
+to the desktop; the icons appear immediately.
+EOF
+
+cat > "$SKEL/Files.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Exec=cutefish-filemanager
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat > "$SKEL/Notes.txt" <<'EOF'
+AEGIS OS live session notes
+
+- The compositor is the session: aegis-session starts it on tty1.
+- The dock, the island clock and the panel are compositor chrome.
+- This desktop icon layer comes from the file manager daemon on the
+  trusted session connection (cutefish_shell_v1 desktop role).
+EOF
+
+chmod 644 "$SKEL/README.txt" "$SKEL/Files.desktop" "$SKEL/Notes.txt"

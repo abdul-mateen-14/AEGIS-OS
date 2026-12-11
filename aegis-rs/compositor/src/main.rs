@@ -340,22 +340,54 @@ impl CompositorHandler for AegisState {
                 tracing::info!(target: "aegis_compositor", "trusted client surface created");
             }
             if self.trusted_surfaces.contains(surface) {
-                // The desktop path stalls exactly here if the client never
-                // attaches a buffer: initial (empty) commit, configure, then
-                // silence would mean its render path is stuck, not ours.
-                let buffered = with_states(surface, |states| {
-                    states
-                        .cached_state
-                        .get::<SurfaceAttributes>()
-                        .current()
-                        .buffer
-                        .is_some()
+                // The desktop window is transparent by design (desktopwindow.h:
+                // "the icons over the whole output, transparent") — a commit
+                // with no buffer is its initial map, and every later commit
+                // carries the icon layer's buffer. Log the first buffered one
+                // with its dimensions: that proves the client's render path
+                // end to end and rules out a dummy 1x1 fallback buffer.
+                let buffered: Option<String> = with_states(surface, |states| {
+                    let mut attrs_guard = states.cached_state.get::<SurfaceAttributes>();
+                    let attrs = attrs_guard.current();
+                    match &attrs.buffer {
+                        Some(smithay::wayland::compositor::BufferAssignment::NewBuffer(
+                            buf,
+                        )) => Some(format!(
+                            "{} {}",
+                            smithay::backend::renderer::buffer_dimensions(buf)
+                                .map(|d| format!("{}x{}", d.w, d.h))
+                                .unwrap_or_else(|| "unknown".into()),
+                            match smithay::backend::renderer::buffer_has_alpha(buf) {
+                                Some(false) => "opaque",
+                                _ => "alpha",
+                            }
+                        )),
+                        _ => None,
+                    }
                 });
-                tracing::info!(
-                    target: "aegis_compositor",
-                    "trusted surface commit: buffer={}",
-                    buffered
-                );
+                match buffered {
+                    Some(desc) => {
+                        if !self.first_buffered_logged {
+                            self.first_buffered_logged = true;
+                            tracing::info!(
+                                target: "aegis_compositor",
+                                "trusted surface first buffered commit: {}",
+                                desc
+                            );
+                        }
+                        tracing::info!(
+                            target: "aegis_compositor",
+                            "trusted surface commit: buffer=true ({})",
+                            desc
+                        );
+                    }
+                    None => {
+                        tracing::info!(
+                            target: "aegis_compositor",
+                            "trusted surface commit: buffer=false"
+                        );
+                    }
+                }
             }
         }
         on_commit_buffer_handler::<Self>(surface);
@@ -582,6 +614,10 @@ struct AegisState {
     /// and returns before setDesktopRole/show — the desktop never appears).
     /// Kept alive here the same way as the viewporter state.
     output: Option<Output>,
+    /// One-shot flag: the first trusted commit that carried a buffer is logged
+    /// with its dimensions (a real window-sized alpha buffer proves the
+    /// client's render path end to end).
+    first_buffered_logged: bool,
 
     seat: Seat<Self>,
 
@@ -743,6 +779,7 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             fractional_scale_state: FractionalScaleManagerState::new::<AegisState>(&dh),
             output_manager_state: OutputManagerState::new_with_xdg_output::<AegisState>(&dh),
             output: None,
+            first_buffered_logged: false,
             seat,
             desktop_surfaces: std::collections::HashMap::new(),
             trusted_surfaces: std::collections::HashSet::new(),
@@ -1093,24 +1130,10 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                 draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &chrome(size), &[damage])
                     .unwrap();
             }
-            // PROBE: a fixed green square drawn through the exact same path
-            // as the client layers. If it shows up in the screenshots the draw
-            // path is fine and the client element's geometry or content is the
-            // problem; if it doesn't, draw_render_elements itself is failing
-            // for the surface element type.
-            if !desktop_elements.is_empty() {
-                let probe = SolidColorRenderElement::from_buffer(
-                    &SolidColorBuffer::new((200, 200), Color32F::new(0.0, 1.0, 0.0, 1.0)),
-                    (0, 0),
-                    1.0,
-                    1.0,
-                    Kind::Unspecified,
-                );
-                draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[probe], &[damage])
-                    .unwrap();
-            }
             // Desktop windows of the trusted client: above the wallpaper,
-            // below every ordinary window.
+            // below every ordinary window. The window itself is transparent
+            // (desktopwindow.h: "the icons over the whole output,
+            // transparent") — only its icons paint pixels.
             if !desktop_elements.is_empty() {
                 draw_render_elements(&mut frame, 1.0, &desktop_elements, &[damage]).unwrap();
             }
