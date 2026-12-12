@@ -1,0 +1,55 @@
+name: release-upload
+# Publishes the artifacts of a green CI run to a GitHub release without
+# piping the ISO through an external sandbox: the runner downloads the
+# artifacts over GitHub-internal links (gh run download), splits the ISO
+# into 700 MiB volumes, writes SHA256SUMS and uploads everything to the
+# release tag with `gh release upload`.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'release tag to upload to'
+        required: true
+        default: 'v0.1.1'
+      run_id:
+        description: 'CI run id whose artifacts to publish'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: fetch the artifacts of the green run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id='${{ inputs.run_id }}'
+          gh run download "$run_id" -n aegis-os-iso -D /tmp/iso
+          gh run download "$run_id" -n aegis-screenshots -D /tmp/shots
+          gh run download "$run_id" -n debs -D /tmp/debs
+          ls -la /tmp/iso /tmp/shots /tmp/debs
+
+      - name: assemble + split + checksums
+        run: |
+          cd /tmp/iso
+          ISO=$(ls *.iso | head -1)
+          sha256sum "$ISO" > SHA256SUMS
+          split -b 700M -d "$ISO" "$ISO.vol"
+          sha256sum "$ISO".vol* >> SHA256SUMS
+          cat SHA256SUMS
+          cd /tmp/shots && zip -qr /tmp/aegis-screenshots.zip .
+          cd /tmp/debs && zip -qr /tmp/aegis-debs.zip .
+
+      - name: upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG='${{ inputs.tag }}'
+          gh release upload "$TAG" /tmp/iso/*.iso /tmp/iso/*.vol* /tmp/iso/SHA256SUMS /tmp/aegis-screenshots.zip /tmp/aegis-debs.zip --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
