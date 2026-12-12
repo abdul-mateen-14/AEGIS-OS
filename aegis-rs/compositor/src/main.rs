@@ -36,12 +36,13 @@ use smithay::{
             },
             gles::{GlesRenderer, GlesTexture},
             utils::{draw_render_elements, on_commit_buffer_handler},
+            ImportAll, ExportMem,
         },
         winit::{self, WinitEvent},
     },
     input::{Seat, SeatHandler, SeatState, keyboard::FilterResult},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
-    reexports::wayland_server::{Display, protocol::wl_seat},
+    reexports::wayland_server::{Display, protocol::{wl_buffer::WlBuffer, wl_seat}},
     utils::{Point, Rectangle, Serial, Size, Transform},
     wayland::{
         buffer::BufferHandler,
@@ -345,28 +346,37 @@ impl CompositorHandler for AegisState {
                 // with no buffer is its initial map, and every later commit
                 // carries the icon layer's buffer. Log the first buffered one
                 // with its dimensions: that proves the client's render path
-                // end to end and rules out a dummy 1x1 fallback buffer.
-                let buffered: Option<String> = with_states(surface, |states| {
+                // end to end and rules out a dummy 1x1 fallback buffer. The
+                // desktop surface's buffer is also CLONED for the one-shot
+                // content readback probe in the render pass, and the commit's
+                // damage-rect count rides in the description (a client that
+                // paints its icons commits full-screen damage; an empty view
+                // commits tiny or empty damage).
+                let buffered: Option<(String, Option<WlBuffer>)> = with_states(surface, |states| {
                     let mut attrs_guard = states.cached_state.get::<SurfaceAttributes>();
                     let attrs = attrs_guard.current();
                     match &attrs.buffer {
                         Some(smithay::wayland::compositor::BufferAssignment::NewBuffer(
                             buf,
-                        )) => Some(format!(
-                            "{} {}",
-                            smithay::backend::renderer::buffer_dimensions(buf)
-                                .map(|d| format!("{}x{}", d.w, d.h))
-                                .unwrap_or_else(|| "unknown".into()),
-                            match smithay::backend::renderer::buffer_has_alpha(buf) {
-                                Some(false) => "opaque",
-                                _ => "alpha",
-                            }
+                        )) => Some((
+                            format!(
+                                "{} {}, {} damage rects",
+                                smithay::backend::renderer::buffer_dimensions(buf)
+                                    .map(|d| format!("{}x{}", d.w, d.h))
+                                    .unwrap_or_else(|| "unknown".into()),
+                                match smithay::backend::renderer::buffer_has_alpha(buf) {
+                                    Some(false) => "opaque",
+                                    _ => "alpha",
+                                },
+                                attrs.damage.len()
+                            ),
+                            Some(buf.clone()),
                         )),
                         _ => None,
                     }
                 });
                 match buffered {
-                    Some(desc) => {
+                    Some((desc, buf)) => {
                         if !self.first_buffered_logged {
                             self.first_buffered_logged = true;
                             tracing::info!(
@@ -380,6 +390,16 @@ impl CompositorHandler for AegisState {
                             "trusted surface commit: buffer=true ({})",
                             desc
                         );
+                        // Capture the desktop layer's committed buffer once,
+                        // for the render-pass readback that answers whether
+                        // the client's texture actually carries pixels.
+                        if self.desktop_surfaces.contains_key(surface)
+                            && self.probe_buffer.is_none()
+                        {
+                            if let Some(buf) = buf {
+                                self.probe_buffer = Some(buf);
+                            }
+                        }
                     }
                     None => {
                         tracing::info!(
@@ -618,6 +638,13 @@ struct AegisState {
     /// with its dimensions (a real window-sized alpha buffer proves the
     /// client's render path end to end).
     first_buffered_logged: bool,
+    /// The desktop surface's committed buffer, captured once at commit for
+    /// the render-pass content readback (import_buffer + copy_texture +
+    /// map_texture through the public ExportMem API) — answers whether the
+    /// client's texture carries pixels at all.
+    probe_buffer: Option<WlBuffer>,
+    /// One-shot flag guarding the readback probe.
+    readback_logged: bool,
 
     seat: Seat<Self>,
 
@@ -780,6 +807,8 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
             output_manager_state: OutputManagerState::new_with_xdg_output::<AegisState>(&dh),
             output: None,
             first_buffered_logged: false,
+            probe_buffer: None,
+            readback_logged: false,
             seat,
             desktop_surfaces: std::collections::HashMap::new(),
             trusted_surfaces: std::collections::HashSet::new(),
@@ -1080,6 +1109,68 @@ pub fn run_winit(args: SessionArgs) -> Result<(), Box<dyn std::error::Error>> {
                     geoms.join(", "),
                     buffer_info.join(", ")
                 );
+            }
+            // One-shot content readback: import the desktop surface's
+            // committed buffer directly through the public ImportMem API and
+            // count non-black pixels in its top-left 512x512. An empty
+            // texture means the client's desktop view paints nothing
+            // (client-side); pixels present means the element->frame path
+            // drops them (compositor-side). Runs BEFORE the frame takes its
+            // mutable renderer borrow, like the sprite loader below.
+            if !state.readback_logged {
+                if let Some(buf) = state.probe_buffer.clone() {
+                    if let Some(surface) = state.desktop_surfaces.keys().next().cloned() {
+                        state.readback_logged = true;
+                        let dims = smithay::backend::renderer::buffer_dimensions(&buf);
+                        let btype = smithay::backend::renderer::buffer_type(&buf);
+                        let outcome: Result<String, String> = with_states(&surface, |states| {
+                            let full: Vec<
+                                smithay::utils::Rectangle<i32, smithay::utils::Buffer>,
+                            > = dims
+                                .iter()
+                                .map(|d| smithay::utils::Rectangle::from_size(*d))
+                                .collect();
+                            match renderer.import_buffer(&buf, Some(states), &full) {
+                                Some(Ok(tex)) => {
+                                    let d = dims.ok_or_else(|| "no dims".to_string())?;
+                                    let w = d.w.clamp(1, 512);
+                                    let h = d.h.clamp(1, 512);
+                                    let region = smithay::utils::Rectangle::from_size(
+                                        smithay::utils::Size::from((w, h)),
+                                    );
+                                    let mapping = renderer
+                                        .copy_texture(&tex, region, Fourcc::Argb8888)
+                                        .map_err(|e| format!("copy_texture: {e}"))?;
+                                    let bytes = renderer
+                                        .map_texture(&mapping)
+                                        .map_err(|e| format!("map_texture: {e}"))?;
+                                    let nonblack = bytes
+                                        .as_chunks::<4>()
+                                        .0
+                                        .iter()
+                                        .filter(|p| p[0] > 8 || p[1] > 8 || p[2] > 8 || p[3] > 8)
+                                        .count();
+                                    Ok(format!(
+                                        "{}/{} pixels non-black in {}x{}",
+                                        nonblack,
+                                        w * h,
+                                        w,
+                                        h
+                                    ))
+                                }
+                                Some(Err(e)) => Err(format!("import: {e}")),
+                                None => Err("unknown buffer type".into()),
+                            }
+                        });
+                        tracing::info!(
+                            target: "aegis_compositor",
+                            "client buffer probe: type={:?} dims={:?} readback={}",
+                            btype,
+                            dims,
+                            outcome.unwrap_or_else(|e| format!("ERR {e}"))
+                        );
+                    }
+                }
             }
             if !window_draw_logged && !window_elements.is_empty() {
                 window_draw_logged = true;
