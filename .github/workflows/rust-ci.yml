@@ -318,8 +318,8 @@ jobs:
                     /usr/share/live/build/scripts/build/chroot_dpkg; do
             if sudo test -f "$_D"; then
               sudo sed -i \
-                -e 's|--remove /usr/sbin/start-stop-daemon|--remove /usr/sbin/start-stop-daemon || true|g' \
-                -e 's|--remove /sbin/start-stop-daemon|--remove /sbin/start-stop-daemon || true|g' \
+                -e 's@--remove /usr/sbin/start-stop-daemon@--remove /usr/sbin/start-stop-daemon || true@g' \
+                -e 's@--remove /sbin/start-stop-daemon@--remove /sbin/start-stop-daemon || true@g' \
                 "$_D"
               grep -n 'start-stop-daemon' "$_D" || true
               echo 'lb_chroot_dpkg patched for jammy dpkg-divert'
