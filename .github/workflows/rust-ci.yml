@@ -489,7 +489,7 @@ jobs:
           test -x iso/live/chroot/usr/bin/cutefish-filemanager
           test -x iso/live/chroot/usr/bin/cutefish-settings
           test -x iso/live/chroot/usr/bin/cutefish-daemon
-          test -f iso/live/chroot/usr/share/xsessions/cutefish.desktop || test -f iso/live/chroot/usr/share/wayland-sessions/cutefish.desktop
+          test -f iso/live/chroot/usr/share/xsessions/cutefish-xsession.desktop
           test -f iso/live/chroot/lib/systemd/system/aegis-session.service
           test -L iso/live/chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
           test -x iso/live/chroot/usr/bin/udisksctl
