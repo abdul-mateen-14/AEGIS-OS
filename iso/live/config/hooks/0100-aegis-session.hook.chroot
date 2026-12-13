@@ -23,4 +23,13 @@ done
 # hook logged in passwordless). If an 'aegis' account is ever wanted, give
 # it an explicit high uid: useradd -u 1500 ...
 
+# jammy 5.15 live boot: the virtio-gpu DRM module does not auto-claim the
+# VGA device in time (the boot log showed "vesa: Ignoring device with a
+# bound kernel driver" while /dev/dri/card0 and /dev/fb0 never appeared —
+# Xorg died with 'no screens found', run 49099593586). Force-load it: the
+# modules-load.d file rides the squashfs (systemd-modules-load.service) and
+# the initramfs entry makes the framebuffer exist before plymouth hands
+# the console over (0110 rebuilds the initramfs right after this hook).
+echo virtio_gpu >> /etc/initramfs-tools/modules
+
 # plymouth (theme default + shutdown splash wiring) lives in 0110-aegis-plymouth

@@ -11,6 +11,7 @@ Usage: qshot.py --iso ISO --kernel VMLINUZ --initrd INITRD --out DIR \
 """
 import argparse
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -308,6 +309,18 @@ def main():
     for png in taken:
         print(png, flush=True)
     ser_log.close()
+
+    # session-death tripwire: this script is capture-only and returned 0 for
+    # any qemu that ran — run 49099593586 had Xorg die with 'no screens
+    # found' and STILL went green (console text passed as "screenshots").
+    # A dead session must fail the job.
+    try:
+        text = open(ser_log_path, "r", errors="replace").read()
+    except OSError:
+        text = ""
+    if re.search(r"aegis-session\.service.*Failed|Failed to start AEGIS session|xinit: server error", text):
+        print("SESSION FAILED: aegis-session died on the serial log", flush=True)
+        return 2
     return 0
 
 
