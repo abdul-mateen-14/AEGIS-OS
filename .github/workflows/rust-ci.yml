@@ -266,7 +266,9 @@ jobs:
     name: AEGIS OS live ISO (round 3)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [packaging-debs]
+    # was needs: [packaging-debs] — the ISO no longer consumes the noble deb
+    # artifact (the desktop comes from the cutefishos-ubuntu jammy apt repo),
+    # so it runs in parallel with the deb chain
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
