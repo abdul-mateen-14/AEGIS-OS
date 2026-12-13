@@ -15,10 +15,19 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-# Deterministic software GL: the CI VM has no usable DRM render device,
-# llvmpipe serves GLX to the Qt5 Quick shell (the same trade every
-# qemu64 boot test in this repo has used).
+# Deterministic software rendering: the CI VM has no usable DRM render
+# device. Even with LIBGL_ALWAYS_SOFTWARE=1, llvmpipe's LLVM JIT dies under
+# TCG emulated CPUs ("LLVM ERROR: 64-bit code requested on a subtarget that
+# doesn't support it!", run 49102629132 — -cpu max was already set) and the
+# QML shell never painted: a black screen with a live session. The 0.8 shell
+# is Qt5 Quick, which has a real software rasterizer — QT_QUICK_BACKEND=
+# software bypasses GL entirely for every QML component (dock, statusbar,
+# launcher, filemanager desktop), and the core's composite manager composes
+# with QPainter/XRender anyway. GALLIUM_DRIVER=softpipe covers the rare
+# non-Qt GL user without LLVM.
 export LIBGL_ALWAYS_SOFTWARE=1
+export QT_QUICK_BACKEND=software
+export GALLIUM_DRIVER=softpipe
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and
