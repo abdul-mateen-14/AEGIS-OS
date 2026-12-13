@@ -1,15 +1,13 @@
 #!/bin/sh
 # aegis-session — the AEGIS OS session entry point on the live image.
-# The compositor IS the CutefishOS compositor now (aegis-compositor deb):
-# a DRM/KMS master through libseat, so the session runs BARE on tty1 —
-# PAMName=login in the unit registers the logind seat, no nested X server.
-# /usr/bin/cutefish-wayland-session (aegis-core) exports
-# WAYLAND_DISPLAY=cutefish-0 and execs cutefish-session, which supervises
-# cutefish-compositor, starts the filemanager daemon desktop, the services
-# daemon and the polkit agent on the session bus — the complete desktop.
-# XDG session plumbing so the toolkit and aegis-id resolve their storage.
+# This is the ORIGINAL CutefishOS 0.8 desktop (the cutefishos-ubuntu
+# jammy packages): an X11 session — cutefish-session (cutefish-core)
+# supervises the built-in X composite manager of core, the statusbar,
+# dock, launcher and the filemanager desktop. Xorg on vt1 comes up via
+# xinit; the PAMName=login unit registers the logind seat.
+# XDG session plumbing so the toolkit and daemons resolve their storage.
 
-export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_TYPE=x11
 export XDG_SESSION_DESKTOP=AEGIS
 export XDG_CURRENT_DESKTOP=AEGIS
 export DESKTOP_SESSION=AEGIS
@@ -17,22 +15,16 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-# Software rendering for the compositor AND the Qt clients: the CI VM (and
-# any machine without a usable DRM render device) runs llvmpipe everywhere.
-# The compositor allocates GBM buffers on the render node and samples them
-# with GLES; the QML clients raster on CPU and ship wl_shm — no EGL device
-# needed anywhere.
+# Deterministic software GL: the CI VM has no usable DRM render device,
+# llvmpipe serves GLX to the Qt5 Quick shell (the same trade every
+# qemu64 boot test in this repo has used).
 export LIBGL_ALWAYS_SOFTWARE=1
-export QT_QUICK_BACKEND=software
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and
 # the serial transcript.
-echo "aegis-session: launching the Wayland session (DRM-native, no Xorg)"
+echo "aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)"
 
-# No X: the compositor owns the DRM outputs directly from the seat.
-unset DISPLAY XAUTHORITY WAYLAND_SOCKET
-
-# dbus-run-session gives the whole session tree a session bus
+# dbus-run-session gives the whole xinit tree a session bus
 # (cutefish-session and its autostarted daemons all bind to it).
-exec dbus-run-session -- /usr/bin/cutefish-wayland-session
+exec dbus-run-session -- xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1

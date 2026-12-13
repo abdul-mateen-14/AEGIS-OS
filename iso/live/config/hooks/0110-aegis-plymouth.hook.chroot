@@ -7,24 +7,45 @@
 # plymouth package itself (/usr/lib/systemd/system/*.target.wants), and
 # suspend/resume get their pair wired here.
 #
-# plymouth 24.004 (resolute) REMOVED plymouth-set-default-theme, and themes
-# arriving via includes.chroot are not alternatives-registered, so the
-# default-selection must --install then --set the alternative itself and
-# rebuild the initramfs explicitly. Run 08:37 forensics: the old hook died
-# silently in a set -e &&-chain and the default stayed "spinner".
+# Theme selection, in order: the ORIGINAL cutefish boot splash from the
+# cutefish-plymouth-theme deb (the user wants the original CutefishOS
+# experience — its splash is part of it), falling back to the AEGIS
+# aegis-logo theme from includes.chroot. jammy's plymouth (0.9.6) still
+# ships plymouth-set-default-theme; the alternatives dance is kept for
+# themes that arrive unregistered (includes.chroot ones).
 set -e
 
-THEME_DIR=/usr/share/plymouth/themes/aegis-logo
-if [ ! -f "$THEME_DIR/aegis-logo.script" ] || [ ! -f "$THEME_DIR/aegis-logo.png" ]; then
-    echo "FATAL: aegis-logo theme files missing from includes.chroot"
-    exit 1
+THEME=""
+# 1) the original cutefish splash, whichever theme name the deb shipped
+for cand in /usr/share/plymouth/themes/cutefish/*.plymouth \
+            /usr/share/plymouth/themes/cutefish-logo/*.plymouth \
+            /usr/share/plymouth/themes/cutefishos/*.plymouth; do
+    if [ -f "$cand" ]; then
+        THEME_DIR=$(dirname "$cand")
+        THEME=$(basename "$cand" .plymouth)
+        break
+    fi
+done
+# 2) fallback: the AEGIS logo theme from includes.chroot
+if [ -z "$THEME" ]; then
+    THEME_DIR=/usr/share/plymouth/themes/aegis-logo
+    if [ ! -f "$THEME_DIR/aegis-logo.script" ] || [ ! -f "$THEME_DIR/aegis-logo.png" ]; then
+        echo "FATAL: neither the cutefish theme nor aegis-logo is available"
+        exit 1
+    fi
+    THEME=aegis-logo
 fi
+echo "plymouth theme selected: $THEME ($THEME_DIR)"
 
-# 1) register the theme in the alternatives system, then select it
-update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
-    default.plymouth "$THEME_DIR/aegis-logo.plymouth" 200
-update-alternatives --set default.plymouth "$THEME_DIR/aegis-logo.plymouth"
-echo "default.plymouth -> $(readlink /etc/alternatives/default.plymouth)"
+# 1) register (unregistered themes) + select, whichever tool exists
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R "$THEME"
+else
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
+        default.plymouth "$THEME_DIR/$THEME.plymouth" 200
+    update-alternatives --set default.plymouth "$THEME_DIR/$THEME.plymouth"
+fi
+echo "default.plymouth -> $(readlink /etc/alternatives/default.plymouth 2>/dev/null || echo set)"
 
 # 2) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u

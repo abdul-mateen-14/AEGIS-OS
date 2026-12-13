@@ -1,25 +1,32 @@
-# The AEGIS OS live system — the vehicle plus the AEGIS desktop stack.
-# Ubuntu noble base (same distro the debs are built on — sonames match).
-# The fourteen aegis-* debs come in through config/packages.chroot/ (built
-# by the CI debian package chain), so they are NOT listed here.
+# The AEGIS OS live system — jammy base for the ORIGINAL CutefishOS 0.8
+# desktop (the cutefishos-ubuntu apt repo targets jammy; every Qt5/KF5
+# soname in the cutefish debs' Depends resolves from the jammy archive).
+# The cutefish desktop packages come in through
+# config/package-lists/cutefish.list.chroot from the port's apt repo.
 
 linux-image-generic
 casper
 plymouth
 plymouth-themes
 network-manager
-# The compositor is DRM-native (libseat/logind): no X server in the image.
+# The 0.8 desktop is X11: core's built-in composite manager runs on Xorg.
+xserver-xorg
+xserver-xorg-video-fbdev
+xinit
 libgl1-mesa-dri
-# GL stack: the compositor allocates GBM buffers on the render node and
-# samples them with GLES (llvmpipe on the VM).
+# GL stack: Qt5 Quick renders through GLX on llvmpipe in the VM.
 libgl1
+libglx-mesa0
 libegl1
 libgbm1
-libwayland-client0
-# keymap support for the compositor's libxkbcommon path
+dbus-x11
+libxkbcommon-x11-0
 libxkbcommon0
+# disk/power plumbing the settings app and the daemon talk to
+udisks2
+upower
+xfonts-base
 fonts-dejavu-core
-fonts-noto-core
 grub-pc-bin
 grub-efi-amd64-bin
 grub-efi-amd64-signed

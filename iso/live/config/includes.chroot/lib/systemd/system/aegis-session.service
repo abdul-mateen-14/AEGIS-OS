@@ -1,17 +1,16 @@
 [Unit]
-Description=AEGIS session (CutefishOS session core + CutefishOS compositor)
-# cutefish-session supervises cutefish-compositor — now the REAL
-# CutefishOS compositor (DRM/KMS via libseat, complete protocol set), not
-# a bridge — and autostarts the filemanager daemon desktop,
-# cutefish-services + cutefish-polkit-agent on the user session bus.
+Description=AEGIS session (the original CutefishOS 0.8 desktop on X11)
+# cutefish-session (cutefish-core 0.8 from the cutefishos-ubuntu jammy
+# packages) supervises core's built-in X composite manager and autostarts
+# the statusbar, dock, launcher and the filemanager desktop on the
+# session bus — the original shell, unchanged.
 After=systemd-user-sessions.service plymouth-quit.service
 Conflicts=getty@tty1.service
 
 [Service]
 # PAMName=login registers a real logind session (pam_systemd -> seat0),
-# which is what lets the compositor become DRM master via libseat and
-# what lets org.freedesktop.login1.Manager Reboot/PowerOff succeed
-# without a password for the live user (polkit allow_active=yes).
+# which is what lets org.freedesktop.login1.Manager Reboot/PowerOff
+# succeed without a password for the live user (polkit allow_active=yes).
 PAMName=login
 User=ubuntu
 TTYPath=/dev/tty1
@@ -23,9 +22,8 @@ StandardInput=tty
 StandardOutput=journal+console
 StandardError=journal+console
 UtmpIdentifier=tty1
-# DRM-native: the compositor owns the outputs from the seat, the session
-# runs bare on tty1 — no nested X server (that was the Rust compositor's
-# winit requirement, gone with it).
+# The 0.8 desktop is X11: xinit brings Xorg up on vt1 and runs
+# cutefish-session as its client.
 ExecStart=/usr/local/bin/aegis-session
 
 [Install]

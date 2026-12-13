@@ -1,23 +1,25 @@
 #!/bin/sh
 
-# AEGIS OS live ISO — "round 3" from iso/README.md: the first installable set
-# exists (all seven debian components build in the chain), so this assembles
-# them into a bootable image. The base is Ubuntu noble — same as the CI that
-# builds the debs, so every shared-library soname in the Depends lines
-# resolves exactly (cutefishOS did the same: Qt/C++ desktop over Ubuntu).
+# AEGIS OS live ISO — "the original CutefishOS" edition (user verdict: the
+# pinned modern cutefishos master generation is NOT the desktop they want —
+# they linked github.com/cutefishos-ubuntu, the Ubuntu port that packages
+# the ORIGINAL 0.8-era desktop: statusbar + dock + launcher as the separate
+# classic shell, X11 with core's built-in composite manager, the iconic
+# wallpaper). The desktop stack now comes from the cutefishos-ubuntu apt
+# repository (config/archives/cutefish.list.chroot) built for Ubuntu jammy
+# — same distro the port targets, every soname resolves — so the base is
+# jammy and the 14 noble debs of the Qt6 line are NOT in this image.
 #
-# The .debs are NOT built here — the CI "debian package chain" job builds all
-# seven and uploads them as the `debs` artifact; the iso job drops them into
-# config/packages.chroot/ before `lb build`. Locally the same trick works:
-#   cp iso/packaging/aegis-*_*.deb iso/live/config/packages.chroot/
+# The .debs are NOT built here — apt resolves them plus every Qt5/KF5
+# dependency from the jammy archive during lb build. Locally:
 #   cd iso/live && lb build
 
 set -e
 
 lb config noauto \
 	--mode ubuntu \
-	--distribution resolute \
-	--parent-distribution resolute \
+	--distribution jammy \
+	--parent-distribution jammy \
 	--apt-secure false \
 	--initramfs casper \
 	--linux-packages linux-image \

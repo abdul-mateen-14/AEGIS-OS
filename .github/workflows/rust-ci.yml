@@ -273,12 +273,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: download the fourteen debs
-        uses: actions/download-artifact@v4
-        with:
-          name: debs
-          path: iso/live/config/packages.chroot/
-
       - name: live-build
         # 6943e5a: the ubuntu-26.04 runner has no 'ubuntu-archive-keyring'
         # package (that's the Debian-side name) — on Ubuntu hosts the keyring
@@ -403,8 +397,8 @@ jobs:
           # has NO --packages option (run 46916297393: 'unrecognized option')
           sudo lb config \
             --mode ubuntu \
-            --distribution resolute \
-            --parent-distribution resolute \
+            --distribution jammy \
+            --parent-distribution jammy \
             --apt-secure false \
             --initramfs casper \
             --linux-packages linux-image \
@@ -424,8 +418,8 @@ jobs:
             --parent-mirror-binary "http://azure.archive.ubuntu.com/ubuntu"
           # belt and braces: whatever lb config decided, pin the suite in the
           # generated config — ubuntu mode has a release allow-list that
-          # silently rewrote --distribution resolute back to precise (5bf799f)
-          sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="resolute"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="resolute"/' config/bootstrap
+          # silently rewrote --distribution jammy back to precise (5bf799f)
+          sudo sed -i 's/^LB_DISTRIBUTION=.*/LB_DISTRIBUTION="jammy"/; s/^LB_PARENT_DISTRIBUTION=.*/LB_PARENT_DISTRIBUTION="jammy"/' config/bootstrap
           grep -E '^LB_(MODE|DISTRIBUTION|PARENT_DISTRIBUTION)=' config/bootstrap config/common || true
           # record how the debootstrap options landed (name check for f06efdf's
           # parser fix: the space form made getopt glue '--include=gpg' into one
@@ -446,7 +440,7 @@ jobs:
           # signature check is skipped; per-package hashes still validate, and
           # apt inside the chroot re-checks signatures with gpgv afterwards.
           grep -rn 'DEBOOTSTRAP\|APT_SECURE' config/ || true
-          grep -q '^LB_PARENT_DISTRIBUTION="resolute"' config/bootstrap && grep -q '^LB_DISTRIBUTION="resolute"' config/bootstrap || { echo 'FAIL: resolute did not stick'; exit 1; }
+          grep -q '^LB_PARENT_DISTRIBUTION="jammy"' config/bootstrap && grep -q '^LB_DISTRIBUTION="jammy"' config/bootstrap || { echo 'FAIL: jammy did not stick'; exit 1; }
           sudo lb build
 
       - name: ISO sanity (size + file type + session/power stack)
@@ -466,12 +460,16 @@ jobs:
           # other layouts. Wrong path here killed runs 47035072773 + a373dc8
           # with the ISO itself perfectly fine (2 x 1637875712 bytes).
           test -f iso/live/chroot/usr/lib/polkit-1/polkitd || test -f iso/live/chroot/usr/libexec/polkitd || test -f iso/live/chroot/usr/sbin/polkitd
+          # the ORIGINAL 0.8 shell: the core session + the classic separate
+          # shell components from the cutefishos-ubuntu jammy repo
           test -x iso/live/chroot/usr/bin/cutefish-session
-          test -x iso/live/chroot/usr/bin/cutefish-services
-          test -x iso/live/chroot/usr/bin/cutefish-polkit-agent
-          test -x iso/live/chroot/usr/bin/cutefish-compositor
-          test ! -L iso/live/chroot/usr/bin/cutefish-compositor
-          test -f iso/live/chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
+          test -x iso/live/chroot/usr/bin/cutefish-dock
+          test -x iso/live/chroot/usr/bin/cutefish-statusbar
+          test -x iso/live/chroot/usr/bin/cutefish-launcher
+          test -x iso/live/chroot/usr/bin/cutefish-filemanager
+          test -x iso/live/chroot/usr/bin/cutefish-settings
+          test -x iso/live/chroot/usr/bin/cutefish-daemon
+          test -f iso/live/chroot/usr/share/xsessions/cutefish.desktop || test -f iso/live/chroot/usr/share/wayland-sessions/cutefish.desktop
           test -f iso/live/chroot/lib/systemd/system/aegis-session.service
           test -L iso/live/chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
           test -x iso/live/chroot/usr/bin/udisksctl
@@ -493,13 +491,12 @@ jobs:
           # (User=ubuntu) both broke (Password:/Login incorrect forensics)
           test "$(awk -F: '$3==1000' iso/live/chroot/etc/passwd | wc -l)" = "0"
           grep -q '^ubuntu:' iso/live/chroot/etc/passwd || grep -q '^user:' iso/live/chroot/etc/passwd || true
-          # default theme: the alternatives link must RESOLVE to aegis-logo
-          # (plymouth-set-default-theme is gone in plymouth 24.004; the hook
-          # registers + selects the alternative itself — the old check only
-          # verified the link existed while it still pointed at spinner)
+          # default theme: the ORIGINAL cutefish splash is preferred by the
+          # hook (cutefish-plymouth-theme deb), aegis-logo is the fallback —
+          # the alternatives link must resolve to one of them
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.script
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.png
-          readlink iso/live/chroot/etc/alternatives/default.plymouth | grep -q aegis-logo
+          readlink iso/live/chroot/etc/alternatives/default.plymouth | grep -qE 'cutefish|aegis-logo'
           # shutdown splash enablement: Debian's plymouth statically enables
           # poweroff/reboot/halt under /usr/lib/systemd/system/*.target.wants
           # (verified in the deb listing); plymouth-suspend/-resume do NOT

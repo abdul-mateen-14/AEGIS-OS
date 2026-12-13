@@ -1,0 +1,6 @@
+# The cutefishos-ubuntu apt repository — the ORIGINAL 0.8-era CutefishOS
+# desktop, prebuilt for jammy by the Ubuntu port project
+# (github.com/cutefishos-ubuntu). Flat layout; --apt-secure false makes the
+# unsigned index acceptable at build time. The package list that installs
+# from it is config/package-lists/cutefish.list.chroot.
+deb [trusted=yes] https://cutefishos-ubuntu.github.io/packages ./

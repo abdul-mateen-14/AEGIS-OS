@@ -1,0 +1,14 @@
+# The ORIGINAL CutefishOS 0.8 desktop — from the cutefishos-ubuntu apt
+# repository (config/archives/cutefish.list.chroot), prebuilt for jammy.
+# The meta package pulls the complete shell: core (session + built-in X
+# composite manager + daemons), statusbar, dock, launcher, filemanager,
+# settings, screenlocker, wallpapers, icons, gtk-themes, qt-plugins,
+# fishui, libcutefish, calculator, kwin-plugins, updator + fonts.
+cutefish
+# extras the meta does not pull
+cutefish-terminal
+cutefish-screenshot
+cutefish-cursor-themes
+cutefish-plymouth-theme
+texteditor
+cutefish-videoplayer
