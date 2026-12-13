@@ -307,6 +307,24 @@ jobs:
             fi
           done
           [ "$_PATCHED" = "1" ] || echo 'WARNING: no live-build chroot_archives found to patch'
+          # jammy dpkg 1.21.1 (usrmerge paths) refuses the start-stop-daemon
+          # divert removal in lb_chroot_dpkg remove — "rename involves
+          # overwriting /usr/sbin/start-stop-daemon" because the divert target
+          # already exists — which killed the run right after the chroot stage
+          # (run 49085746121, chroot fully built, hooks ran, cutefish-logo
+          # splash selected). Tolerate the removal: append `|| true` INSIDE the
+          # chroot command string for both path spellings.
+          for _D in /usr/lib/live/build/lb_chroot_dpkg \
+                    /usr/share/live/build/scripts/build/chroot_dpkg; do
+            if sudo test -f "$_D"; then
+              sudo sed -i \
+                -e 's|--remove /usr/sbin/start-stop-daemon|--remove /usr/sbin/start-stop-daemon || true|g' \
+                -e 's|--remove /sbin/start-stop-daemon|--remove /sbin/start-stop-daemon || true|g' \
+                "$_D"
+              grep -n 'start-stop-daemon' "$_D" || true
+              echo 'lb_chroot_dpkg patched for jammy dpkg-divert'
+            fi
+          done
           # 085181d cleared memtest (--memtest none verified against the deb:
           # LB_MEMTEST=none exits at line 27) but the binary stage then died
           # in lb_binary_syslinux: ubuntu mode hard-depends on
