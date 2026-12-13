@@ -1,0 +1,436 @@
+passwd: password expiry information changed.
+ln: /root/usr/lib/update-notifier/apt-check: No such file or directory
+ln: /root/usr/lib/ubuntu-release-upgrader/check-new-release: No such file or directory
+ln: /root/usr/lib/ubuntu-release-upgrader/check-new-release-gtk: No such file or directory
+Using CD-ROM mount point /cdrom/
+Identifying... [0607c64ee4e361534200bd7a1d6e85f0-2]
+Scanning disc for index files...
+Found 0 package indexes, 0 source indexes, 0 translation indexes and 0 signatures
+E: Unable to locate any package files, perhaps this is not a Debian Disc or the wrong architecture?
+E: No CD-ROM could be auto-detected or found using the default mount point.
+   You may try the --cdrom option to set the CD-ROM mount point.
+   See 'man apt-cdrom' for more information about the CD-ROM auto-detection and mount point.
+grep: /root/etc/apt/apt.conf.d/50unattended-upgrades: No such file or directory
+[2J[3J[-1;-1f[[0;32m  OK  [0m] Started [0;1;39mShow Plymouth Boot Screen[0m.
+[[0;32m  OK  [0m] Started [0;1;39mForward Password R…s to Plymouth Directory Watch[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mLocal Encrypted Volumes[0m.
+plymouth-start.service
+systemd-timesyncd.service
+[[0;32m  OK  [0m] Started [0;1;39mNetwork Time Synchronization[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mSystem Initialization[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily Cleanup of Temporary Directories[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mPath Units[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mSystem Time Set[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily apt download activities[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily apt upgrade and clean activities[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily dpkg database backup timer[0m.
+[[0;32m  OK  [0m] Started [0;1;39mPeriodic ext4 Onli…ata Check for All Filesystems[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDiscard unused blocks once a week[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily rotation of log files[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDaily man-db regeneration[0m.
+[[0;32m  OK  [0m] Started [0;1;39mMessage of the Day[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mTimer Units[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mD-Bus System Message Bus Socket[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mUUID daemon activation socket[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mSocket Units[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mBasic System[0m.
+         Starting [0;1;39mAccounts Service[0m...
+         Starting [0;1;39mLSB: automatic crash report generation[0m...
+[[0;32m  OK  [0m] Started [0;1;39mRegular background program processing daemon[0m.
+cron.service
+[[0;32m  OK  [0m] Started [0;1;39mD-Bus System Message Bus[0m.
+dbus.service
+         Starting [0;1;39mNetwork Manager[0m...
+[[0;32m  OK  [0m] Started [0;1;39mSave initial kernel messages after boot[0m.
+dmesg.service
+         Starting [0;1;39mRemove Stale Onli…t4 Metadata Check Snapshots[0m...
+         Starting [0;1;39mDispatcher daemon for systemd-networkd[0m...
+         Starting [0;1;39mAuthorization Manager[0m...
+         Starting [0;1;39mSystem Logging Service[0m...
+         Starting [0;1;39mUser Login Management[0m...
+         Starting [0;1;39mDisk Manager[0m...
+         Starting [0;1;39mWPA supplicant[0m...
+apport.service
+[[0;32m  OK  [0m] Started [0;1;39mLSB: automatic crash report generation[0m.
+rsyslog.service
+[[0;32m  OK  [0m] Started [0;1;39mSystem Logging Service[0m.
+[[0;32m  OK  [0m] Started [0;1;39mUser Login Management[0m.
+systemd-logind.service
+[[0;32m  OK  [0m] Started [0;1;39mAuthorization Manager[0m.
+polkit.service
+         Starting [0;1;39mModem Manager[0m...
+[[0;32m  OK  [0m] Started [0;1;39mAccounts Service[0m.
+accounts-daemon.service
+systemd-resolved.service
+[[0;32m  OK  [0m] Started [0;1;39mNetwork Name Resolution[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mHost and Network Name Lookups[0m.
+[[0;32m  OK  [0m] Started [0;1;39mWPA supplicant[0m.
+wpa_supplicant.service
+[[0;32m  OK  [0m] Finished [0;1;39mRemove Stale Onli…ext4 Metadata Check Snapshots[0m.
+[[0;32m  OK  [0m] Started [0;1;39mNetwork Manager[0m.
+NetworkManager.service
+[[0;32m  OK  [0m] Reached target [0;1;39mNetwork[0m.
+         Starting [0;1;39mPermit User Sessions[0m...
+[[0;32m  OK  [0m] Finished [0;1;39mPermit User Sessions[0m.
+systemd-user-sessions.service
+         Starting [0;1;39mHold until boot process finishes up[0m...
+         Starting [0;1;39mTerminate Plymouth Boot Screen[0m...
+[[0;32m  OK  [0m] Finished [0;1;39mHold until boot process finishes up[0m.
+[[0;32m  OK  [0m] Finished [0;1;39mTerminate Plymouth Boot Screen[0m.
+[   27.937188] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0
+[   27.997020] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0
+[   28.345017] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0
+[   28.388952] blk_update_request: I/O error, dev fd0, sector 0 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0
+[   31.127307] aegis-session[713]: aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)
+[   32.569502] aegis-session[751]: X.Org X Server 1.21.1.4
+[   32.571773] aegis-session[751]: X Protocol Version 11, Revision 0
+[   32.574467] aegis-session[751]: Current Operating System: Linux ubuntu 5.15.0-208-generic #218-Ubuntu SMP Wed Dec 2 18:48:38 UTC 2026 x86_64
+[   32.577295] aegis-session[751]: Kernel command line: boot=casper quiet splash vt.global_cursor_default=0 console=tty1 console=ttyS0
+[   32.581421] aegis-session[751]: xorg-server 2:21.1.4-2ubuntu1.7~22.04.16 (For technical support please see http://www.ubuntu.com/support)
+[   32.588218] aegis-session[751]: Current version of pixman: 0.40.0
+[   32.593355] aegis-session[751]: 	Before reporting problems, check http://wiki.x.org
+[   32.598147] aegis-session[751]: 	to make sure that you have the latest version.
+[   32.608163] aegis-session[751]: Markers: (--) probed, (**) from config file, (==) default setting,
+[   32.609946] aegis-session[751]: 	(++) from command line, (!!) notice, (II) informational,
+[   32.619463] aegis-session[751]: 	(WW) warning, (EE) error, (NI) not implemented, (??) unknown.
+[   32.621398] aegis-session[751]: (==) Log file: "/home/ubuntu/.local/share/xorg/Xorg.0.log", Time: Sun Dec 13 11:56:57 2026
+[   32.639187] aegis-session[751]: (==) Using system config directory "/usr/share/X11/xorg.conf.d"
+[   33.063828] aegis-session[751]: xf86EnableIO: failed to enable I/O ports 0000-03ff (Operation not permitted)
+
+AEGIS OS ubuntu ttyS0
+
+ubuntu login: ubuntu
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 5.15.0-208-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+The programs included with the Ubuntu system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Ubuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by
+applicable law.
+
+To run a command as administrator (user "root"), use "sudo <command>".
+See "man sudo_root" for details.
+
+[?2004hubuntu@ubuntu:~$ [   46.118346] aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=999 pid=1008 comm="/usr/bin/dbus-update-activation-environment --syst" label="unconfined")
+[   46.132802] aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+[   46.135618] aegis-session[1008]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
+[   46.140451] aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=999 pid=1002 comm="/usr/bin/cutefish-session " label="unconfined")
+[   46.151091] aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+systemctl status aegis-session --no-pager -l | head -40; echo DIAG1-DONE
+[?2004l● aegis-session.service - AEGIS session (the original CutefishOS 0.8 desktop on X11)
+     Loaded: loaded (/lib/systemd/system/aegis-session.service; enabled; vendor preset: enabled)
+     Active: active (running) since Sun 2026-12-13 11:56:52 UTC; 23s ago
+   Main PID: 713 (dbus-run-sessio)
+      Tasks: 0 (limit: 3461)
+     Memory: 1.0M
+        CPU: 128ms
+     CGroup: /system.slice/aegis-session.service
+             ‣ 713 dbus-run-session -- xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1
+
+Dec 13 11:56:52 ubuntu systemd[1]: Started AEGIS session (the original CutefishOS 0.8 desktop on X11).
+Dec 13 11:56:53 ubuntu systemd[713]: pam_unix(login:session): session opened for user ubuntu(uid=999) by (uid=0)
+DIAG1-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE
+[?2004l===DIAG-XORG===
+[    44.370] (II) systemd-logind: releasing fd for 13:64
+[    44.394] (II) config/udev: Adding input device Power Button (/dev/input/event0)
+[    44.394] (**) Power Button: Applying InputClass "libinput keyboard catchall"
+[    44.394] (II) Using input driver 'libinput' for 'Power Button'
+[    44.399] (II) systemd-logind: got fd for /dev/input/event0 13:64 fd 26 paused 0
+[    44.399] (**) Power Button: always reports core events
+[    44.399] (**) Option "Device" "/dev/input/event0"
+[    44.408] (II) event0  - Power Button: is tagged by udev as: Keyboard
+[    44.409] (II) event0  - Power Button: device is a keyboard
+[    44.410] (II) event0  - Power Button: device removed
+[    44.410] (**) Option "config_info" "udev:/sys/devices/LNXSYSTM:00/LNXPWRBN:00/input/input0/event0"
+[    44.410] (II) XINPUT: Adding extended input device "Power Button" (type: KEYBOARD, id 6)
+[    44.410] (**) Option "xkb_model" "pc105"
+[    44.410] (**) Option "xkb_layout" "us"
+[    44.410] (WW) Option "xkb_variant" requires a string value
+[    44.410] (WW) Option "xkb_options" requires a string value
+[    44.415] (II) event0  - Power Button: is tagged by udev as: Keyboard
+[    44.416] (II) event0  - Power Button: device is a keyboard
+[    44.419] (II) config/udev: removing device AT Translated Set 2 keyboard
+[    44.420] (**) Option "fd" "27"
+[    44.420] (II) event1  - AT Translated Set 2 keyboard: device removed
+[    44.421] (II) UnloadModule: "libinput"
+[    44.421] (II) systemd-logind: releasing fd for 13:65
+[    44.439] (II) config/udev: Adding input device AT Translated Set 2 keyboard (/dev/input/event1)
+[    44.439] (**) AT Translated Set 2 keyboard: Applying InputClass "libinput keyboard catchall"
+[    44.439] (II) Using input driver 'libinput' for 'AT Translated Set 2 keyboard'
+[    44.445] (II) systemd-logind: got fd for /dev/input/event1 13:65 fd 27 paused 0
+[    44.446] (**) AT Translated Set 2 keyboard: always reports core events
+[    44.446] (**) Option "Device" "/dev/input/event1"
+[    44.455] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
+[    44.456] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
+[    44.458] (II) event1  - AT Translated Set 2 keyboard: device removed
+[    44.458] (**) Option "config_info" "udev:/sys/devices/platform/i8042/serio0/input/input1/event1"
+[    44.458] (II) XINPUT: Adding extended input device "AT Translated Set 2 keyboard" (type: KEYBOARD, id 7)
+[    44.458] (**) Option "xkb_model" "pc105"
+[    44.458] (**) Option "xkb_layout" "us"
+[    44.458] (WW) Option "xkb_variant" requires a string value
+[    44.458] (WW) Option "xkb_options" requires a string value
+[    44.465] (II) event1  - AT Translated Set 2 keyboard: is tagged by udev as: Keyboard
+[    44.465] (II) event1  - AT Translated Set 2 keyboard: device is a keyboard
+DIAG2-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE
+[?2004l===DIAG-SESSION-JOURNAL===
+Dec 13 11:56:49 ubuntu systemd-logind[675]: /etc/systemd/logind.conf.d/10-aegis-power.conf:8: Unknown key name 'HandlePowerKeyLongPress' in section 'Login', ignoring.
+Dec 13 11:56:52 ubuntu systemd[1]: Started AEGIS session (the original CutefishOS 0.8 desktop on X11).
+Dec 13 11:56:56 ubuntu aegis-session[713]: aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)
+Dec 13 11:56:57 ubuntu aegis-session[751]: X.Org X Server 1.21.1.4
+Dec 13 11:56:57 ubuntu aegis-session[751]: X Protocol Version 11, Revision 0
+Dec 13 11:56:57 ubuntu aegis-session[751]: Current Operating System: Linux ubuntu 5.15.0-208-generic #218-Ubuntu SMP Wed Dec 2 18:48:38 UTC 2026 x86_64
+Dec 13 11:56:57 ubuntu aegis-session[751]: Kernel command line: boot=casper quiet splash vt.global_cursor_default=0 console=tty1 console=ttyS0
+Dec 13 11:56:57 ubuntu aegis-session[751]: xorg-server 2:21.1.4-2ubuntu1.7~22.04.16 (For technical support please see http://www.ubuntu.com/support)
+Dec 13 11:56:57 ubuntu aegis-session[751]: Current version of pixman: 0.40.0
+Dec 13 11:56:57 ubuntu aegis-session[751]:         Before reporting problems, check http://wiki.x.org
+Dec 13 11:56:57 ubuntu aegis-session[751]:         to make sure that you have the latest version.
+Dec 13 11:56:57 ubuntu aegis-session[751]: Markers: (--) probed, (**) from config file, (==) default setting,
+Dec 13 11:56:57 ubuntu aegis-session[751]:         (++) from command line, (!!) notice, (II) informational,
+Dec 13 11:56:57 ubuntu aegis-session[751]:         (WW) warning, (EE) error, (NI) not implemented, (??) unknown.
+Dec 13 11:56:57 ubuntu aegis-session[751]: (==) Log file: "/home/ubuntu/.local/share/xorg/Xorg.0.log", Time: Sun Dec 13 11:56:57 2026
+Dec 13 11:56:57 ubuntu aegis-session[751]: (==) Using system config directory "/usr/share/X11/xorg.conf.d"
+Dec 13 11:56:58 ubuntu aegis-session[751]: xf86EnableIO: failed to enable I/O ports 0000-03ff (Operation not permitted)
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=999 pid=1008 comm="/usr/bin/dbus-update-activation-environment --syst" label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[1008]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=999 pid=1002 comm="/usr/bin/cutefish-session " label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+DIAG3-DONE
+[?2004hubuntu@ubuntu:~$ [   76.777935] aegis-session[1024]: No global menu service available, waiting for it to start before doing anything
+[   76.781579] aegis-session[1024]: Writing gtk-3.0/settings.ini disable global menu support
+[   76.785665] aegis-session[1024]:   gtk-modules: ("")
+[   76.788773] aegis-session[1024]:   gtk-shell-shows-menubar: 0
+[   77.078228] aegis-session[1002]: Load DE components:  "cutefish-notificationd" ()
+[   77.097865] aegis-session[1002]: Load DE components:  "cutefish-statusbar" ()
+[   77.131034] aegis-session[1002]: Load DE components:  "cutefish-dock" ()
+[   77.164199] aegis-session[1002]: Load DE components:  "cutefish-filemanager" ("--desktop")
+[   77.235946] aegis-session[1002]: Load DE components:  "cutefish-launcher" ()
+[   77.279713] aegis-session[1002]: Load DE components:  "cutefish-powerman" ()
+[   77.322992] aegis-session[1002]: Load DE components:  "cutefish-clipboard" ()
+[   78.544485] aegis-session[1045]: ""
+[   78.546878] aegis-session[1045]: ""
+[   78.699319] aegis-session[1024]: Global menu service became available, starting
+[   78.703845] aegis-session[1024]: Writing gtk-3.0/settings.ini enable global menu support
+[   78.706699] aegis-session[1024]:   gtk-modules: ("", "appmenu-gtk-module")
+[   78.708693] aegis-session[1024]:   gtk-shell-shows-menubar: 1
+[   78.763760] aegis-session[1024]: Up and running but no windows with menus in sight
+[   85.235003] aegis-session[1040]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+echo ===DIAG-BINS===; ls -la /usr/bin/cutefish-* /usr/bin/aegis-* 2>&1 | head -25; ls /usr/share/wayland-sessions/ 2>&1; echo DIAG4-DONE
+[?2004l===DIAG-BINS===
+[   85.348437] aegis-session[1040]: QColor(ARGB 1, 0.113725, 0.0666667, 0.121569) QColor(ARGB 1, 1, 1, 1)
+ls: cannot access '/usr/bin/aegis-*': No such file or directory
+-rwxr-xr-x 1 root root 207248 Nov 21  2021 /usr/bin/cutefish-calculator
+-rwxr-xr-x 1 root root  23080 Feb 10  2022 /usr/bin/cutefish-clipboard
+-rwxr-xr-x 1 root root  23008 Feb 10  2022 /usr/bin/cutefish-cpufreq
+-rwxr-xr-x 1 root root  39312 Jan 28  2022 /usr/bin/cutefish-daemon
+-rwxr-xr-x 1 root root  76176 Dec 27  2021 /usr/bin/cutefish-debinstaller
+-rwxr-xr-x 1 root root 211344 Jan 28  2022 /usr/bin/cutefish-dock
+-rwxr-xr-x 1 root root 698800 Jan 28  2022 /usr/bin/cutefish-filemanager
+-rwxr-xr-x 1 root root 264832 Feb 10  2022 /usr/bin/cutefish-gmenuproxy
+-rwxr-xr-x 1 root root 182680 Jan 28  2022 /usr/bin/cutefish-launcher
+-rwxr-xr-x 1 root root 150136 Feb 10  2022 /usr/bin/cutefish-notificationd
+-rwxr-xr-x 1 root root  43640 Feb 10  2022 /usr/bin/cutefish-polkit-agent
+-rwxr-xr-x 1 root root  64048 Feb 10  2022 /usr/bin/cutefish-powerman
+-rwxr-xr-x 1 root root  35368 Feb 10  2022 /usr/bin/cutefish-screen-brightness
+-rwxr-xr-x 1 root root  80272 Nov 21  2021 /usr/bin/cutefish-screenlocker
+-rwxr-xr-x 1 root root  51600 Jan 28  2022 /usr/bin/cutefish-screenshot
+-rwxr-xr-x 1 root root  18912 Feb 10  2022 /usr/bin/cutefish-sddm-helper
+-rwxr-xr-x 1 root root 125480 Feb 10  2022 /usr/bin/cutefish-session
+-rwxr-xr-x 1 root root 969112 Jan 28  2022 /usr/bin/cutefish-settings
+-rwxr-xr-x 1 root root 338552 Feb 10  2022 /usr/bin/cutefish-settings-daemon
+-rwxr-xr-x 1 root root  35448 Feb 10  2022 /usr/bin/cutefish-shutdown
+-rwxr-xr-x 1 root root 661912 Feb 19  2022 /usr/bin/cutefish-statusbar
+-rwxr-xr-x 1 root root  55696 Dec 27  2021 /usr/bin/cutefish-terminal
+-rwxr-xr-x 1 root root 334224 Jan 28  2022 /usr/bin/cutefish-updator
+-rwxr-xr-x 1 root root 235920 Oct  5  2021 /usr/bin/cutefish-videoplayer
+aegis.desktop
+DIAG4-DONE
+[?2004hubuntu@ubuntu:~$ [   85.992559] aegis-session[1040]: Registering "org.kde.StatusNotifierHost-1040" as system tray
+[   86.033401] aegis-session[1040]: bool MprisManager::canGoNext() const None service available/selected
+[   86.045193] aegis-session[1040]: bool MprisManager::canPause() const None service available/selected
+[   86.047187] aegis-session[1040]: bool MprisManager::canPlay() const None service available/selected
+[   86.049603] aegis-session[1040]: bool MprisManager::canGoPrevious() const None service available/selected
+[   86.205375] aegis-session[1040]: com.cutefish.pulseaudio: No object for name "auto_null.monitor"
+[   88.271050] aegis-session[1042]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+[   88.365126] aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+[   88.367294] aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+[   88.368987] aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+[   89.063910] aegis-session[1042]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+[   92.583018] aegis-session[1043]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+[   97.360388] aegis-session[1043]: added:  "Calculator" true
+[   97.436854] aegis-session[1043]: added:  "Package Installer" true
+[   97.439887] aegis-session[1043]: added:  "File Manager" true
+[   97.442902] aegis-session[1043]: added:  "Screenshot" true
+[   97.445902] aegis-session[1043]: added:  "Settings" true
+[   97.448556] aegis-session[1043]: added:  "Terminal" true
+[   97.451040] aegis-session[1043]: added:  "System update" true
+[   97.453818] aegis-session[1043]: added:  "Video Player" true
+[   97.460905] aegis-session[1043]: added:  "mpv Media Player" true
+echo ===DIAG-ENV===; cat /usr/bin/cutefish-wayland-session; for p in $(pgrep -f 'cutefish-session|aegis-compositor|Xorg'); do echo "--- pid $p $(cat /proc/$p/comm 2>/dev/null)"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|WAYLAND_SOCKET|XAUTHORITY|XDG_RUNTIME_DIR)='; done; echo DIAG5-DONE
+[?2004l===DIAG-ENV===
+cat: /usr/bin/cutefish-wayland-session: No such file or directory
+--- pid 713 dbus-run-sessio
+XDG_RUNTIME_DIR=/run/user/999
+--- pid 748 xinit
+XDG_RUNTIME_DIR=/run/user/999
+--- pid 751 Xorg
+XDG_RUNTIME_DIR=/run/user/999
+--- pid 1002 cutefish-sessio
+XDG_RUNTIME_DIR=/run/user/999
+DISPLAY=:0
+DIAG5-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-FM===; pgrep -af 'aegis-files|cutefish-filemanager'; for p in $(pgrep -f 'aegis-files|cutefish-filemanager'); do echo "-- pid $p comm=$(cat /proc/$p/comm 2>/dev/null) state=$(awk '/^State/{print $2}' /proc/$p/status 2>/dev/null) wchan=$(cat /proc/$p/wchan 2>/dev/null)"; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -E '^(QT_QUICK_BACKEND|LIBGL_ALWAYS_SOFTWARE|WAYLAND_DISPLAY|DISPLAY|DBUS_SESSION_BUS_ADDRESS)='; echo "-- fds: $(ls -la /proc/$p/fd 2>/dev/null | grep -c socket) sockets"; done; ls -la /run/user/1000/bus 2>&1; DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.cutefish.DisplayConfig1 2>&1 | tail -3; DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.cutefish.FileManager 2>&1 | tail -3; journalctl -b --no-pager 2>/dev/null | grep -aiE 'filemanager|toolkit|skia|fishui|qml|No desktop' | tail -25; echo DIAG6-DONE
+[?2004l===DIAG-FM===
+1042 /usr/bin/cutefish-filemanager --desktop
+1091 /lib/x86_64-linux-gnu/libexec/kf5/kioslave5 /usr/lib/x86_64-linux-gnu/qt5/plugins/kf5/kio/kio_file.so file  local:/run/user/999/cutefish-filemanagerztzeOz.1.slave-socket
+-- pid 1042 comm=cutefish-filema state=S wchan=do_poll.constprop.0
+LIBGL_ALWAYS_SOFTWARE=1
+DBUS_SESSION_BUS_ADDRESS=unix:abstract=/tmp/dbus-uf9h4WHZCj,guid=e94a4399534f63d9f3d9b7896b1e8808
+QT_QUICK_BACKEND=software
+DISPLAY=:0
+-- fds: 5 sockets
+-- pid 1091 comm=kioslave5 state=S wchan=do_poll.constprop.0
+LIBGL_ALWAYS_SOFTWARE=1
+DBUS_SESSION_BUS_ADDRESS=unix:abstract=/tmp/dbus-uf9h4WHZCj,guid=e94a4399534f63d9f3d9b7896b1e8808
+QT_QUICK_BACKEND=software
+DISPLAY=:0
+-- fds: 3 sockets
+ls: cannot access '/run/user/1000/bus': No such file or directory
+Failed to open connection to "session" message bus: Failed to connect to socket /run/user/1000/bus: No such file or directory
+Failed to open connection to "session" message bus: Failed to connect to socket /run/user/1000/bus: No such file or directory
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-filemanager" ("--desktop")
+DIAG6-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-LDD===; ldd /usr/bin/aegis-files 2>&1 | grep -iE 'not found|toolkit|skia|fishui|qt' | head -12; ls /usr/share/aegis-files/ /usr/share/cutefish-filemanager/ 2>&1 | head -10; echo DIAG7-DONE
+[?2004l===DIAG-LDD===
+ls: cannot access '/usr/share/aegis-files/': No such file or directory
+/usr/share/cutefish-filemanager/:
+translations
+DIAG7-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-JTAIL===; journalctl -b --no-pager 2>/dev/null | tail -60; echo DIAG8-DONE
+[?2004l===DIAG-JTAIL===
+Dec 13 11:57:07 ubuntu systemd[730]: Startup finished in 12.931s.
+Dec 13 11:57:07 ubuntu console-setup.sh[625]: setupcon: We are not on the console, the console is left unconfigured.
+Dec 13 11:57:07 ubuntu systemd[1]: Finished Set console font and keymap.
+Dec 13 11:57:07 ubuntu systemd[1]: Startup finished in 17.472s (kernel) + 25.172s (userspace) = 42.644s.
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=999 pid=1008 comm="/usr/bin/dbus-update-activation-environment --syst" label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[1008]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=999 pid=1002 comm="/usr/bin/cutefish-session " label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:24 ubuntu systemd[1]: systemd-hostnamed.service: Deactivated successfully.
+Dec 13 11:57:31 ubuntu dbus-daemon[667]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+Dec 13 11:57:31 ubuntu pulseaudio[740]: GetManagedObjects() failed: org.freedesktop.DBus.Error.NoReply: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+Dec 13 11:57:41 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.26' (uid=999 pid=1022 comm="/usr/bin/cutefish-settings-daemon " label="unconfined")
+Dec 13 11:57:41 ubuntu systemd[1]: Starting Daemon for power management...
+Dec 13 11:57:41 ubuntu aegis-session[1024]: No global menu service available, waiting for it to start before doing anything
+Dec 13 11:57:41 ubuntu aegis-session[1024]: Writing gtk-3.0/settings.ini disable global menu support
+Dec 13 11:57:41 ubuntu aegis-session[1024]:   gtk-modules: ("")
+Dec 13 11:57:41 ubuntu aegis-session[1024]:   gtk-shell-shows-menubar: 0
+Dec 13 11:57:42 ubuntu dbus-daemon[667]: [system] Successfully activated service 'org.freedesktop.UPower'
+Dec 13 11:57:42 ubuntu systemd[1]: Started Daemon for power management.
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-notificationd" ()
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-statusbar" ()
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-dock" ()
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-filemanager" ("--desktop")
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-launcher" ()
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-powerman" ()
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-clipboard" ()
+Dec 13 11:57:43 ubuntu aegis-session[1045]: ""
+Dec 13 11:57:43 ubuntu aegis-session[1045]: ""
+Dec 13 11:57:43 ubuntu aegis-session[1024]: Global menu service became available, starting
+Dec 13 11:57:43 ubuntu aegis-session[1024]: Writing gtk-3.0/settings.ini enable global menu support
+Dec 13 11:57:43 ubuntu aegis-session[1024]:   gtk-modules: ("", "appmenu-gtk-module")
+Dec 13 11:57:43 ubuntu aegis-session[1024]:   gtk-shell-shows-menubar: 1
+Dec 13 11:57:43 ubuntu aegis-session[1024]: Up and running but no windows with menus in sight
+Dec 13 11:57:44 ubuntu polkitd(authority=local)[673]: Registered Authentication Agent for unix-session:1 (system bus name :1.30 [/usr/bin/cutefish-polkit-agent], object path /com/cutefish/PolicyKit1/AuthenticationAgent, locale en_US.UTF-8)
+Dec 13 11:57:50 ubuntu dbus-daemon[667]: [system] Activating service name='com.cutefish.Daemon' requested by ':1.31' (uid=999 pid=1043 comm="/usr/bin/cutefish-launcher " label="unconfined") (using servicehelper)
+Dec 13 11:57:50 ubuntu aegis-session[1040]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+Dec 13 11:57:50 ubuntu aegis-session[1040]: QColor(ARGB 1, 0.113725, 0.0666667, 0.121569) QColor(ARGB 1, 1, 1, 1)
+Dec 13 11:57:51 ubuntu aegis-session[1040]: Registering "org.kde.StatusNotifierHost-1040" as system tray
+Dec 13 11:57:51 ubuntu aegis-session[1040]: bool MprisManager::canGoNext() const None service available/selected
+Dec 13 11:57:51 ubuntu aegis-session[1040]: bool MprisManager::canPause() const None service available/selected
+Dec 13 11:57:51 ubuntu aegis-session[1040]: bool MprisManager::canPlay() const None service available/selected
+Dec 13 11:57:51 ubuntu aegis-session[1040]: bool MprisManager::canGoPrevious() const None service available/selected
+Dec 13 11:57:51 ubuntu aegis-session[1040]: com.cutefish.pulseaudio: No object for name "auto_null.monitor"
+Dec 13 11:57:53 ubuntu aegis-session[1042]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+Dec 13 11:57:53 ubuntu aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+Dec 13 11:57:53 ubuntu aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+Dec 13 11:57:53 ubuntu aegis-session[1040]: QVariantMap MprisManager::metadata() const None service available/selected
+Dec 13 11:57:54 ubuntu aegis-session[1042]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+Dec 13 11:57:56 ubuntu dbus-daemon[667]: [system] Successfully activated service 'com.cutefish.Daemon'
+Dec 13 11:57:57 ubuntu aegis-session[1043]: qt.gui.icc: fromIccProfile: failed minimal tag size sanity
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Calculator" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Package Installer" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "File Manager" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Screenshot" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Settings" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Terminal" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "System update" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "Video Player" true
+Dec 13 11:58:02 ubuntu aegis-session[1043]: added:  "mpv Media Player" true
+DIAG8-DONE
+[?2004hubuntu@ubuntu:~$ echo ===DIAG-ICONS===; ls -la /home/ubuntu/Desktop /etc/skel/Desktop 2>&1; cat /home/ubuntu/.config/user-dirs.dirs 2>&1; ls /usr/share/icons/ 2>&1; head -8 /usr/share/icons/Aegis/index.theme 2>&1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'desktop|icon theme|foldermodel' | grep -av 'icon=' | tail -20; echo DIAG9-DONE
+[?2004l===DIAG-ICONS===
+/etc/skel/Desktop:
+total 2
+drwxr-xr-x 2 root root  71 Dec 13 11:50 .
+drwxr-xr-x 3 root root 102 Dec 13 11:50 ..
+-rw-r--r-- 1 root root 166 Dec 13 11:50 Files.desktop
+-rw-r--r-- 1 root root 292 Dec 13 11:50 Notes.txt
+-rw-r--r-- 1 root root 204 Dec 13 11:50 README.txt
+
+/home/ubuntu/Desktop:
+total 12
+drwxr-xr-x  2 ubuntu ubuntu 100 Dec 13 11:56 .
+drwxr-x--- 13 ubuntu ubuntu 340 Dec 13 11:57 ..
+-rw-r--r--  1 ubuntu ubuntu 166 Dec 13 11:56 Files.desktop
+-rw-r--r--  1 ubuntu ubuntu 292 Dec 13 11:56 Notes.txt
+-rw-r--r--  1 ubuntu ubuntu 204 Dec 13 11:56 README.txt
+# This file is written by xdg-user-dirs-update
+# If you want to change or add directories, just edit the line you're
+# interested in. All local changes will be retained on the next run.
+# Format is XDG_xxx_DIR="$HOME/yyy", where yyy is a shell-escaped
+# homedir-relative path, or XDG_xxx_DIR="/yyy", where /yyy is an
+# absolute path. No other format is supported.
+# 
+XDG_DESKTOP_DIR="$HOME/Desktop"
+XDG_DOWNLOAD_DIR="$HOME/Downloads"
+XDG_TEMPLATES_DIR="$HOME/Templates"
+XDG_PUBLICSHARE_DIR="$HOME/Public"
+XDG_DOCUMENTS_DIR="$HOME/Documents"
+XDG_MUSIC_DIR="$HOME/Music"
+XDG_PICTURES_DIR="$HOME/Pictures"
+XDG_VIDEOS_DIR="$HOME/Videos"
+Adwaita     Humanity	   default  ubuntu-mono-dark
+Crule	    Humanity-Dark  hicolor  ubuntu-mono-light
+Crule-dark  LoginIcons	   locolor
+head: cannot open '/usr/share/icons/Aegis/index.theme' for reading: No such file or directory
+Dec 13 11:56:52 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.hostname1' unit='dbus-org.freedesktop.hostname1.service' requested by ':1.8' (uid=0 pid=669 comm="/usr/sbin/NetworkManager --no-daemon " label="unconfined")
+Dec 13 11:56:53 ubuntu udisksd[676]: Acquired the name org.freedesktop.UDisks2 on the system message bus
+Dec 13 11:56:54 ubuntu dbus-daemon[667]: [system] Successfully activated service 'org.freedesktop.hostname1'
+Dec 13 11:56:55 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.8' (uid=0 pid=669 comm="/usr/sbin/NetworkManager --no-daemon " label="unconfined")
+Dec 13 11:56:55 ubuntu NetworkManager[669]: <info>  [1797163015.5524] manager: (lo): new Generic device (/org/freedesktop/NetworkManager/Devices/1)
+Dec 13 11:56:56 ubuntu dbus-daemon[667]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 13 11:56:56 ubuntu aegis-session[713]: aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)
+Dec 13 11:56:56 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.RealtimeKit1' unit='rtkit-daemon.service' requested by ':1.15' (uid=999 pid=739 comm="/usr/bin/pipewire-media-session " label="unconfined")
+Dec 13 11:56:56 ubuntu dbus-daemon[667]: [system] Successfully activated service 'org.freedesktop.RealtimeKit1'
+Dec 13 11:57:03 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.network1' unit='dbus-org.freedesktop.network1.service' requested by ':1.21' (uid=0 pid=830 comm="/usr/bin/networkctl list --no-pager --no-legend " label="unconfined")
+Dec 13 11:57:03 ubuntu dbus-daemon[667]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.network1.service': Unit dbus-org.freedesktop.network1.service not found.
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.1' (uid=999 pid=1008 comm="/usr/bin/dbus-update-activation-environment --syst" label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[1008]: dbus-update-activation-environment: warning: error sending to systemd: org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=999 pid=1002 comm="/usr/bin/cutefish-session " label="unconfined")
+Dec 13 11:57:11 ubuntu aegis-session[744]: dbus-daemon[744]: [session uid=999 pid=744] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+Dec 13 11:57:31 ubuntu pulseaudio[740]: GetManagedObjects() failed: org.freedesktop.DBus.Error.NoReply: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+Dec 13 11:57:41 ubuntu dbus-daemon[667]: [system] Activating via systemd: service name='org.freedesktop.UPower' unit='upower.service' requested by ':1.26' (uid=999 pid=1022 comm="/usr/bin/cutefish-settings-daemon " label="unconfined")
+Dec 13 11:57:42 ubuntu dbus-daemon[667]: [system] Successfully activated service 'org.freedesktop.UPower'
+Dec 13 11:57:42 ubuntu aegis-session[1002]: Load DE components:  "cutefish-filemanager" ("--desktop")
+DIAG9-DONE
+[?2004hubuntu@ubuntu:~$ 
