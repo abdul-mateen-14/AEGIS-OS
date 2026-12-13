@@ -469,8 +469,8 @@ jobs:
           test -x iso/live/chroot/usr/bin/cutefish-session
           test -x iso/live/chroot/usr/bin/cutefish-services
           test -x iso/live/chroot/usr/bin/cutefish-polkit-agent
-          test -x iso/live/chroot/usr/bin/aegis-compositor
-          test -L iso/live/chroot/usr/bin/cutefish-compositor
+          test -x iso/live/chroot/usr/bin/cutefish-compositor
+          test ! -L iso/live/chroot/usr/bin/cutefish-compositor
           test -f iso/live/chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
           test -f iso/live/chroot/lib/systemd/system/aegis-session.service
           test -L iso/live/chroot/etc/systemd/system/multi-user.target.wants/aegis-session.service
