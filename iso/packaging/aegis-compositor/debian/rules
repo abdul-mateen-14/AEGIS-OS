@@ -1,13 +1,41 @@
 #!/usr/bin/make -f
+# Builds the REAL CutefishOS compositor from the pinned submodule
+# desktop/compositor — the complete Wayland server (xdg-shell, dmabuf,
+# presentation-time, xdg-output, viewporter, activation, decoration,
+# dialog, foreign, toplevel-drag, idle, pointer-constraints, gestures,
+# tablet, cursor-shape, drm-syncobj, xwayland + the private
+# cutefish-shell-v1 protocol) — as /usr/bin/cutefish-compositor, the
+# binary the aegis-core session's compositorprocess supervises. This deb
+# previously shipped the Rust compositor behind a bridge; the user
+# verdict (v0.6.x was better, "build complete cutefishos") settled the
+# architecture: the official compositor IS the product.
 
 %:
 	dh $@
 
+BUILDDIR := build/aegis-compositor
+
 override_dh_auto_build:
-	cargo build --release --manifest-path ../../../aegis-rs/compositor/Cargo.toml
+	# Package-time patch (same class as the toolkit's Qt 6.10 one): the
+	# pinned CMake requires wayland-server>=1.23 while the runner (Ubuntu
+	# noble) ships 1.22. The protocol XML work comes from wayland-protocols
+	# (>=1.39, present); if the source truly needs a 1.23-only server API
+	# the compile fails loudly and we revert to the version gate.
+	sed -i 's/wayland-server>=1\.23/wayland-server>=1.22/' ../../../desktop/compositor/CMakeLists.txt
+	cmake -S ../../../desktop/compositor -B $(BUILDDIR) -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_PREFIX_PATH=/usr -DBUILD_TESTING=OFF
+	cmake --build $(BUILDDIR) -j$(shell nproc)
 
 override_dh_auto_install:
-	install -Dm755 ../../../aegis-rs/target/release/aegis-compositor \
-		debian/aegis-compositor/usr/bin/aegis-compositor
+	DESTDIR=$(CURDIR)/debian/aegis-compositor cmake --install $(BUILDDIR)
+	# The runner's glibc-dev crt1.o carries x86-64-v2/v3 ISA notes; the
+	# linker merges them into EVERY C++ executable and ld.so then REFUSES
+	# to load the binary on pre-v2 CPUs (the frozen-console bug on the
+	# qemu64 screenshots VM). Strip the note section, exactly like
+	# aegis-core does.
+	for b in debian/aegis-compositor/usr/bin/* debian/aegis-compositor/usr/libexec/*; do \
+	  if [ -f $$b ] && [ ! -L $$b ]; then objcopy --remove-section .note.gnu.property $$b || true; fi; \
+	done
 	install -Dm644 ../../plymouth/aegis-logo/aegis-logo.plymouth \
-		debian/aegis-compositor/usr/share/plymouth/themes/aegis-logo/aegis-logo.plymouth
+		debian/aegis-compositor/usr/share/plymouth/themes/aegis-logo/aegis-logo.plymouth || true

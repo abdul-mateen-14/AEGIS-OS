@@ -1,68 +1,38 @@
 #!/bin/sh
 # aegis-session — the AEGIS OS session entry point on the live image.
-# The Rust compositor (Smithay backend_winit + renderer_gl) nests inside an
-# X server: winit has no DRM backend in this build, so a bare-tty launch
-# dies instantly and the TTYPath hangup freezes the last text frame (the
-# "terminal screenshots" bug). Xorg on vt1 gives winit a real GLX surface
-# that lands on the framebuffer — and running the FULL Cutefish session
-# (cutefish-wayland-session) as the X client means cutefish-session
-# supervises the compositor (via the /usr/bin/cutefish-compositor bridge)
-# and autostarts the island shell, dock, services daemon and polkit agent
-# on the session bus — the complete GUI, not just a bare compositor.
+# The compositor IS the CutefishOS compositor now (aegis-compositor deb):
+# a DRM/KMS master through libseat, so the session runs BARE on tty1 —
+# PAMName=login in the unit registers the logind seat, no nested X server.
+# /usr/bin/cutefish-wayland-session (aegis-core) exports
+# WAYLAND_DISPLAY=cutefish-0 and execs cutefish-session, which supervises
+# cutefish-compositor, starts the filemanager daemon desktop, the services
+# daemon and the polkit agent on the session bus — the complete desktop.
 # XDG session plumbing so the toolkit and aegis-id resolve their storage.
 
-export XDG_SESSION_TYPE=x11
+export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_DESKTOP=AEGIS
 export XDG_CURRENT_DESKTOP=AEGIS
+export DESKTOP_SESSION=AEGIS
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-# Software rendering for the Qt clients of the session. The CI VM (and any
-# machine without a usable DRM render node) gives the Wayland clients no
-# EGL device: the compositor reaches GL through the outer X server
-# (PLATFORM_X11_KHR, llvmpipe), but a Wayland client's EGL platform needs a
-# render node, and without one Qt logs "failed to get driver name for fd -1"
-# and a QML app (the filemanager) can never create its first window — the
-# boot logs showed it admitted, trusted, and then silently surfacing nothing.
-# The QML software backend renders through CPU raster + wl_shm and needs no
-# EGL at all, which is exactly the right trade here.
-export QT_QUICK_BACKEND=software
+# Software rendering for the compositor AND the Qt clients: the CI VM (and
+# any machine without a usable DRM render device) runs llvmpipe everywhere.
+# The compositor allocates GBM buffers on the render node and samples them
+# with GLES; the QML clients raster on CPU and ship wl_shm — no EGL device
+# needed anywhere.
 export LIBGL_ALWAYS_SOFTWARE=1
+export QT_QUICK_BACKEND=software
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and
-# the serial transcript. (A bare `> /dev/console` needs root — we don't
-# have it under User=ubuntu, and we don't need it.)
-echo "aegis-session: launching Xorg on vt1 (client selection follows)"
+# the serial transcript.
+echo "aegis-session: launching the Wayland session (DRM-native, no Xorg)"
 
-# Prefer the full Cutefish session manager; fall back so SOMETHING always
-# renders under X rather than leaving a frozen console.
-if [ -x /usr/bin/cutefish-wayland-session ]; then
-    CLIENT=/usr/bin/cutefish-wayland-session
-elif [ -x /usr/bin/cutefish-session ]; then
-    echo "aegis-session: cutefish-wayland-session missing, using cutefish-session"
-    CLIENT=/usr/bin/cutefish-session
-else
-    echo "aegis-session: session manager missing, using bare compositor"
-    CLIENT=/usr/bin/aegis-compositor
-fi
+# No X: the compositor owns the DRM outputs directly from the seat.
+unset DISPLAY XAUTHORITY WAYLAND_SOCKET
 
-# The compositor must pick winit's X11 backend: winit 0.31 routes to Wayland
-# whenever WAYLAND_DISPLAY/WAYLAND_SOCKET are set (WINIT_UNIX_BACKEND is gone
-# in 0.31), and upstream's session manager exports WAYLAND_DISPLAY for its
-# real-Wayland-compositor design. This OS nests the compositor INSIDE Xorg, so
-# drop both vars for the whole xinit tree — the compositor re-exports
-# WAYLAND_DISPLAY for its own shell clients after its backend is up.
-unset WAYLAND_DISPLAY WAYLAND_SOCKET
-# The compositor renders through Xorg :0 (winit's X11 backend). xinit normally
-# exports DISPLAY for its client tree, but runs 91d5876/b5c7a41 proved the
-# compositor can reach winit init with NO display variable at all — export it
-# here so every layer below (session script, cutefish-session, spawned
-# children) carries it. The cookie lives in the default ~/.Xauthority: Xorg
-# and every client run as the same user.
-export DISPLAY=:0
-
-# dbus-run-session gives the whole xinit tree a session bus (cutefish-session
-# and its autostarted daemons all bind to it).
-exec dbus-run-session -- xinit "$CLIENT" -- /usr/bin/Xorg :0 -depth 24 vt1
+# dbus-run-session gives the whole session tree a session bus
+# (cutefish-session and its autostarted daemons all bind to it).
+exec dbus-run-session -- /usr/bin/cutefish-wayland-session

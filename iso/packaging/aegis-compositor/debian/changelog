@@ -1,3 +1,13 @@
+aegis-compositor (0.7.0) unstable; urgency=medium
+
+  * The REAL CutefishOS compositor replaces the Rust bridge: this deb now
+    builds the pinned cutefishos/cutefish-compositor (full Wayland server,
+    DRM/KMS via libseat, the complete cutefish-shell-v1 protocol) as
+    /usr/bin/cutefish-compositor — the binary the aegis-core session
+    supervises. No more Xorg nesting: the session runs bare on the tty.
+
+ -- Aegis OS <z@z.ai>  Sat, 13 Dec 2026 10:00:00 +0000
+
 aegis-compositor (0.1.0) unstable; urgency=medium
 
   * First Rust compositor of the new system (W102): nested winit backend,

@@ -1,32 +1,23 @@
 # The AEGIS OS live system — the vehicle plus the AEGIS desktop stack.
 # Ubuntu noble base (same distro the debs are built on — sonames match).
-# The seven aegis-* debs come in through config/packages.chroot/ (built by
-# the CI debian package chain), so they are NOT listed here.
+# The fourteen aegis-* debs come in through config/packages.chroot/ (built
+# by the CI debian package chain), so they are NOT listed here.
 
 linux-image-generic
 casper
 plymouth
 plymouth-themes
 network-manager
-xserver-xorg
-xserver-xorg-video-fbdev
-xinit
+# The compositor is DRM-native (libseat/logind): no X server in the image.
 libgl1-mesa-dri
-# GL stack the Rust compositor's winit/GLX path and Xorg glamor need;
-# dbus-x11 provides dbus-launch for session scripts.
+# GL stack: the compositor allocates GBM buffers on the render node and
+# samples them with GLES (llvmpipe on the VM).
 libgl1
-libglx-mesa0
 libegl1
 libgbm1
-dbus-x11
-# X11 client-side libs the Smithay/winit compositor loads at runtime
-# (xkbcommon-x11 for keymaps, randr/xi/xcursor for the winit X backend)
-libxkbcommon-x11-0
+libwayland-client0
+# keymap support for the compositor's libxkbcommon path
 libxkbcommon0
-libxrandr2
-libxi6
-libxcursor1
-xfonts-base
 fonts-dejavu-core
 fonts-noto-core
 grub-pc-bin

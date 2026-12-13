@@ -2,17 +2,23 @@ Source: aegis-compositor
 Section: x11
 Priority: optional
 Maintainer: Aegis OS <z@z.ai>
-Build-Depends: debhelper-compat (= 13), cargo, rustc, pkg-config, libegl-dev, libgl-dev
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, pkg-config, wayland-protocols, libwayland-dev, libegl-dev, libgles-dev, libgl-dev, libdrm-dev, libgbm-dev, libinput-dev, libseat-dev, libxkbcommon-dev, libudev-dev, libharfbuzz-dev, libfreetype-dev, libfontconfig-dev, libicu-dev, libxcb1-dev, libxcb-composite0-dev, libxcb-shape0-dev, libxcb-sync-dev, libxcb-xfixes0-dev, aegis-toolkit, aegis-framework
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
 Package: aegis-compositor
 Architecture: amd64
 Depends: ${misc:Depends}, ${shlibs:Depends}
-Description: The AEGIS Wayland compositor (Rust)
- Window management, output composition and the Wayland server for the
- AEGIS desktop, one process. Built on Smithay (MIT). This is the new
- Rust system (W102); the old QML shell stack lives under old/.
+Description: The AEGIS Wayland compositor (CutefishOS compositor)
+ The complete CutefishOS Wayland compositor and window manager — DRM/KMS
+ master via libseat, the full standard protocol set plus the private
+ cutefish-shell-v1 protocol, the embedded shell assets and the display
+ configuration D-Bus interface — built from the pinned cutefishos/
+ cutefish-compositor sources and shipped as the compositor the
+ aegis-core session supervises. Rebranded distribution of the
+ CutefishOS compositor; internal binary names keep upstream
+ compatibility (cutefish-compositor, cutefish-displayctl,
+ cutefish-screenshot, cutefish-auth-helper).
  .
  The upstream source may be obtained from the AEGIS-OS repository
- (github.com/abdul-mateen-14/AEGIS-OS) under iso/packaging.
+ (github.com/abdul-mateen-14/AEGIS-OS) under desktop/compositor.

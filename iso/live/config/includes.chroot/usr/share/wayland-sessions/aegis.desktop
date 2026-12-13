@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=AEGIS OS
-Comment=The AEGIS Wayland session (Rust compositor + island shell)
+Comment=The AEGIS Wayland session (CutefishOS compositor + shell)
 Exec=/usr/local/bin/aegis-session
 Type=Application
 DesktopNames=AEGIS
