@@ -407,9 +407,12 @@ jobs:
         # config/packages.chroot/ makes live-build install it over the apt
         # repo's cutefish-settings 0.8 in the chroot.
         run: |
+          rm -rf /tmp/settings-src
+          git clone --depth 1 https://github.com/cutefishos-ubuntu/settings /tmp/settings-src
           mkdir -p iso/live/config/packages.chroot /tmp/debout
           docker run --rm \
             -v "$PWD/iso/patches/cutefish-settings:/in:ro" \
+            -v /tmp/settings-src:/src/settings \
             -v /tmp/debout:/out \
             ubuntu:22.04 bash /in/build.sh
           cp -v /tmp/debout/cutefish-settings_*.deb iso/live/config/packages.chroot/

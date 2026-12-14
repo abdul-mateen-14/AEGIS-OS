@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-    git cmake g++ make \
+    cmake g++ make patch \
     debhelper extra-cmake-modules \
     qtbase5-dev qtdeclarative5-dev qtquickcontrols2-5-dev \
     qttools5-dev qttools5-dev-tools libqt5x11extras5-dev \
@@ -20,12 +20,12 @@ apt-get install -y -qq --no-install-recommends \
     libkf5networkmanagerqt-dev libkf5config-dev modemmanager-qt-dev \
     libqapt-dev pkg-config
 
-rm -rf /src/settings
-git clone --depth 1 https://github.com/cutefishos-ubuntu/settings /src/settings
+# /src/settings is the shallow clone made on the HOST (git inside this
+# container died on TLS: --no-install-recommends leaves no CA bundle)
 cd /src/settings
 
-git apply --check /in/0001-aegis-id-page.patch
-git apply /in/0001-aegis-id-page.patch
+patch -p1 --dry-run < /in/0001-aegis-id-page.patch
+patch -p1 < /in/0001-aegis-id-page.patch
 
 dpkg-buildpackage -b -us -uc -j"$(nproc)"
 
