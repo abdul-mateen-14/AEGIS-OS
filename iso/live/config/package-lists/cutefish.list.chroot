@@ -12,10 +12,16 @@ cutefish-cursor-themes
 cutefish-plymouth-theme
 texteditor
 cutefish-videoplayer
-# icon theme fallbacks: the shipped Crule-dark theme declares
-# Inherits=Adwaita,hicolor — without these every icon lookup in the dock,
-# the launcher and the filemanager desktop falls through to nothing
+# icon theme fallbacks: the shipped Crule theme declares
+# Inherits=Adwaita,hicolor — hicolor-icon-theme is needed so lookups land
 # (v0.8.0 shipped desktop items as bare text labels and a dock with no
-# app icons at all)
-adwaita-icon-theme
+# app icons at all). adwaita-icon-theme is deliberately NOT installed:
+# its ~60k-file tree made the first icon walk take minutes under TCG —
+# the screen froze on the first painted frame and the serial console
+# dropped output (CPU starvation). Every icon the shell uses resolves in
+# Crule itself; hicolor catches the rest.
 hicolor-icon-theme
+# gtk-update-icon-cache, to build the icon-theme.cache binaries for
+# Crule/hicolor in the chroot (hook 0130) — a cached theme skips the
+# per-lookup directory walks that starved the emulated CPU
+libgtk-3-bin

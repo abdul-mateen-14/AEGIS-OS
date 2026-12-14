@@ -113,7 +113,7 @@ def main():
     for d in args.libdir:
         qemu_cmd += ["-L", d]
     qemu_cmd += [
-        "-m", args.mem, "-smp", "2",
+        "-m", args.mem, "-smp", "4",
         "-machine", f"accel={accel}",
         # -cpu max: expose every ISA the accelerator supports (SSE4.2/POPCNT/
         # AVX2 under TCG). Without it the guest defaults to qemu64 (x86-64-v1)
@@ -211,8 +211,8 @@ def main():
                         (now + 120, "echo ===DIAG-ICONS===; ls -la /home/ubuntu/Desktop /etc/skel/Desktop 2>&1; cat /home/ubuntu/.config/user-dirs.dirs 2>&1; ls /usr/share/icons/ 2>&1; head -5 /etc/skel/.config/kdeglobals 2>&1; dpkg -l cutefish-settings 2>&1 | tail -1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'desktop|icon theme|foldermodel' | grep -av 'icon=' | tail -20; echo DIAG9-DONE"),
                         (now + 134, "echo ===DIAG-DOCK===; pgrep -af cutefish-dock; for p in $(pgrep -f cutefish-dock); do echo \"-- dock pid $p\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|QT_QUICK_BACKEND|DBUS_SESSION_BUS_ADDRESS)='; done; echo '--- /etc conf:'; cat /etc/cutefish-dock-list.conf 2>&1; echo '--- user conf:'; cat /home/ubuntu/.config/cutefish-dock-list.conf 2>/dev/null || echo none; journalctl -b --no-pager 2>/dev/null | grep -aiE 'dock|favorite|dock-list' | tail -15; echo DIAG10-DONE"),
                         (now + 190, "echo ===LAUNCH-AEGISID===; SPID=$(pgrep -f cutefish-session | head -1); echo session-pid=$SPID; if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; env | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)='; nohup cutefish-settings -m aegisid >/tmp/settings.log 2>&1 & sleep 5; pgrep -af cutefish-settings; echo '--- settings log:'; tail -12 /tmp/settings.log 2>/dev/null; echo LAUNCH1-DONE"),
-                        (now + 205, "echo ===FREEZE-DIAG===; date; uptime; pgrep -af 'Xorg|cutefish' | head -20; echo '--- top:'; top -b -n1 | head -20; echo '--- xorg log tail:'; tail -25 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null; echo '--- loadavg:'; cat /proc/loadavg; echo FREEZE-DONE"),
-                        (now + 220, "echo ===SETTINGS-FORE===; SPID=$(pgrep -f cutefish-session | head -1); if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; pkill -f 'cutefish-settings' 2>/dev/null; sleep 1; timeout 40 cutefish-settings -m aegisid >/tmp/set2.log 2>&1; echo RC=$?; echo '--- set2.log:'; tail -40 /tmp/set2.log; echo FORE-DONE"),
+                        (now + 205, "echo ===FREEZE-DIAG===; date; echo '--- procs:'; pgrep -af 'Xorg|cutefish' | head -14; echo '--- cpu:'; ps -eo pcpu,comm --sort=-pcpu | head -9; echo '--- load:'; cat /proc/loadavg; echo '--- xorg:'; tail -8 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null; echo FREEZE-DONE"),
+                        (now + 220, "echo ===SETTINGS-FORE===; SPID=$(pgrep -f cutefish-session | head -1); if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; pkill -f 'cutefish-settings' 2>/dev/null; sleep 1; timeout 40 cutefish-settings -m aegisid >/tmp/set2.log 2>&1; echo RC=$?; echo '--- set2.log:'; head -c 1500 /tmp/set2.log; echo; echo FORE-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))
