@@ -1,5 +1,0 @@
-[Icon Theme]
-Name=Aegis
-Comment=AEGIS OS icon theme — falls through to the CutefishOS 0.8 Crule set
-Inherits=Crule,hicolor
-Example=folder
