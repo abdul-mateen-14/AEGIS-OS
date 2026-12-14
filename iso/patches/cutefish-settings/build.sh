@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-    cmake g++ make patch \
+    build-essential cmake patch \
     debhelper extra-cmake-modules \
     qtbase5-dev qtdeclarative5-dev qtquickcontrols2-5-dev \
     qttools5-dev qttools5-dev-tools libqt5x11extras5-dev \
