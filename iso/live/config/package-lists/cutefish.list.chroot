@@ -12,3 +12,10 @@ cutefish-cursor-themes
 cutefish-plymouth-theme
 texteditor
 cutefish-videoplayer
+# icon theme fallbacks: the shipped Crule-dark theme declares
+# Inherits=Adwaita,hicolor — without these every icon lookup in the dock,
+# the launcher and the filemanager desktop falls through to nothing
+# (v0.8.0 shipped desktop items as bare text labels and a dock with no
+# app icons at all)
+adwaita-icon-theme
+hicolor-icon-theme

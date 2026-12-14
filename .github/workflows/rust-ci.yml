@@ -398,6 +398,24 @@ jobs:
             echo 'WARNING: no lb_binary_iso found to patch'
           fi
 
+      - name: build patched cutefish-settings (Aegis ID page)
+        # The Aegis ID page is a small patch over the upstream 0.8 settings
+        # source (sidebar entry + QML page + sidebar icons), rebuilt as a
+        # real deb inside a jammy container — the same base the ISO uses,
+        # and every build dep resolves from the stock jammy archive (the
+        # settings app links only Qt5 + KF5 network/config + X11).
+        # config/packages.chroot/ makes live-build install it over the apt
+        # repo's cutefish-settings 0.8 in the chroot.
+        run: |
+          mkdir -p iso/live/config/packages.chroot /tmp/debout
+          docker run --rm \
+            -v "$PWD/iso/patches/cutefish-settings:/in:ro" \
+            -v /tmp/debout:/out \
+            ubuntu:22.04 bash /in/build.sh
+          cp -v /tmp/debout/cutefish-settings_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -I iso/live/config/packages.chroot/cutefish-settings_*.deb | head -6
+          dpkg-deb -c iso/live/config/packages.chroot/cutefish-settings_*.deb | grep -c aegisid
+
       - name: build the ISO
         working-directory: iso/live
         run: |

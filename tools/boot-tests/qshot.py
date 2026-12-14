@@ -208,13 +208,22 @@ def main():
                         (now + 78, "echo ===DIAG-FM===; pgrep -af 'aegis-files|cutefish-filemanager'; for p in $(pgrep -f 'aegis-files|cutefish-filemanager'); do echo \"-- pid $p comm=$(cat /proc/$p/comm 2>/dev/null) state=$(awk '/^State/{print $2}' /proc/$p/status 2>/dev/null) wchan=$(cat /proc/$p/wchan 2>/dev/null)\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(QT_QUICK_BACKEND|LIBGL_ALWAYS_SOFTWARE|WAYLAND_DISPLAY|DISPLAY|DBUS_SESSION_BUS_ADDRESS)='; echo \"-- fds: $(ls -la /proc/$p/fd 2>/dev/null | grep -c socket) sockets\"; done; ls -la /run/user/1000/bus 2>&1; DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.cutefish.DisplayConfig1 2>&1 | tail -3; DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.cutefish.FileManager 2>&1 | tail -3; journalctl -b --no-pager 2>/dev/null | grep -aiE 'filemanager|toolkit|skia|fishui|qml|No desktop' | tail -25; echo DIAG6-DONE"),
                         (now + 92, "echo ===DIAG-LDD===; ldd /usr/bin/aegis-files 2>&1 | grep -iE 'not found|toolkit|skia|fishui|qt' | head -12; ls /usr/share/aegis-files/ /usr/share/cutefish-filemanager/ 2>&1 | head -10; echo DIAG7-DONE"),
                         (now + 106, "echo ===DIAG-JTAIL===; journalctl -b --no-pager 2>/dev/null | tail -60; echo DIAG8-DONE"),
-                        (now + 120, "echo ===DIAG-ICONS===; ls -la /home/ubuntu/Desktop /etc/skel/Desktop 2>&1; cat /home/ubuntu/.config/user-dirs.dirs 2>&1; ls /usr/share/icons/ 2>&1; head -8 /usr/share/icons/Aegis/index.theme 2>&1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'desktop|icon theme|foldermodel' | grep -av 'icon=' | tail -20; echo DIAG9-DONE"),
+                        (now + 120, "echo ===DIAG-ICONS===; ls -la /home/ubuntu/Desktop /etc/skel/Desktop 2>&1; cat /home/ubuntu/.config/user-dirs.dirs 2>&1; ls /usr/share/icons/ 2>&1; head -5 /etc/skel/.config/kdeglobals 2>&1; dpkg -l cutefish-settings 2>&1 | tail -1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'desktop|icon theme|foldermodel' | grep -av 'icon=' | tail -20; echo DIAG9-DONE"),
+                        (now + 134, "echo ===DIAG-DOCK===; pgrep -af cutefish-dock; for p in $(pgrep -f cutefish-dock); do echo \"-- dock pid $p\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|QT_QUICK_BACKEND|DBUS_SESSION_BUS_ADDRESS)='; done; echo '--- /etc conf:'; cat /etc/cutefish-dock-list.conf 2>&1; echo '--- user conf:'; cat /home/ubuntu/.config/cutefish-dock-list.conf 2>/dev/null || echo none; journalctl -b --no-pager 2>/dev/null | grep -aiE 'dock|favorite|dock-list' | tail -15; echo DIAG10-DONE"),
+                        (now + 190, "echo ===LAUNCH-AEGISID===; SPID=$(pgrep -f cutefish-session | head -1); echo session-pid=$SPID; if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; env | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)='; nohup cutefish-settings -m aegisid >/tmp/settings.log 2>&1 & sleep 5; pgrep -af cutefish-settings; echo '--- settings log:'; tail -12 /tmp/settings.log 2>/dev/null; echo LAUNCH1-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))
                     adaptive.append((now + 60, "gui", "session-start"))
                     adaptive.append((now + 110, "gui", "desktop-shell"))
                     adaptive.append((now + 170, "gui", "desktop-settled"))
+                    # Aegis ID: the serial shell launched cutefish-settings
+                    # -m aegisid at +190s (env mirrored from the session
+                    # process). These frames must show the settings window
+                    # with the Aegis ID entry in the sidebar — and the dock
+                    # with its pinned apps is visible beneath the window.
+                    adaptive.append((now + 230, "gui", "settings-aegisid"))
+                    adaptive.append((now + 280, "gui", "settings-aegisid-late"))
                     # Late capture: Qt clients on llvmpipe take tens of seconds
                     # to their first frame; this is where the filemanager
                     # window should finally be visible.

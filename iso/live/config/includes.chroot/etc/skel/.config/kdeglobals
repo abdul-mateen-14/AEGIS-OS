@@ -1,0 +1,6 @@
+[Icons]
+IconTheme=Crule-dark
+
+[General]
+XftHintStyle=hintslight
+XftSubPixel=rgb
