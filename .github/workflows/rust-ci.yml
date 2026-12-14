@@ -417,7 +417,11 @@ jobs:
             ubuntu:22.04 bash /in/build.sh
           cp -v /tmp/debout/cutefish-settings_*.deb iso/live/config/packages.chroot/
           dpkg-deb -I iso/live/config/packages.chroot/cutefish-settings_*.deb | head -6
-          dpkg-deb -c iso/live/config/packages.chroot/cutefish-settings_*.deb | grep -c aegisid
+          # the page + sidebar entry are QML compiled into the binary (rcc) —
+          # verify via strings, not dpkg-deb -c (there are no aegisid files)
+          dpkg-deb -x iso/live/config/packages.chroot/cutefish-settings_*.deb /tmp/setcheck
+          test "$(strings /tmp/setcheck/usr/bin/cutefish-settings | grep -c aegisid)" -gt 0
+          strings /tmp/setcheck/usr/bin/cutefish-settings | grep "Aegis ID" | head -2
 
       - name: build the ISO
         working-directory: iso/live
