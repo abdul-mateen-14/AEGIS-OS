@@ -14,14 +14,26 @@ for u in user ubuntu; do
 	fi
 done
 
-# DO NOT create extra users here — casper force-creates its live user at
-# UID 1000 (casper-bottom/25adduser: db_set passwd/user-uid 1000); a
-# build-time useradd (default 1000) collides at boot, the 'ubuntu' user is
-# never created, and the serial login / aegis-session.service (User=ubuntu)
-# both break. Verified on the 7a87731 image: hook-created 'aegis' took 1000,
-# 'ubuntu' login went Password:/Login incorrect (v2-era image without the
-# hook logged in passwordless). If an 'aegis' account is ever wanted, give
-# it an explicit high uid: useradd -u 1500 ...
+# DO NOT create extra users here — the live user is created at BOOT by
+# casper (casper-bottom/25adduser), which hardcodes `db_set passwd/user-uid
+# 999` (an earlier comment claimed 1000 — wrong; past boots ran the session
+# as uid 999). With kwin-x11 installed (7363edd) a package in its dependency
+# tree created a system user that took uid 999 first, so casper's adduser
+# died with 'The UID 999 is already in use', the 'ubuntu' user was never
+# created and the autologin fell back to the getty prompt (run 49244881967).
+# Patch 25adduser to pick the FIRST FREE uid >= 999 in the target system's
+# passwd instead of a fixed one; this hook runs before 0110 rebuilds the
+# initramfs, so the patched script ships inside the image's initramfs.
+CASPER_ADDUSER=/usr/share/initramfs-tools/scripts/casper-bottom/25adduser
+if [ -f "$CASPER_ADDUSER" ]; then
+	sed -i 's|^db_set passwd/user-uid 999$|U=999; while grep -q "^[^:]*:[^:]*:$U:" /root/etc/passwd; do U=$((U+1)); done; db_set passwd/user-uid "$U"|' \
+		"$CASPER_ADDUSER"
+	grep -q 'while grep -q' "$CASPER_ADDUSER" \
+		&& echo "aegis-session: 25adduser patched to pick the first free uid" \
+		|| { echo "aegis-session: 25adduser patch FAILED"; exit 1; }
+else
+	echo "aegis-session: casper 25adduser not found — casper not installed?"
+fi
 
 # jammy 5.15 live boot: the virtio-gpu DRM module does not auto-claim the
 # VGA device in time (the boot log showed "vesa: Ignoring device with a
