@@ -27,6 +27,13 @@ cd /src/settings
 patch -p1 --dry-run < /in/0001-aegis-id-page.patch
 patch -p1 < /in/0001-aegis-id-page.patch
 
+# the patch took effect (source-level assert — the compiled binary hides
+# these strings inside zlib-compressed rcc data, so the binary itself can
+# only be verified from the boot-test frames)
+grep -q 'name: "aegisid"' src/qml/SideBar.qml
+grep -q 'qml/AegisID/Main.qml' src/resources.qrc
+test "$(grep -c 'Aegis ID' src/qml/AegisID/Main.qml)" -gt 0
+
 dpkg-buildpackage -b -us -uc -j"$(nproc)"
 
 mkdir -p /out

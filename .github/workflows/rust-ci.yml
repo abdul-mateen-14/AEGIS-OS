@@ -417,11 +417,12 @@ jobs:
             ubuntu:22.04 bash /in/build.sh
           cp -v /tmp/debout/cutefish-settings_*.deb iso/live/config/packages.chroot/
           dpkg-deb -I iso/live/config/packages.chroot/cutefish-settings_*.deb | head -6
-          # the page + sidebar entry are QML compiled into the binary (rcc) —
-          # verify via strings, not dpkg-deb -c (there are no aegisid files)
+          # source-level asserts already ran inside the container (the page
+          # strings are zlib-compressed in the binary, so grep finds nothing
+          # there); the real proof is the boot-test settings frame
           dpkg-deb -x iso/live/config/packages.chroot/cutefish-settings_*.deb /tmp/setcheck
-          test "$(strings /tmp/setcheck/usr/bin/cutefish-settings | grep -c aegisid)" -gt 0
-          strings /tmp/setcheck/usr/bin/cutefish-settings | grep "Aegis ID" | head -2
+          test -x /tmp/setcheck/usr/bin/cutefish-settings
+          echo "aegisid strings in binary: $(strings /tmp/setcheck/usr/bin/cutefish-settings | grep -ci aegisid || true)"
 
       - name: build the ISO
         working-directory: iso/live
