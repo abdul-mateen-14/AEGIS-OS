@@ -51,5 +51,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG='${{ inputs.tag }}'
-          gh release upload "$TAG" /tmp/iso/*.iso /tmp/iso/*.vol* /tmp/iso/SHA256SUMS /tmp/aegis-screenshots.zip /tmp/aegis-debs.zip --clobber
+          # NOTE: only the 700 MiB volumes ship — the unsplit ISO is now
+          # 2.4 GB (2.3 GiB), over GitHub's 2 GiB per-asset upload limit,
+          # which 422s on upload (runs 49307098399 / 49309232472). Users
+          # reassemble with: cat AegisOS-0.8.0-amd64.iso.vol* > image.iso
+          # (SHA256SUMS carries the hash of the unsplit image too).
+          gh release upload "$TAG" /tmp/iso/*.vol* /tmp/iso/SHA256SUMS /tmp/aegis-screenshots.zip /tmp/aegis-debs.zip --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
