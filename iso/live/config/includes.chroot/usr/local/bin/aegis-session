@@ -28,6 +28,12 @@ chmod 700 "$XDG_RUNTIME_DIR"
 export LIBGL_ALWAYS_SOFTWARE=1
 export QT_QUICK_BACKEND=software
 export GALLIUM_DRIVER=softpipe
+# kwin (the window manager that cutefish-session's startWM runs) composites
+# with OpenGL by default; under TCG there is no usable GL — force kwin's
+# XRender backend so the WM comes up instead of dying on EGL and leaving
+# the shell unstacked (the fullscreen desktop window then paints over the
+# statusbar and the dock).
+export KWIN_COMPOSE=XRENDER
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and

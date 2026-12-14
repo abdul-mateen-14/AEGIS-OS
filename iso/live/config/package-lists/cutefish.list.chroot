@@ -5,6 +5,17 @@
 # settings, screenlocker, wallpapers, icons, gtk-themes, qt-plugins,
 # fishui, libcutefish, calculator, kwin-plugins, updator + fonts.
 cutefish
+# THE window manager: cutefish-session's ProcessManager.startWM() runs
+# `kwin_x11` and waits up to 30s before starting the desktop components —
+# the dock/statusbar/launcher and the fullscreen filemanager desktop all
+# rely on kwin for stacking (the desktop window is _NET_WM_WINDOW_TYPE_
+# DESKTOP and must sit below the shell chrome). Neither the meta nor
+# cutefish-kwin-plugins (decoration plugins only, 212 KB) depends on the
+# actual kwin binary — without it the wait times out, the shell starts
+# UNSTACKED, and the fullscreen desktop window paints over the statusbar
+# and the dock ("why there is not dock"). kwin comes from the jammy
+# archive; kwin-x11 pulls kwin-common + kwin-data.
+kwin-x11
 # extras the meta does not pull
 cutefish-terminal
 cutefish-screenshot
