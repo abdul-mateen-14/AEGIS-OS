@@ -44,9 +44,11 @@ DISTRIB_DESCRIPTION="AEGIS OS 0.8 (Cutefish)"
 EOF
 
 # the live hostname: casper reads /etc/casper.conf at boot and sets the
-# hostname from HOST (jammy casper ships HOST="ubuntu")
+# hostname from HOST (jammy casper ships 'export HOST="ubuntu"' — handle
+# both the bare and the export-prefixed spelling)
 if [ -f /etc/casper.conf ]; then
-    sed -i 's/^HOST=.*/HOST="aegis"/' /etc/casper.conf
+    sed -i 's/^\(export \)\{0,1\}HOST=.*/\1HOST="aegis"/' /etc/casper.conf
+    grep -q 'HOST="aegis"' /etc/casper.conf || echo 'export HOST="aegis"' >> /etc/casper.conf
 else
     printf 'export HOST="aegis"\nexport USERNAME="ubuntu"\n' > /etc/casper.conf
 fi
