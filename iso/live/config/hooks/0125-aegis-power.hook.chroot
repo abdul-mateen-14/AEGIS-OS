@@ -1,0 +1,24 @@
+#!/bin/sh
+# 0125-aegis-power — grant the live user the logind power actions.
+# The qshot power leg (2da9958, run 49505839146) proved the stock policy
+# DENIES the live session: 'systemctl poweroff' via logind answered
+# 'Access denied' (RC=4) for power-off, wall-message and poweroff.target.
+# The desktop's own power menu rides the same logind path, so it would be
+# denied too — polkit's allow_active default never granted this session
+# (the aegis-session service session is not the active graphical console
+# session from logind's point of view). A pkla rule for the casper user
+# fixes every power action; identity is name-based so it holds regardless
+# of which uid casper ends up assigning (the 25adduser patch in hook 0100
+# picks the first free uid >= 999).
+set -e
+mkdir -p /etc/polkit-1/localauthority/50-local.d
+cat > /etc/polkit-1/localauthority/50-local.d/10-aegis-power.pkla <<'EOF'
+[Allow the AEGIS live user power management]
+Identity=unix-user:ubuntu
+Action=org.freedesktop.login1.power-off;org.freedesktop.login1.power-off-multiple-sessions;org.freedesktop.login1.reboot;org.freedesktop.login1.reboot-multiple-sessions;org.freedesktop.login1.suspend;org.freedesktop.login1.hibernate;org.freedesktop.login1.ignore-inhibit
+ResultAny=yes
+ResultInactive=yes
+ResultActive=yes
+EOF
+chmod 644 /etc/polkit-1/localauthority/50-local.d/10-aegis-power.pkla
+ls -la /etc/polkit-1/localauthority/50-local.d/
