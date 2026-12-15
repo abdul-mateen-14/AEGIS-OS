@@ -543,6 +543,17 @@ jobs:
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.script
           test -f iso/live/chroot/usr/share/plymouth/themes/aegis-logo/aegis-logo.png
           readlink iso/live/chroot/etc/alternatives/default.plymouth | grep -qE 'cutefish|aegis-logo'
+          # the OS identity layer (hook 0050): the user saw "not complete
+          # branding" — os-release still said Ubuntu, the hostname was
+          # casper's default, the wallpaper stock Cutefish. Assert all of it.
+          grep -q 'NAME="AEGIS OS"' iso/live/chroot/usr/lib/os-release
+          grep -q 'PRETTY_NAME="AEGIS OS 0.8 (Cutefish)"' iso/live/chroot/usr/lib/os-release
+          grep -q '^DISTRIB_ID=AegisOS' iso/live/chroot/etc/lsb-release
+          grep -q 'HOST="aegis"' iso/live/chroot/etc/casper.conf
+          test -f iso/live/chroot/usr/share/backgrounds/aegis-aurora-ink.jpg
+          test -f iso/live/chroot/usr/share/icons/Aegis/index.theme
+          grep -q 'iconTheme=Aegis' iso/live/chroot/etc/skel/.config/cutefishos/theme.conf
+          grep -q 'wallpaper=/usr/share/backgrounds/aegis-aurora-ink.jpg' iso/live/chroot/etc/skel/.config/cutefishos/theme.conf
           # shutdown splash enablement: Debian's plymouth statically enables
           # poweroff/reboot/halt under /usr/lib/systemd/system/*.target.wants
           # (verified in the deb listing); plymouth-suspend/-resume do NOT

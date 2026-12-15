@@ -47,7 +47,18 @@ else
 fi
 echo "default.plymouth -> $(readlink /etc/alternatives/default.plymouth 2>/dev/null || echo set)"
 
-# 2) rebuild the initramfs so the theme rides the casper initrd
+# 2) make sure plymouth can actually FIND a framebuffer in the initrd:
+# plymouthd renders through a DRM device (virtio_gpu in the VM, real KMS
+# drivers on hardware) or falls back to /dev/fb0 (simpledrm). MODULES=most
+# usually carries them, but the release screenshots showed the boot text
+# console past the splash window — belt and braces: list both modules
+# explicitly so the casper initrd is guaranteed to bring them up before
+# plymouthd starts.
+for mod in virtio_gpu simpledrm; do
+    grep -qx "$mod" /etc/initramfs-tools/modules 2>/dev/null || echo "$mod" >> /etc/initramfs-tools/modules
+done
+
+# 3) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u
 echo "aegis plymouth: initramfs rebuilt with theme"
 

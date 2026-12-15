@@ -1,0 +1,73 @@
+#!/bin/sh
+# 0050-aegis-brand — the OS identity, end to end.
+#
+# The user saw "not complete branding" in the release screenshots: the
+# desktop was AEGIS on the surface (plymouth theme, issue banner) but
+# os-release still said Ubuntu, the live hostname was casper's default,
+# and the wallpaper was the stock Cutefish purple. This hook writes the
+# whole identity layer:
+#
+#   /usr/lib/os-release + /etc/lsb-release  — AEGIS OS 0.8 (Cutefish)
+#   /etc/casper.conf HOST=aegis             — live hostname
+#   /etc/motd                               — tty banner after login
+#   /etc/skel/.config/cutefishos/theme.conf — iconTheme=Aegis + the AEGIS
+#     wallpaper, inherited by the live user casper creates from skel
+#
+# jammy keeps /etc/os-release as a symlink to /usr/lib/os-release, so the
+# canonical write target is /usr/lib/os-release (fall back to /etc for
+# layouts that ship a real file).
+set -e
+
+cat > /usr/lib/os-release <<'EOF'
+NAME="AEGIS OS"
+VERSION="0.8 (Cutefish)"
+VERSION_ID="0.8"
+VERSION_CODENAME=jammy
+ID=aegis-os
+ID_LIKE="ubuntu debian"
+PRETTY_NAME="AEGIS OS 0.8 (Cutefish)"
+HOME_URL="https://github.com/abdul-mateen-14/AEGIS-OS"
+SUPPORT_URL="https://github.com/abdul-mateen-14/AEGIS-OS"
+BUG_REPORT_URL="https://github.com/abdul-mateen-14/AEGIS-OS/issues"
+UBUNTU_CODENAME=jammy
+EOF
+# layouts that ship a real /etc/os-release file get the same content
+if [ ! -L /etc/os-release ] && [ -f /etc/os-release ]; then
+    cp /usr/lib/os-release /etc/os-release
+fi
+
+cat > /etc/lsb-release <<'EOF'
+DISTRIB_ID=AegisOS
+DISTRIB_RELEASE=0.8
+DISTRIB_CODENAME=jammy
+DISTRIB_DESCRIPTION="AEGIS OS 0.8 (Cutefish)"
+EOF
+
+# the live hostname: casper reads /etc/casper.conf at boot and sets the
+# hostname from HOST (jammy casper ships HOST="ubuntu")
+if [ -f /etc/casper.conf ]; then
+    sed -i 's/^HOST=.*/HOST="aegis"/' /etc/casper.conf
+else
+    printf 'export HOST="aegis"\nexport USERNAME="ubuntu"\n' > /etc/casper.conf
+fi
+echo "casper HOST -> $(grep ^HOST= /etc/casper.conf)"
+
+cat > /etc/motd <<'EOF'
+AEGIS OS 0.8 (Cutefish desktop)
+
+The identity layer ships in the desktop: Aegis ID in the dock opens
+your identity portal (passkeys, sync, account).
+EOF
+
+# the desktop theme: Aegis squircle icon theme + the AEGIS wallpaper.
+# QSettings section/key names per the org.cutefish.Theme daemon
+# (properties iconTheme/wallpaper); a wrong key is harmless — the daemon
+# keeps its defaults — a right one brands every icon in the dock.
+mkdir -p /etc/skel/.config/cutefishos
+cat > /etc/skel/.config/cutefishos/theme.conf <<'EOF'
+[General]
+iconTheme=Aegis
+wallpaper=/usr/share/backgrounds/aegis-aurora-ink.jpg
+EOF
+
+echo "aegis brand: os-release/lsb/casper/motd/theme.conf written"

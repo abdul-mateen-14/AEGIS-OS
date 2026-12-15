@@ -209,7 +209,7 @@ def main():
                         (now + 92, "echo ===DIAG-LDD===; ldd /usr/bin/aegis-files 2>&1 | grep -iE 'not found|toolkit|skia|fishui|qt' | head -12; ls /usr/share/aegis-files/ /usr/share/cutefish-filemanager/ 2>&1 | head -10; echo DIAG7-DONE"),
                         (now + 106, "echo ===DIAG-JTAIL===; journalctl -b --no-pager 2>/dev/null | tail -60; echo DIAG8-DONE"),
                         (now + 120, "echo ===DIAG-ICONS===; ls -la /home/ubuntu/Desktop /etc/skel/Desktop 2>&1; cat /home/ubuntu/.config/user-dirs.dirs 2>&1; ls /usr/share/icons/ 2>&1; head -5 /etc/skel/.config/kdeglobals 2>&1; dpkg -l cutefish-settings 2>&1 | tail -1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'desktop|icon theme|foldermodel' | grep -av 'icon=' | tail -20; echo DIAG9-DONE"),
-                        (now + 134, "echo ===DIAG-DOCK===; pgrep -af cutefish-dock; for p in $(pgrep -f cutefish-dock); do echo \"-- dock pid $p\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|QT_QUICK_BACKEND|DBUS_SESSION_BUS_ADDRESS)='; done; echo '--- /etc conf:'; cat /etc/cutefish-dock-list.conf 2>&1; echo '--- user conf:'; cat /home/ubuntu/.config/cutefish-dock-list.conf 2>/dev/null || echo none; echo '--- theme.conf:'; cat /home/ubuntu/.config/cutefishos/theme.conf 2>/dev/null || echo none; DA=$(tr '\\0' '\\n' < /proc/$(pgrep -f cutefish-dock | head -1)/environ 2>/dev/null | grep ^DBUS_SESSION_BUS_ADDRESS= | cut -d= -f2-); DBUS_SESSION_BUS_ADDRESS=\"$DA\" dbus-send --session --print-reply --dest=org.cutefish.Theme /Theme org.freedesktop.DBus.Properties.Get string:org.cutefish.Theme string:iconTheme 2>&1 | tail -3; echo DIAG10-DONE"),
+                        (now + 134, "echo ===DIAG-DOCK===; pgrep -af cutefish-dock; for p in $(pgrep -f cutefish-dock); do echo \"-- dock pid $p\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|QT_QUICK_BACKEND|DBUS_SESSION_BUS_ADDRESS)='; done; echo '--- /etc conf:'; cat /etc/cutefish-dock-list.conf 2>&1; echo '--- user conf:'; cat /home/ubuntu/.config/cutefish-dock-list.conf 2>/dev/null || echo none; echo '--- theme.conf:'; cat /home/ubuntu/.config/cutefishos/theme.conf 2>/dev/null || echo none; echo '--- icon engine:'; dpkg -l libqt5svg5 2>&1 | tail -1; ls /usr/lib/*/qt5/plugins/iconengines/ 2>&1; ls /usr/share/icons/ 2>&1; DA=$(tr '\\0' '\\n' < /proc/$(pgrep -f cutefish-dock | head -1)/environ 2>/dev/null | grep ^DBUS_SESSION_BUS_ADDRESS= | cut -d= -f2-); DBUS_SESSION_BUS_ADDRESS=\"$DA\" dbus-send --session --print-reply --dest=org.cutefish.Theme /Theme org.freedesktop.DBus.Properties.Get string:org.cutefish.Theme string:iconTheme 2>&1 | tail -3; echo DIAG10-DONE"),
                         (now + 190, "echo ===LAUNCH-AEGISID===; SPID=$(pgrep -f cutefish-dock | head -1); echo dock-pid=$SPID; if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; env | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)='; nohup cutefish-settings -m aegisid >/tmp/settings.log 2>&1 & sleep 5; pgrep -af cutefish-settings; echo '--- settings log:'; head -c 600 /tmp/settings.log 2>/dev/null; echo LAUNCH1-DONE"),
                         (now + 205, "echo ===FREEZE-DIAG===; date; echo '--- procs:'; pgrep -af 'Xorg|cutefish|kwin' | head -16; echo '--- kwin:'; dpkg -l kwin-x11 2>&1 | tail -1; ls -la /usr/bin/kwin_x11 2>&1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'kwin' | tail -8; echo '--- load:'; cat /proc/loadavg; echo FREEZE-DONE"),
                         (now + 220, "echo ===SETTINGS-CHECK===; pgrep -af cutefish-settings; echo '--- settings log:'; head -c 800 /tmp/settings.log 2>/dev/null; echo SETTINGS-CHECK-DONE"),
@@ -270,7 +270,18 @@ def main():
     # Debug frames go to debug/ (boot console, X start) so the user-facing
     # artifact top level carries ONLY the desktop story; run 235e2c4-era
     # artifacts mixed both and the release zip looked like a boot log.
-    fixed = [(12, "debug", "early-boot"), (40, "debug", "boot-console")]
+    fixed = [
+        (12, "debug", "early-boot"),
+        # the plymouth splash window: plymouthd paints from the initramfs
+        # (~t5) until plymouth-quit at multi-user (~t35 under TCG) — the
+        # release screenshots previously caught only t12 (SeaBIOS) and t40
+        # (post-quit text console), so the boot story showed terminal lines
+        # even when the splash worked. Photograph the window itself.
+        (20, "gui", "boot-splash"),
+        (28, "gui", "boot-splash-late"),
+        (34, "gui", "boot-splash-late2"),
+        (40, "debug", "boot-console"),
+    ]
     taken = []
     gui_n = 0
     debug_n = 0

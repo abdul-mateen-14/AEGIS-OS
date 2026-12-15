@@ -33,7 +33,16 @@ export GALLIUM_DRIVER=softpipe
 # XRender backend so the WM comes up instead of dying on EGL and leaving
 # the shell unstacked (the fullscreen desktop window then paints over the
 # statusbar and the dock).
-export KWIN_COMPOSE=XRENDER
+# XRENDER compositing, however, starves freshly mapped software-QML
+# windows: cutefish-settings opened under kwin with its window surface
+# never receiving a single content update (frames t290/t400 gray body,
+# while the same page painted fine without a WM). KWIN_COMPOSE=NONE keeps
+# kwin as the window manager (stacking, decorations, focus) but leaves
+# windows unredirected — they paint straight to the framebuffer, the same
+# path that worked pre-kwin. ARGB windows (dock, statusbar) keep their
+# translucency: the X server composites 32-bit visuals against the root
+# without a compositing manager.
+export KWIN_COMPOSE=NONE
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and
