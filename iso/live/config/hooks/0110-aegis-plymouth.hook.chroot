@@ -7,33 +7,38 @@
 # plymouth package itself (/usr/lib/systemd/system/*.target.wants), and
 # suspend/resume get their pair wired here.
 #
-# Theme selection, in order: the ORIGINAL cutefish boot splash from the
-# cutefish-plymouth-theme deb (the user wants the original CutefishOS
-# experience — its splash is part of it), falling back to the AEGIS
-# aegis-logo theme from includes.chroot. jammy's plymouth (0.9.6) still
-# ships plymouth-set-default-theme; the alternatives dance is kept for
-# themes that arrive unregistered (includes.chroot ones).
+# Theme selection, in order: the AEGIS aegis-logo theme from
+# includes.chroot — OUR splash, our mark, shipped and asserted in-tree;
+# falling back to the original cutefish splash from the
+# cutefish-plymouth-theme deb. Preference swapped here: a third-party
+# theme whose initramfs load fails costs the whole splash (plymouth falls
+# back to text), while the user asked for "our splash logo" anyway.
+# jammy's plymouth (0.9.6) still ships plymouth-set-default-theme; the
+# alternatives dance is kept for themes that arrive unregistered.
 set -e
 
 THEME=""
-# 1) the original cutefish splash, whichever theme name the deb shipped
-for cand in /usr/share/plymouth/themes/cutefish/*.plymouth \
-            /usr/share/plymouth/themes/cutefish-logo/*.plymouth \
-            /usr/share/plymouth/themes/cutefishos/*.plymouth; do
-    if [ -f "$cand" ]; then
-        THEME_DIR=$(dirname "$cand")
-        THEME=$(basename "$cand" .plymouth)
-        break
-    fi
-done
-# 2) fallback: the AEGIS logo theme from includes.chroot
-if [ -z "$THEME" ]; then
-    THEME_DIR=/usr/share/plymouth/themes/aegis-logo
-    if [ ! -f "$THEME_DIR/aegis-logo.script" ] || [ ! -f "$THEME_DIR/aegis-logo.png" ]; then
-        echo "FATAL: neither the cutefish theme nor aegis-logo is available"
-        exit 1
-    fi
+THEME_DIR=""
+# 1) the AEGIS logo theme from includes.chroot
+if [ -f /usr/share/plymouth/themes/aegis-logo/aegis-logo.script ] && \
+   [ -f /usr/share/plymouth/themes/aegis-logo/aegis-logo.png ]; then
     THEME=aegis-logo
+    THEME_DIR=/usr/share/plymouth/themes/aegis-logo
+else
+    # 2) fallback: the original cutefish splash, whichever name it shipped
+    for cand in /usr/share/plymouth/themes/cutefish/*.plymouth \
+                /usr/share/plymouth/themes/cutefish-logo/*.plymouth \
+                /usr/share/plymouth/themes/cutefishos/*.plymouth; do
+        if [ -f "$cand" ]; then
+            THEME_DIR=$(dirname "$cand")
+            THEME=$(basename "$cand" .plymouth)
+            break
+        fi
+    done
+fi
+if [ -z "$THEME" ]; then
+    echo "FATAL: neither aegis-logo nor the cutefish theme is available"
+    exit 1
 fi
 echo "plymouth theme selected: $THEME ($THEME_DIR)"
 

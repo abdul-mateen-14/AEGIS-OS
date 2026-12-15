@@ -554,6 +554,13 @@ jobs:
           test -f iso/live/chroot/usr/share/icons/Aegis/index.theme
           grep -q 'iconTheme=Aegis' iso/live/chroot/etc/skel/.config/cutefishos/theme.conf
           grep -q 'wallpaper=/usr/share/backgrounds/aegis-aurora-ink.jpg' iso/live/chroot/etc/skel/.config/cutefishos/theme.conf
+          # the Aegis ID dock entry: the SVG plus PNG fallbacks (the dock
+          # fell back to its placeholder gear when the icon engine was
+          # missing) and the desktop file the dock-list references
+          test -f iso/live/chroot/usr/share/applications/aegis-id.desktop
+          test -f iso/live/chroot/usr/share/icons/hicolor/64x64/apps/aegis-id.png
+          test -f iso/live/chroot/usr/share/icons/hicolor/48x48/apps/aegis-id.png
+          test -f iso/live/chroot/usr/share/icons/hicolor/128x128/apps/aegis-id.png
           # shutdown splash enablement: Debian's plymouth statically enables
           # poweroff/reboot/halt under /usr/lib/systemd/system/*.target.wants
           # (verified in the deb listing); plymouth-suspend/-resume do NOT
