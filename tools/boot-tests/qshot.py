@@ -212,7 +212,15 @@ def main():
                         (now + 134, "echo ===DIAG-DOCK===; pgrep -af cutefish-dock; for p in $(pgrep -f cutefish-dock); do echo \"-- dock pid $p\"; tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|QT_QUICK_BACKEND|DBUS_SESSION_BUS_ADDRESS)='; done; echo '--- /etc conf:'; cat /etc/cutefish-dock-list.conf 2>&1; echo '--- user conf:'; cat /home/ubuntu/.config/cutefish-dock-list.conf 2>/dev/null || echo none; echo '--- theme.conf:'; cat /home/ubuntu/.config/cutefishos/theme.conf 2>/dev/null || echo none; DA=$(tr '\\0' '\\n' < /proc/$(pgrep -f cutefish-dock | head -1)/environ 2>/dev/null | grep ^DBUS_SESSION_BUS_ADDRESS= | cut -d= -f2-); DBUS_SESSION_BUS_ADDRESS=\"$DA\" dbus-send --session --print-reply --dest=org.cutefish.Theme /Theme org.freedesktop.DBus.Properties.Get string:org.cutefish.Theme string:iconTheme 2>&1 | tail -3; echo DIAG10-DONE"),
                         (now + 190, "echo ===LAUNCH-AEGISID===; SPID=$(pgrep -f cutefish-dock | head -1); echo dock-pid=$SPID; if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; env | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)='; nohup cutefish-settings -m aegisid >/tmp/settings.log 2>&1 & sleep 5; pgrep -af cutefish-settings; echo '--- settings log:'; head -c 600 /tmp/settings.log 2>/dev/null; echo LAUNCH1-DONE"),
                         (now + 205, "echo ===FREEZE-DIAG===; date; echo '--- procs:'; pgrep -af 'Xorg|cutefish|kwin' | head -16; echo '--- kwin:'; dpkg -l kwin-x11 2>&1 | tail -1; ls -la /usr/bin/kwin_x11 2>&1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'kwin' | tail -8; echo '--- load:'; cat /proc/loadavg; echo FREEZE-DONE"),
-                        (now + 220, "echo ===SETTINGS-FORE===; SPID=$(pgrep -f cutefish-dock | head -1); if [ -n \"$SPID\" ]; then for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\"; done; fi; pkill -f 'cutefish-settings' 2>/dev/null; sleep 1; timeout 40 cutefish-settings -m aegisid >/tmp/set2.log 2>&1; echo RC=$?; echo '--- set2.log:'; head -c 1500 /tmp/set2.log; echo; echo FORE-DONE"),
+                        (now + 220, "echo ===SETTINGS-CHECK===; pgrep -af cutefish-settings; echo '--- settings log:'; head -c 800 /tmp/settings.log 2>/dev/null; echo SETTINGS-CHECK-DONE"),
+                        # +365 — the power path, exercised for real: the live
+                        # user calls systemd's poweroff target through polkit.
+                        # A grant powers the VM down mid-command (the serial
+                        # log then carries the whole "Stopping session… /
+                        # Powering off / reboot: Power down" sequence and the
+                        # main loop sees qemu exit); a denial prints RC and
+                        # the run continues with the evidence on record.
+                        (now + 365, "echo ===POWER-OFF===; date; timeout 120 systemctl poweroff; echo POWEROFF-RC=$?; echo POWER-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))
@@ -225,11 +233,20 @@ def main():
                     # with the Aegis ID entry in the sidebar — and the dock
                     # with its pinned apps is visible beneath the window.
                     adaptive.append((now + 230, "gui", "settings-aegisid"))
-                    adaptive.append((now + 280, "gui", "settings-aegisid-late"))
+                    # Under kwin the Qt client paints its page slowly
+                    # (software QML on XRender) — the +280 frame still caught
+                    # a gray body because the +220 leg used to pkill the
+                    # instance at exactly that moment. The launcher instance
+                    # now stays alive and paints undisturbed: give the late
+                    # frame until +340 and desktop-live +350.
+                    adaptive.append((now + 340, "gui", "settings-aegisid-late"))
                     # Late capture: Qt clients on llvmpipe take tens of seconds
                     # to their first frame; this is where the filemanager
                     # window should finally be visible.
-                    adaptive.append((now + 300, "gui", "desktop-live"))
+                    adaptive.append((now + 350, "gui", "desktop-live"))
+                    # The power leg fires at +365; one debug frame may catch
+                    # the shutdown splash / console before the VM is gone.
+                    adaptive.append((now + 385, "debug", "shutdown-console"))
                 if not state["shell"] and "V5-SHELL" in tail:
                     state["shell"] = True
                     print(f"[t={now:.0f}s] shell confirmed", flush=True)
