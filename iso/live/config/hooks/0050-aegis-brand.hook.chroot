@@ -54,6 +54,48 @@ else
 fi
 echo "casper HOST -> $(grep ^HOST= /etc/casper.conf)"
 
+# The dock resolves pinned-app icons against the ACTIVE icon theme.
+# Evidence (run 49543573386): aegis-id.png/svg WERE present in hicolor yet
+# the entry still showed the placeholder gear — hicolor ships no
+# index.theme on this image (no hicolor-icon-theme package), so Qt never
+# treats hicolor as a valid theme and the fallback chain dies. CutefishOS
+# 0.8's active theme is Crule (cutefish-icons, WITH an index.theme).
+# Install the Aegis ID icon into the active theme too — whichever theme
+# is live at runtime, the icon resolves to the Aegis mark.
+for src in /usr/share/icons/hicolor/scalable/apps/aegis-id.svg \
+           /usr/share/icons/hicolor/48x48/apps/aegis-id.png \
+           /usr/share/icons/hicolor/64x64/apps/aegis-id.png \
+           /usr/share/icons/hicolor/128x128/apps/aegis-id.png; do
+    [ -f "$src" ] || continue
+    rel=${src#/usr/share/icons/hicolor/}
+    for theme in Crule cutefish; do
+        [ -d "/usr/share/icons/$theme" ] || continue
+        mkdir -p "/usr/share/icons/$theme/${rel%/*}"
+        cp -f "$src" "/usr/share/icons/$theme/${rel%/*}/"
+    done
+done
+echo "aegis-id icon copies in active themes: $(ls /usr/share/icons/Crule/scalable/apps/ /usr/share/icons/Crule/64x64/apps/ 2>/dev/null | grep -c aegis-id)"
+
+# The wallpaper is painted by cutefish-filemanager's desktop mode from the
+# org.cutefish.Theme daemon — which has NEVER registered its bus name on
+# this ISO (ServiceUnknown in every run), so the theme.conf keys land
+# unread and the compiled-in stock wallpaper shows. Daemon-free fix:
+# overwrite the stock wallpaper files with the AEGIS wallpaper (keep the
+# originals as *.stock). The exact default file name is binary-embedded;
+# THEME-DIAG greps it — every candidate that actually exists is covered.
+for cand in /usr/share/wallpapers/cutefish.jpg \
+            /usr/share/wallpapers/CutefishOS.jpg \
+            /usr/share/wallpapers/cutefish.png \
+            /usr/share/wallpapers/CutefishOS.png \
+            /usr/share/backgrounds/cutefish.jpg; do
+    if [ -f "$cand" ]; then
+        [ -f "$cand.stock" ] || cp "$cand" "$cand.stock"
+        cp /usr/share/backgrounds/aegis-aurora-ink.jpg "$cand"
+        echo "wallpaper default overwritten: $cand"
+    fi
+done
+ls -la /usr/share/wallpapers/ > /var/log/aegis-wallpapers.txt 2>&1 || true
+
 cat > /etc/motd <<'EOF'
 AEGIS OS 0.8 (Cutefish desktop)
 
