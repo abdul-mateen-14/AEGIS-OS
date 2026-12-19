@@ -80,17 +80,13 @@ case "$1" in
 esac
 . /usr/share/initramfs-tools/hook-functions
 manual_add_modules virtio_gpu virtio_pci virtio_dma_buf
-# hard fallback: manual_add_modules silently no-ops when its resolver can't
-# map the name (observed: the 08:47:17 rebuild in run 50466326512 produced
-# an initrd still missing virtio_gpu.ko). Copy the module by hand —
-# mkinitramfs regenerates modules.dep for the initrd at the end, so a
-# hand-copied module stays loadable.
-for m in kernel/drivers/gpu/drm/virtio/virtio_gpu.ko \
-         kernel/drivers/virtio/virtio_pci.ko \
-         kernel/drivers/gpu/drm/virtio/virtio_dma_buf.ko; do
-    if [ -f "/lib/modules/$version/$m" ]; then
-        mkdir -p "$DESTDIR/lib/modules/$version/$(dirname "$m")"
-        cp "/lib/modules/$version/$m" "$DESTDIR/lib/modules/$version/$m"
+# hard fallback: copy by GLOB — kernel 5.15 names the FILE virtio-gpu.ko
+# (dash!) while the module name is virtio_gpu; a literal-underscore path
+# silently never matches (modinfo evidence, run 50469049207 build log).
+for d in kernel/drivers/gpu/drm/virtio kernel/drivers/virtio; do
+    if [ -d "/lib/modules/$version/$d" ]; then
+        mkdir -p "$DESTDIR/lib/modules/$version/$d"
+        cp "/lib/modules/$version/$d"/*.ko "$DESTDIR/lib/modules/$version/$d/" 2>/dev/null || true
     fi
 done
 EOF
@@ -101,8 +97,8 @@ echo "module in chroot: $(modinfo -k $(ls /lib/modules | head -1) virtio_gpu 2>/
 # 3) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u
 KVER=$(ls /lib/modules | head -1)
-echo "initrd virtio check: $(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -a virtio_gpu | head -2)"
-[ "$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -ac virtio_gpu)" -ge 1 ] || echo "WARNING: virtio_gpu still missing from the initrd"
+echo "initrd virtio check: $(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aiE 'virtio[-_]gpu|virtio[-_]pci' | head -3)"
+[ "$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aiEc 'virtio[-_]gpu')" -ge 1 ] || echo "WARNING: virtio_gpu still missing from the initrd"
 echo "aegis plymouth: initramfs rebuilt with theme"
 
 # 3) suspend/resume splash services: the deb ships the units but NOT their
