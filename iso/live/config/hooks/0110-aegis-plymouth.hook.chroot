@@ -79,12 +79,30 @@ case "$1" in
     prereqs) prereqs; exit 0;;
 esac
 . /usr/share/initramfs-tools/hook-functions
-manual_add_modules virtio_gpu virtio_pci
+manual_add_modules virtio_gpu virtio_pci virtio_dma_buf
+# hard fallback: manual_add_modules silently no-ops when its resolver can't
+# map the name (observed: the 08:47:17 rebuild in run 50466326512 produced
+# an initrd still missing virtio_gpu.ko). Copy the module by hand —
+# mkinitramfs regenerates modules.dep for the initrd at the end, so a
+# hand-copied module stays loadable.
+for m in kernel/drivers/gpu/drm/virtio/virtio_gpu.ko \
+         kernel/drivers/virtio/virtio_pci.ko \
+         kernel/drivers/gpu/drm/virtio/virtio_dma_buf.ko; do
+    if [ -f "/lib/modules/$version/$m" ]; then
+        mkdir -p "$DESTDIR/lib/modules/$version/$(dirname "$m")"
+        cp "/lib/modules/$version/$m" "$DESTDIR/lib/modules/$version/$m"
+    fi
+done
 EOF
 chmod 755 /etc/initramfs-tools/hooks/0050-aegis-gpu
+echo "gpu hook: $(ls -la /etc/initramfs-tools/hooks/0050-aegis-gpu)"
+echo "module in chroot: $(modinfo -k $(ls /lib/modules | head -1) virtio_gpu 2>/dev/null | head -1 || echo NOT-FOUND)"
 
 # 3) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u
+KVER=$(ls /lib/modules | head -1)
+echo "initrd virtio check: $(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -a virtio_gpu | head -2)"
+[ "$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -ac virtio_gpu)" -ge 1 ] || echo "WARNING: virtio_gpu still missing from the initrd"
 echo "aegis plymouth: initramfs rebuilt with theme"
 
 # 3) suspend/resume splash services: the deb ships the units but NOT their

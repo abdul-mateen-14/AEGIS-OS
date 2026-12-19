@@ -76,6 +76,19 @@ for src in /usr/share/icons/hicolor/scalable/apps/aegis-id.svg \
 done
 echo "aegis-id icon copies in active themes: $(ls /usr/share/icons/Crule/scalable/apps/ /usr/share/icons/Crule/64x64/apps/ 2>/dev/null | grep -c aegis-id)"
 
+# THE decisive fix (run 50466326512 forensics): Crule's index.theme declares
+# ONLY apps/22, apps/scalable and apps/symbolic — there is NO scalable/apps
+# or 64x64/apps directory, so Qt never searches the copies above. The icon
+# must live in a directory the theme ACTUALLY DECLARES: apps/scalable. With
+# services.conf IconTheme=Crule (below), fromTheme("aegis-id") hits it in
+# the first theme — no fallback involved at all.
+if [ -d /usr/share/icons/Crule ]; then
+    mkdir -p /usr/share/icons/Crule/apps/scalable
+    cp -f /usr/share/icons/hicolor/scalable/apps/aegis-id.svg \
+          /usr/share/icons/Crule/apps/scalable/aegis-id.svg 2>/dev/null || true
+    echo "aegis-id in Crule/apps/scalable: $(ls /usr/share/icons/Crule/apps/scalable/ | grep -c aegis-id)"
+fi
+
 # The Qt platform theme plugin (cutefish-qt-plugins) decides the icon
 # theme for EVERY Qt app from ~/.config/cutefish/services.conf, group
 # [Appearance], key IconTheme — and its built-in default is the literal
