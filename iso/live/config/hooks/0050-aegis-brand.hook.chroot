@@ -76,14 +76,35 @@ for src in /usr/share/icons/hicolor/scalable/apps/aegis-id.svg \
 done
 echo "aegis-id icon copies in active themes: $(ls /usr/share/icons/Crule/scalable/apps/ /usr/share/icons/Crule/64x64/apps/ 2>/dev/null | grep -c aegis-id)"
 
+# The Qt platform theme plugin (cutefish-qt-plugins) decides the icon
+# theme for EVERY Qt app from ~/.config/cutefish/services.conf, group
+# [Appearance], key IconTheme — and its built-in default is the literal
+# name "Cutefish", a directory that does not exist on this image
+# (hintsettings.cpp: s_defaultIconName = "Cutefish"). Ship the conf
+# (inherited by the live user from skel) pointing at Crule, which really
+# exists, has an index.theme and now carries the aegis-id icon.
+mkdir -p /etc/skel/.config/cutefish
+cat > /etc/skel/.config/cutefish/services.conf <<'EOF'
+[Appearance]
+IconTheme=Crule
+EOF
+
+# Belt for anything that still asks for the default name: make
+# /usr/share/icons/Cutefish resolve to Crule (Qt reads the symlinked
+# theme dir and its index.theme transparently).
+ln -sfn /usr/share/icons/Crule /usr/share/icons/Cutefish
+
 # The wallpaper is painted by cutefish-filemanager's desktop mode from the
-# org.cutefish.Theme daemon — which has NEVER registered its bus name on
-# this ISO (ServiceUnknown in every run), so the theme.conf keys land
-# unread and the compiled-in stock wallpaper shows. Daemon-free fix:
-# overwrite the stock wallpaper files with the AEGIS wallpaper (keep the
-# originals as *.stock). The exact default file name is binary-embedded;
-# THEME-DIAG greps it — every candidate that actually exists is covered.
-for cand in /usr/share/wallpapers/cutefish.jpg \
+# org.cutefish.Theme daemon — which never registers that bus name on this
+# ISO (the daemon main registers com.cutefish.Settings; consumers asking
+# for org.cutefish.Theme get ServiceUnknown in every run), so the theme.conf
+# keys land unread and the daemon's COMPILED-IN default wallpaper shows.
+# That default is /usr/share/backgrounds/cutefishos/default.jpg
+# (settings-daemon theme/thememanager.cpp: m_wallpaperPath default) —
+# overwrite it, plus any other stock candidates that happen to exist,
+# keeping the originals as *.stock.
+for cand in /usr/share/backgrounds/cutefishos/default.jpg \
+            /usr/share/wallpapers/cutefish.jpg \
             /usr/share/wallpapers/CutefishOS.jpg \
             /usr/share/wallpapers/cutefish.png \
             /usr/share/wallpapers/CutefishOS.png \
@@ -94,7 +115,7 @@ for cand in /usr/share/wallpapers/cutefish.jpg \
         echo "wallpaper default overwritten: $cand"
     fi
 done
-ls -la /usr/share/wallpapers/ > /var/log/aegis-wallpapers.txt 2>&1 || true
+ls -la /usr/share/backgrounds/cutefishos/ /usr/share/wallpapers/ > /var/log/aegis-wallpapers.txt 2>&1 || true
 
 cat > /etc/motd <<'EOF'
 AEGIS OS 0.8 (Cutefish desktop)

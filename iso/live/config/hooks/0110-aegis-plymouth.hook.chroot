@@ -63,6 +63,26 @@ for mod in virtio_gpu simpledrm; do
     grep -qx "$mod" /etc/initramfs-tools/modules 2>/dev/null || echo "$mod" >> /etc/initramfs-tools/modules
 done
 
+# The modules file alone proved unreliable: run 50333171676's live DIAG ran
+# lsinitramfs on the built initrd and found simpledrm.ko but NO virtio_gpu.ko
+# despite the modules-file entry — so plymouthd in the initrd phase had no
+# KMS display at all (SeaBIOS/BIOS boot means no simple-framebuffer device,
+# simpledrm never binds) and fell straight to its built-in DETAILS (text)
+# theme, which is exactly what the boot frames show. The deterministic path
+# is a real initramfs hook: manual_add_modules resolves and copies the
+# module plus its dependency tree during mkinitramfs.
+cat > /etc/initramfs-tools/hooks/0050-aegis-gpu <<'EOF'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0;;
+esac
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules virtio_gpu virtio_pci
+EOF
+chmod 755 /etc/initramfs-tools/hooks/0050-aegis-gpu
+
 # 3) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u
 echo "aegis plymouth: initramfs rebuilt with theme"
