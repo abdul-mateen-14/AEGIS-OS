@@ -231,7 +231,11 @@ def main():
                     adaptive.append((now + 20, "debug", "xorg-up"))
                     adaptive.append((now + 60, "gui", "session-start"))
                     adaptive.append((now + 110, "gui", "desktop-shell"))
-                    adaptive.append((now + 170, "gui", "desktop-settled"))
+                    # +170 caught the fullscreen launcher overlay in two
+                    # runs (t216/t218) — it self-closes shortly after; +185
+                    # is still before the settings launch at +190, so the
+                    # frame shows the plain desktop (wallpaper + dock).
+                    adaptive.append((now + 185, "gui", "desktop-settled"))
                     # Aegis ID: the serial shell launched cutefish-settings
                     # -m aegisid at +190s (env mirrored from the session
                     # process). These frames must show the settings window
@@ -278,14 +282,15 @@ def main():
     fixed = [
         (12, "debug", "early-boot"),
         # the plymouth splash window: plymouthd paints from the initramfs
-        # (~t5) until plymouth-quit at multi-user (~t35 under TCG) — the
-        # release screenshots previously caught only t12 (SeaBIOS) and t40
-        # (post-quit text console), so the boot story showed terminal lines
-        # even when the splash worked. Photograph the window itself.
-        (20, "gui", "boot-splash"),
-        (28, "gui", "boot-splash-late"),
-        (34, "gui", "boot-splash-late2"),
-        (40, "debug", "boot-console"),
+        # until plymouth-quit at multi-user. Under TCG the boot speed
+        # jitters: run eab37e3 spent t20-35 still in the bootloader
+        # ("Loading Linux 5.15...") with the session starting t109, so the
+        # old t20/28/34 frames missed the splash window entirely. Shoot
+        # t45/58/70 — inside the window for both observed boot speeds.
+        (45, "gui", "boot-splash"),
+        (58, "gui", "boot-splash-late"),
+        (70, "gui", "boot-splash-late2"),
+        (78, "debug", "boot-console"),
     ]
     taken = []
     gui_n = 0
