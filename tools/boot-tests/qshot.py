@@ -141,6 +141,9 @@ def main():
             # the splash frames still showed text, so get its own account
             # of why (theme load failure? no DRM? text fallback?)
             "boot=casper quiet splash plymouth.ignore-serial-consoles "
+            # plymouthd debug → kernel log → serial-console.log: the
+            # plugin/theme load trace that explains a blank splash.
+            "plymouth.debug "
             "vt.global_cursor_default=0 "
             "console=tty1 console=ttyS0",
         ]

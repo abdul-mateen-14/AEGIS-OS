@@ -99,6 +99,17 @@ update-initramfs -u
 KVER=$(ls /lib/modules | head -1)
 echo "initrd virtio check: $(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aiE 'virtio[-_]gpu|virtio[-_]pci' | head -3)"
 [ "$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aiEc 'virtio[-_]gpu')" -ge 1 ] || echo "WARNING: virtio_gpu still missing from the initrd"
+# The theme rides the initrd too: Debian's plymouth initramfs hook copies
+# plymouthd, the render plugins and the DEFAULT theme — if the default was
+# set after the last rebuild, or the copy missed the theme dir, plymouthd
+# starts with no theme and paints nothing (the black splash of runs
+# 50471440810 / 50614803049). Print the inventory and fail loudly.
+INITRD_ITEMS=$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aE 'bin/plymouthd$|plymouth/scripts/init-top/plymouth$|themes/aegis-logo/(aegis-logo\.plymouth|aegis-logo\.script|aegis-logo\.png)$|renderers/(drm|frame-buffer)\.so$' | sort -u)
+echo "initrd plymouth inventory:"
+echo "$INITRD_ITEMS" | sed 's/^/  /'
+for must in 'bin/plymouthd$' 'themes/aegis-logo/aegis-logo.script$' 'themes/aegis-logo/aegis-logo.png$' 'renderers/drm.so$'; do
+    echo "$INITRD_ITEMS" | grep -aqE "$must" || { echo "FATAL: $must missing from the initrd — the splash cannot paint"; exit 1; }
+done
 echo "aegis plymouth: initramfs rebuilt with theme"
 
 # 3) suspend/resume splash services: the deb ships the units but NOT their

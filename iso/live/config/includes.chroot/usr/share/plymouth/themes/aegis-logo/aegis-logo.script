@@ -38,7 +38,12 @@ dot.c = Sprite(dot.image);
 
 tick = 0;
 
-Plymouth.SetRefreshFunction(refresh);
+# NOTE: plymouth's script interpreter executes statements in order and does
+# NOT hoist function declarations — SetRefreshFunction(refresh) placed
+# above "function refresh()" passed undefined, aborting the theme and
+# falling back to the (suppressed) details console: the black splash of
+# runs 50471440810 / 50614803049. Declare first, register after, and paint
+# one frame immediately so the logo shows even before the first tick.
 
 function refresh() {
     tick = tick + 1;
@@ -68,3 +73,6 @@ function refresh() {
     dot.c.SetY(base_y);
     dot.c.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08 + 2.0)));
 }
+
+Plymouth.SetRefreshFunction(refresh);
+refresh();
