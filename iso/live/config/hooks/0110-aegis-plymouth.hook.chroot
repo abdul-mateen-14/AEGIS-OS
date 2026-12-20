@@ -94,6 +94,75 @@ chmod 755 /etc/initramfs-tools/hooks/0050-aegis-gpu
 echo "gpu hook: $(ls -la /etc/initramfs-tools/hooks/0050-aegis-gpu)"
 echo "module in chroot: $(modinfo -k $(ls /lib/modules | head -1) virtio_gpu 2>/dev/null | head -1 || echo NOT-FOUND)"
 
+# 2b) plymouth's own initramfs hook proved ABSENT in this chroot: run
+# 50617844061's inventory came back EMPTY (no plymouthd, no renderers, no
+# theme, no init scripts) and plymouthd never started in the initrd phase —
+# the black splash of 50471440810 / 50614803049. Do the copy ourselves,
+# deterministically: plymouthd + client (copy_exec pulls their libs), the
+# render and splash plugins at their exact dlopen paths, the default theme
+# (with its logo png) and an init-top script that starts the boot splash.
+cat > /etc/initramfs-tools/hooks/0060-aegis-plymouth <<'EOF'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0;;
+esac
+. /usr/share/initramfs-tools/hook-functions
+
+# binaries (copy_exec also copies their shared-library deps)
+for b in /usr/bin/plymouthd /usr/sbin/plymouthd /bin/plymouthd /sbin/plymouthd; do
+    if [ -f "$b" ]; then copy_exec "$b" /bin/plymouthd; break; fi
+done
+for b in /usr/bin/plymouth /bin/plymouth; do
+    if [ -f "$b" ]; then copy_exec "$b" /bin/plymouth; break; fi
+done
+
+# render + splash plugins: plymouthd dlopens them from the ABSOLUTE chroot
+# path, so the initrd copy must sit at the very same path
+for src in /usr/lib/*/plymouth/renderers/*.so /usr/lib/*/plymouth/*.so; do
+    if [ -f "$src" ]; then
+        rel=${src#/}
+        mkdir -p "$DESTDIR/$(dirname "$rel")"
+        cp "$src" "$DESTDIR/$rel"
+    fi
+done
+
+# the default theme, the default symlink, and the mode-independent bits
+for src in /usr/share/plymouth/themes/default.plymouth \
+           /usr/share/plymouth/themes/aegis-logo/* \
+           /usr/share/plymouth/plymouthd.defaults /etc/plymouth/plymouthd.conf; do
+    if [ -e "$src" ]; then
+        rel=${src#/}
+        mkdir -p "$DESTDIR/$(dirname "$rel")"
+        cp "$src" "$DESTDIR/$rel"
+    fi
+done
+EOF
+chmod 755 /etc/initramfs-tools/hooks/0060-aegis-plymouth
+echo "plymouth copy hook: $(ls -la /etc/initramfs-tools/hooks/0060-aegis-plymouth)"
+
+# the initrd-phase starter: plymouthd boots before the rootfs is mounted
+cat > /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth <<'EOF'
+#!/bin/sh
+PREREQ="framebuffer"
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0;;
+esac
+
+# no splash on the cmdline → stay text (kiosk installs, serial consoles)
+grep -q splash /proc/cmdline || exit 0
+[ -x /bin/plymouthd ] || exit 0
+[ -x /bin/plymouth ] || exit 0
+
+mkdir -p /run/plymouth
+/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid 2>/dev/null
+/bin/plymouth show-splash 2>/dev/null || true
+EOF
+chmod 755 /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth
+echo "plymouth init-top: $(ls -la /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth)"
+
 # 3) rebuild the initramfs so the theme rides the casper initrd
 update-initramfs -u
 KVER=$(ls /lib/modules | head -1)
@@ -104,10 +173,10 @@ echo "initrd virtio check: $(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | gr
 # set after the last rebuild, or the copy missed the theme dir, plymouthd
 # starts with no theme and paints nothing (the black splash of runs
 # 50471440810 / 50614803049). Print the inventory and fail loudly.
-INITRD_ITEMS=$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aE 'bin/plymouthd$|plymouth/scripts/init-top/plymouth$|themes/aegis-logo/(aegis-logo\.plymouth|aegis-logo\.script|aegis-logo\.png)$|renderers/(drm|frame-buffer)\.so$' | sort -u)
+INITRD_ITEMS=$(lsinitramfs /boot/initrd.img-$KVER 2>/dev/null | grep -aE 'bin/plymouthd$|bin/plymouth$|init-top/0060-aegis-plymouth$|themes/aegis-logo/(aegis-logo\.plymouth|aegis-logo\.script|aegis-logo\.png)$|renderers/(drm|frame-buffer)\.so$' | sort -u)
 echo "initrd plymouth inventory:"
 echo "$INITRD_ITEMS" | sed 's/^/  /'
-for must in 'bin/plymouthd$' 'themes/aegis-logo/aegis-logo.script$' 'themes/aegis-logo/aegis-logo.png$' 'renderers/drm.so$'; do
+for must in 'bin/plymouthd$' 'bin/plymouth$' 'init-top/0060-aegis-plymouth$' 'themes/aegis-logo/aegis-logo.script$' 'themes/aegis-logo/aegis-logo.png$' 'renderers/drm.so$'; do
     echo "$INITRD_ITEMS" | grep -aqE "$must" || { echo "FATAL: $must missing from the initrd — the splash cannot paint"; exit 1; }
 done
 echo "aegis plymouth: initramfs rebuilt with theme"
