@@ -180,7 +180,7 @@ def main():
 
     ser_log_path = os.path.join(args.out, "serial-console.log")
     ser_log = open(ser_log_path, "wb", buffering=0)
-    state = {"login": False, "shell": False}
+    state = {"login": False, "shell": False, "plyd": False}
     adaptive = []  # (at_time, reason)
     diag_queue = []  # (at_time, shell_command) — in-band session diagnostics
 
@@ -197,6 +197,22 @@ def main():
                 ser_log.write(data)
                 tail = buf[-4096:].decode(errors="replace")
                 now = time.time() - t0
+                if not state["plyd"] and "PLYMOUTH-STARTED" in tail:
+                    # The init-top echoes this marker to the serial console
+                    # right before starting plymouthd, so the splash frames
+                    # anchor to the DAEMON, not to the wall clock — TCG boot
+                    # speed varies by 2x and fixed t35/42/49 frames fell
+                    # before the daemon in slow runs. Frames go to the FRONT
+                    # of the adaptive list so they consume before the login
+                    # legs, and one late frame keeps the trace readable.
+                    state["plyd"] = True
+                    print(f"[t={now:.0f}s] plymouthd starting (initrd marker)", flush=True)
+                    splash = [(now + 6, "gui", "boot-splash"),
+                              (now + 14, "gui", "boot-splash-late"),
+                              (now + 24, "gui", "boot-splash-late2"),
+                              (now + 36, "gui", "boot-splash-late3"),
+                              (now + 52, "gui", "boot-splash-late4")]
+                    adaptive[0:0] = splash
                 if not state["login"] and "login:" in tail:
                     state["login"] = True
                     print(f"[t={now:.0f}s] getty login prompt — logging in", flush=True)

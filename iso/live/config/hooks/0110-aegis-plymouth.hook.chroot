@@ -192,6 +192,7 @@ mkdir -p /run/plymouth
 # daemon lives the whole window and still nothing paints. This round trades
 # clean frames for the verdict: the t12-t49 frames ARE the trace.
 # REMOVE --debug once the frames explain the no-paint.
+echo PLYMOUTH-STARTED > /dev/console 2>/dev/null || true
 /bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid --debug 2>/dev/null
 /bin/plymouth show-splash 2>/dev/null || true
 EOF
