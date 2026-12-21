@@ -128,12 +128,26 @@ for src in /usr/lib/*/plymouth/renderers/*.so /usr/lib/*/plymouth/*.so; do
     fi
 done
 
-# the plugin libraries: run 6996475's early-boot trace nailed the last gap —
-# drm.so opened fine (libdrm fix) but script.so died on
-# "libply-splash-graphics.so.5: cannot open shared object file", which made
-# plymouthd fall back to the built-in details theme. copy_exec resolves only
-# plymouthd's OWN links; the splash plugins carry their own libply family,
-# dlopened, so copy every libply* at the same path.
+# the plugin libraries: run 6996475's early-boot trace nailed one gap —
+# script.so died on "libply-splash-graphics.so.5: cannot open shared object
+# file"; the libply glob fixed that layer, but each of those libraries may
+# itself link MORE (libpng/libz behind libply-splash-graphics) and every
+# layer is dlopened, so copy_exec never sees them. Stop the whack-a-mole:
+# ldd every plugin and copy the ENTIRE shared-library closure at the same
+# paths. ldd is what copy_exec itself uses, applied here to the plugins.
+for p in /usr/lib/*/plymouth/*.so /usr/lib/*/plymouth/renderers/*.so; do
+    if [ -f "$p" ]; then
+        for lib in $(ldd "$p" 2>/dev/null | awk '/=> \//{print $3} /^\//{print $1}'); do
+            if [ -e "$lib" ]; then
+                rel=${lib#/}
+                mkdir -p "$DESTDIR/$(dirname "$rel")"
+                cp "$lib" "$DESTDIR/$rel"
+            fi
+        done
+    fi
+done
+
+# the libply family itself (the splash plugins' core deps, dlopened)
 for src in /usr/lib/*/libply*.so*; do
     if [ -e "$src" ]; then
         rel=${src#/}

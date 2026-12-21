@@ -229,6 +229,11 @@ def main():
                         # main loop sees qemu exit); a denial prints RC and
                         # the run continues with the evidence on record.
                         (now + 365, "echo ===POWER-OFF===; date; timeout 120 systemctl poweroff; echo POWEROFF-RC=$?; echo POWER-DONE"),
+                        # +372 — the unit has FAILED by now (the shutdown
+                        # sequence takes ~30s), the VM is still alive: pull
+                        # plymouth-poweroff's status + journal so the serial
+                        # carries WHY the shutdown splash never starts.
+                        (now + 372, "echo ===POWEROFF-UNIT===; systemctl status plymouth-poweroff.service --no-pager -l 2>&1 | head -25; journalctl -u plymouth-poweroff.service -b --no-pager 2>&1 | tail -25; ls -la /run/plymouth/ 2>&1; echo POWEROFF-UNIT-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))
