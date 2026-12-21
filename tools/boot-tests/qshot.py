@@ -137,12 +137,12 @@ def main():
             # tty1 LAST-but-one: kernel text + getty banner paint the
             # framebuffer even if plymouth can't render on virtio-gpu;
             # ttyS0 stays the primary /dev/console (login driver)
-            # NOTE: plymouth.debug stays OFF in the frames run — its trace
-            # prints to tty1 and scrolls right over the splash (run
-            # 254166f's splash frames were debug text, not the logo). The
-            # boot-phase verdict now comes from the initrd inventory assert
-            # in the 0110 hook plus the frames themselves.
+            # DIAGNOSTIC ROUND b28b447-followup: plymouth 0.9.5 (jammy, not
+            # 24.004 — "source built on Mar 18 2022" in the trace) only
+            # enables function-level tracing via the plymouth.debug kernel
+            # argument; --debug alone just enables console logging.
             "boot=casper quiet splash plymouth.ignore-serial-consoles "
+            "plymouth.debug "
             "vt.global_cursor_default=0 "
             "console=tty1 console=ttyS0",
         ]
