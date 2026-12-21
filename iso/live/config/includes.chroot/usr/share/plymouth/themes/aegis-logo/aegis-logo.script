@@ -45,7 +45,7 @@ tick = 0;
 # runs 50471440810 / 50614803049. Declare first, register after, and paint
 # one frame immediately so the logo shows even before the first tick.
 
-function refresh() {
+fun refresh() {
     tick = tick + 1;
     w = Window.GetWidth();
     h = Window.GetHeight();
