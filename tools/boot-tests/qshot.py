@@ -206,6 +206,7 @@ def main():
                     # printed lands in the serial transcript inside the
                     # screenshots artifact — no extra CI cycle to debug.
                     diag_queue.extend([
+                        (now + 2, "echo ===SPLASH-TRACE===; tail -70 /run/plymouthd-boot-debug.log 2>&1 | grep -avE 'ply_event_loop|ply_trigger'; echo '--- daemon:'; pgrep -af plymouthd; test -f /run/plymouth/pid && echo pid-file=yes || echo pid-file=no; echo SPLASH-TRACE-DONE"),
                         (now + 8, "systemctl status aegis-session --no-pager -l | head -40; echo DIAG1-DONE"),
                         (now + 22, "echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE"),
                         (now + 36, "echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE"),
@@ -284,15 +285,15 @@ def main():
     fixed = [
         (12, "debug", "early-boot"),
         # the plymouth splash window: plymouthd paints from the initramfs
-        # until plymouth-quit at multi-user. Under TCG the boot speed
-        # jitters: run eab37e3 spent t20-35 still in the bootloader
-        # ("Loading Linux 5.15...") with the session starting t109, so the
-        # old t20/28/34 frames missed the splash window entirely. Shoot
-        # t45/58/70 — inside the window for both observed boot speeds.
-        (45, "gui", "boot-splash"),
-        (58, "gui", "boot-splash-late"),
-        (70, "gui", "boot-splash-late2"),
-        (78, "debug", "boot-console"),
+        # until plymouth-quit. Boot speed under TCG jitters both ways —
+        # 50614803049 finished the boot at t67 (frames too early), 91f2d8e's
+        # plymouth-quit ran at t48 (frames too late). t35/42/48 sit inside
+        # the observed window (daemon alive ~t30-t48); the SPLASH-TRACE diag
+        # leg carries the ground truth regardless of frame timing.
+        (35, "gui", "boot-splash"),
+        (42, "gui", "boot-splash-late"),
+        (48, "gui", "boot-splash-late2"),
+        (52, "debug", "boot-console"),
     ]
     taken = []
     gui_n = 0

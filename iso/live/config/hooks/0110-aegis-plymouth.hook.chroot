@@ -157,7 +157,13 @@ grep -q splash /proc/cmdline || exit 0
 [ -x /bin/plymouth ] || exit 0
 
 mkdir -p /run/plymouth
-/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid 2>/dev/null
+# --debug-file (NOT plymouth.debug on the cmdline): the trace lands in /run
+# and survives the switch to the real system, where the boot-test diag pulls
+# it into the serial log — full renderer/theme verdicts with ZERO tty1
+# pollution (the plymouth.debug word scrolled boot text over the splash in
+# run 254166f and made the evidence frames useless).
+/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid \
+    --debug --debug-file=/run/plymouthd-boot-debug.log 2>/dev/null
 /bin/plymouth show-splash 2>/dev/null || true
 EOF
 chmod 755 /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth
@@ -203,7 +209,7 @@ for unit in plymouth-poweroff plymouth-reboot plymouth-halt; do
     cat > "/etc/systemd/system/$unit.service.d/aegis.conf" <<EOF
 [Service]
 ExecStart=
-ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid
+ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid --debug --debug-file=/run/plymouthd-$mode-debug.log
 ExecStartPost=
 ExecStartPost=/usr/bin/plymouth show-splash
 EOF
