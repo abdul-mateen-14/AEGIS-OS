@@ -261,9 +261,13 @@ def main():
                     # to their first frame; this is where the filemanager
                     # window should finally be visible.
                     adaptive.append((now + 350, "gui", "desktop-live"))
-                    # The power leg fires at +365; one debug frame may catch
-                    # the shutdown splash / console before the VM is gone.
-                    adaptive.append((now + 385, "debug", "shutdown-console"))
+                    # The power leg fires at +365; the shutdown daemon's
+                    # --debug trace lands on tty1 seconds later. Two frames:
+                    # +375 catches the unit-FAILED moment and the daemon's
+                    # first trace lines, +393 keeps them readable before the
+                    # VM is gone (last run's +452 frame was already stale).
+                    adaptive.append((now + 375, "debug", "shutdown-console"))
+                    adaptive.append((now + 393, "debug", "shutdown-console-late"))
                 if not state["shell"] and "V5-SHELL" in tail:
                     state["shell"] = True
                     print(f"[t={now:.0f}s] shell confirmed", flush=True)

@@ -185,11 +185,14 @@ grep -q splash /proc/cmdline || exit 0
 [ -x /bin/plymouth ] || exit 0
 
 mkdir -p /run/plymouth
-# NOTE: NO --debug here — plymouth 24.004 sends the debug stream to the
-# console, which scrolls right over the splash (runs 254166f / 6996475's
-# frames were trace text, not the logo). The verdict channel is the
-# initrd inventory assert + the clean frames themselves.
-/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid 2>/dev/null
+# TEMPORARY --debug (DIAGNOSTIC ROUND): plymouth 24.004 prints the trace to
+# the console, which pollutes the splash frames — but it is the ONLY
+# instrument left. The static chain is fully green (inventory assert: daemon,
+# client, init-top, theme, script.so, drm.so, libdrm, libply closure), the
+# daemon lives the whole window and still nothing paints. This round trades
+# clean frames for the verdict: the t12-t49 frames ARE the trace.
+# REMOVE --debug once the frames explain the no-paint.
+/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid --debug 2>/dev/null
 /bin/plymouth show-splash 2>/dev/null || true
 EOF
 chmod 755 /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth
@@ -235,7 +238,7 @@ for unit in plymouth-poweroff plymouth-reboot plymouth-halt; do
     cat > "/etc/systemd/system/$unit.service.d/aegis.conf" <<EOF
 [Service]
 ExecStart=
-ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid
+ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid --debug
 ExecStartPost=
 ExecStartPost=/usr/bin/plymouth show-splash
 EOF
