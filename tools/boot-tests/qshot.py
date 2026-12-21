@@ -206,7 +206,7 @@ def main():
                     # printed lands in the serial transcript inside the
                     # screenshots artifact — no extra CI cycle to debug.
                     diag_queue.extend([
-                        (now + 2, "echo ===SPLASH-TRACE===; tail -70 /run/plymouthd-boot-debug.log 2>&1 | grep -avE 'ply_event_loop|ply_trigger'; echo '--- daemon:'; pgrep -af plymouthd; test -f /run/plymouth/pid && echo pid-file=yes || echo pid-file=no; echo SPLASH-TRACE-DONE"),
+                        (now + 2, "echo ===SPLASH-STATE===; pgrep -af plymouthd; test -f /run/plymouth/pid && echo pid-file=yes || echo pid-file=no; ls -la /run/plymouthd-*-debug.log 2>/dev/null || echo no-debug-files; echo SPLASH-STATE-DONE"),
                         (now + 8, "systemctl status aegis-session --no-pager -l | head -40; echo DIAG1-DONE"),
                         (now + 22, "echo ===DIAG-XORG===; tail -40 /home/ubuntu/.local/share/xorg/Xorg.0.log 2>/dev/null || tail -40 /var/log/Xorg.0.log 2>/dev/null || echo no-xorg-log; echo DIAG2-DONE"),
                         (now + 36, "echo ===DIAG-SESSION-JOURNAL===; journalctl -b --no-pager 2>/dev/null | grep -aiE 'aegis|xorg|xinit|compositor|dbus-run|cutefish' | tail -50; echo DIAG3-DONE"),
