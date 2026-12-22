@@ -2,8 +2,8 @@
 Type=Application
 Name=Aegis ID
 GenericName=Identity
-Comment=Your AEGIS identity — passkeys, sync and account
-Exec=cutefish-settings -m aegisid
+Comment=Your AEGIS identity — the native identity card (passkeys, sync, account)
+Exec=aegis-id
 Icon=aegis-id
 Categories=Settings;System;
 Keywords=identity;account;passkey;login;

@@ -15,34 +15,47 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-# Deterministic software rendering: the CI VM has no usable DRM render
-# device. Even with LIBGL_ALWAYS_SOFTWARE=1, llvmpipe's LLVM JIT dies under
-# TCG emulated CPUs ("LLVM ERROR: 64-bit code requested on a subtarget that
-# doesn't support it!", run 49102629132 — -cpu max was already set) and the
-# QML shell never painted: a black screen with a live session. The 0.8 shell
-# is Qt5 Quick, which has a real software rasterizer — QT_QUICK_BACKEND=
-# software bypasses GL entirely for every QML component (dock, statusbar,
-# launcher, filemanager desktop), and the core's composite manager composes
-# with QPainter/XRender anyway. GALLIUM_DRIVER=softpipe covers the rare
-# non-Qt GL user without LLVM.
-export LIBGL_ALWAYS_SOFTWARE=1
-export QT_QUICK_BACKEND=software
-export GALLIUM_DRIVER=softpipe
-# kwin (the window manager that cutefish-session's startWM runs) composites
-# with OpenGL by default; under TCG there is no usable GL — force kwin's
-# XRender backend so the WM comes up instead of dying on EGL and leaving
-# the shell unstacked (the fullscreen desktop window then paints over the
-# statusbar and the dock).
-# XRENDER compositing, however, starves freshly mapped software-QML
-# windows: cutefish-settings opened under kwin with its window surface
-# never receiving a single content update (frames t290/t400 gray body,
-# while the same page painted fine without a WM). KWIN_COMPOSE=NONE keeps
-# kwin as the window manager (stacking, decorations, focus) but leaves
-# windows unredirected — they paint straight to the framebuffer, the same
-# path that worked pre-kwin. ARGB windows (dock, statusbar) keep their
-# translucency: the X server composites 32-bit visuals against the root
-# without a compositing manager.
-export KWIN_COMPOSE=NONE
+# RENDERING LADDER — pick the best path the machine can actually run.
+# The user sees SQUARE OPAQUE panels and an unstyled file manager when the
+# software stack runs on hardware that could do better: without a
+# compositor there is no ARGB translucency (no rounded floating dock, no
+# glass) and without a GL scenegraph FishUI falls back flat. So:
+#
+#   GL path (default, real hardware / KVM-accelerated VMs): a clean
+#     environment — no LIBGL_ALWAYS_SOFTWARE, no QT_QUICK_BACKEND override,
+#     kwin composites with OpenGL as upstream cutefish intends. Rounded,
+#     translucent, blurred: the ORIGINAL CutefishOS look.
+#
+#   software path (TCG-only VMs: /dev/kvm absent under pure emulation;
+#     llvmpipe's LLVM JIT dies there — "LLVM ERROR: 64-bit code requested
+#     on a subtarget that doesn't support it!", run 49102629132): software
+#     QML rasterizer, softpipe for the rare non-Qt GL user, kwin as plain
+#     window manager (KWIN_COMPOSE=NONE) so windows paint unredirected.
+#     Ugly but alive — this is what the CI boot test runs under, forced via
+#     the `aegis-soft` kernel cmdline flag from tools/boot-tests/qshot.py.
+#
+# `aegis-soft` on the cmdline forces the software path even when /dev/kvm
+# exists; `aegis-gl` forces GL. Without flags: /dev/kvm present → GL.
+if grep -q 'aegis-gl' /proc/cmdline 2>/dev/null; then
+    SOFT=0
+elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+    SOFT=1
+elif [ -e /dev/kvm ]; then
+    SOFT=0
+else
+    SOFT=1
+fi
+
+if [ "$SOFT" = 1 ]; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export QT_QUICK_BACKEND=software
+    export GALLIUM_DRIVER=softpipe
+    export KWIN_COMPOSE=NONE
+    echo "aegis-session: software render path (no usable GL on this machine)"
+else
+    unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
+    echo "aegis-session: GL render path (kwin OpenGL compositing, Qt Quick scenegraph)"
+fi
 
 # Surface the session on the boot console (tty1/serial): the unit uses
 # StandardOutput=journal+console, so plain echo lands in BOTH journald and

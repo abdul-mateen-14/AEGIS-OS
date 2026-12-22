@@ -424,6 +424,25 @@ jobs:
           test -x /tmp/setcheck/usr/bin/cutefish-settings
           echo "aegisid strings in binary: $(strings /tmp/setcheck/usr/bin/cutefish-settings | grep -ci aegisid || true)"
 
+      - name: build aegis-id (.deb, the real identity app)
+        # The native Aegis ID application (Qt6 Quick, Aegis design tokens,
+        # backend = aegis-sync-os) — built in a jammy container like the
+        # settings fork and shipped in the ISO. Until now the deb existed
+        # only in the packaging-debs job (noble-built, deliberately not
+        # consumed here), so the ISO shipped the settings shim as the only
+        # Aegis ID surface — the user called that out. The real app is the
+        # dock/grid/settings "Aegis ID" entry from this round on.
+        run: |
+          docker run --rm \
+            -v "$PWD/iso/patches/aegis-id:/in:ro" \
+            -v "$PWD/iso/packaging/aegis-id:/src:ro" \
+            -v /tmp/debout:/out \
+            ubuntu:22.04 bash /in/build.sh
+          cp -v /tmp/debout/aegis-id_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -x iso/live/config/packages.chroot/aegis-id_*.deb /tmp/idcheck
+          test -x /tmp/idcheck/usr/bin/aegis-id
+          dpkg-deb -I iso/live/config/packages.chroot/aegis-id_*.deb | grep -E "Package|Depends" | head -4
+
       - name: build the ISO
         working-directory: iso/live
         run: |
