@@ -137,12 +137,10 @@ def main():
             # tty1 LAST-but-one: kernel text + getty banner paint the
             # framebuffer even if plymouth can't render on virtio-gpu;
             # ttyS0 stays the primary /dev/console (login driver)
-            # DIAGNOSTIC ROUND b28b447-followup: plymouth 0.9.5 (jammy, not
-            # 24.004 — "source built on Mar 18 2022" in the trace) only
-            # enables function-level tracing via the plymouth.debug kernel
-            # argument; --debug alone just enables console logging.
+            # plymouth.debug came off: the theme parses again (`fun` fix,
+            # 82240c3) and the trace scrolling over tty1 after the daemon
+            # quit was the "terminal text on boot" the release frames showed.
             "boot=casper quiet splash plymouth.ignore-serial-consoles "
-            "plymouth.debug "
             "vt.global_cursor_default=0 "
             "console=tty1 console=ttyS0",
         ]

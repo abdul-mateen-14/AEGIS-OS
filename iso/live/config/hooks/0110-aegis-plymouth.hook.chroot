@@ -185,23 +185,18 @@ grep -q splash /proc/cmdline || exit 0
 [ -x /bin/plymouth ] || exit 0
 
 mkdir -p /run/plymouth
-# TEMPORARY --debug (DIAGNOSTIC ROUND): plymouth 24.004 prints the trace to
-# the console, which pollutes the splash frames — but it is the ONLY
-# instrument left. The static chain is fully green (inventory assert: daemon,
-# client, init-top, theme, script.so, drm.so, libdrm, libply closure), the
-# daemon lives the whole window and still nothing paints. This round trades
-# clean frames for the verdict: the t12-t49 frames ARE the trace.
-# REMOVE --debug once the frames explain the no-paint.
+# Production splash start. The `fun` fix (82240c3) settled the no-paint: the
+# theme script parsed nothing because its `function refresh()` used a word
+# plymouth's script lexer does not know (the keyword is `fun`), the theme
+# aborted, and the pixel display stayed empty. With the theme parsing, the
+# trace/logging instrumentation that carried the investigation comes OFF:
+# no --debug (its console log scrolled over tty1 — the "terminal text on
+# boot" the boot frames showed once the daemon quit), no plymouth.debug on
+# the kernel cmdline (qshot.py), and --attach-to-session back ON — the
+# production posture plymouth's boot server expects; the splash owns the
+# console output until plymouth-quit terminates it.
 echo PLYMOUTH-STARTED > /dev/console 2>/dev/null || true
-# b28b447 round: with stderr live the daemon's console log reached the
-# serial but STOPPED at ply_terminal_session_attach's "redirecting system
-# console to terminal" — --attach-to-session re-points the console into the
-# daemon's own ptmx, swallowing every later log/trace line. For the
-# diagnostic round drop --attach-to-session: plymouthd renders without it,
-# and the full plymouth.debug trace (now on the kernel cmdline) stays
-# readable on the serial. Restore --attach-to-session with the --debug flag
-# once the no-paint is explained.
-/bin/plymouthd --mode=boot --pid-file=/run/plymouth/pid --debug
+/bin/plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid
 /bin/plymouth show-splash 2>/dev/null || true
 EOF
 chmod 755 /etc/initramfs-tools/scripts/init-top/0060-aegis-plymouth
@@ -232,6 +227,36 @@ EOF
 chmod 755 /etc/initramfs-tools/hooks/0065-aegis-libdrm
 echo "libdrm hook: $(ls -la /etc/initramfs-tools/hooks/0065-aegis-libdrm)"
 
+# 2e) splash status text: the theme draws its mode line ("AEGIS OS",
+# "Shutting down", ...) with script Image.Text(), which goes through
+# pango/fontconfig — and the casper initrd ships NO fonts, so the line
+# rendered as tofu boxes in every splash frame (run 50863463146). Ship
+# DejaVuSans (already in the rootfs via fonts-dejavu-core) plus a minimal
+# fontconfig so pango resolves the default family in the initrd too.
+cat > /etc/initramfs-tools/hooks/0070-aegis-fonts <<'EOF'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0;;
+esac
+DEST_USR="$DESTDIR/usr/share/fonts/truetype/dejavu"
+if [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+    mkdir -p "$DEST_USR" "$DESTDIR/etc/fonts"
+    cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$DEST_USR/"
+    cat > "$DESTDIR/etc/fonts/fonts.conf" <<FCONF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <dir>/usr/share/fonts</dir>
+  <cachedir>/var/cache/fontconfig</cachedir>
+</fontconfig>
+FCONF
+fi
+EOF
+chmod 755 /etc/initramfs-tools/hooks/0070-aegis-fonts
+echo "fonts hook: $(ls -la /etc/initramfs-tools/hooks/0070-aegis-fonts)"
+
 # 2d) shutdown/reboot/halt splash: the shipped units start plymouthd with
 # --attach-to-session, but by the time they run every session is already
 # stopped — 254166f's poweroff trace shows the client pinging a daemon that
@@ -247,7 +272,7 @@ for unit in plymouth-poweroff plymouth-reboot plymouth-halt; do
     cat > "/etc/systemd/system/$unit.service.d/aegis.conf" <<EOF
 [Service]
 ExecStart=
-ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid --debug
+ExecStart=/usr/bin/plymouthd --mode=$mode --pid-file=/run/plymouth/pid
 ExecStartPost=
 ExecStartPost=/usr/bin/plymouth show-splash
 EOF
