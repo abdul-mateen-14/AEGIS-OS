@@ -9,6 +9,7 @@ Rules-Requires-Root: no
 Package: aegis-id
 Architecture: amd64
 Depends: ${misc:Depends}, ${shlibs:Depends},
+ qt6-qpa-plugins,
  qml6-module-qtquick,
  qml6-module-qtquick-controls,
  qml6-module-qtquick-layouts,
