@@ -1,42 +1,37 @@
 #!/bin/sh -e
-# 0056-aegis-dedupe: one Settings, no KDE duplicates in the launcher or dock.
+# 0056-aegis-dedupe: the launcher shows ONLY the AEGIS surface.
 #
-# The 82240c3 boot frames show the launcher grid carrying KDE's parallel
-# app set next to the CutefishOS shell AEGIS actually uses: "KDE System
-# Settings" beside "Settings" (the pair the user reported as two Settings
-# icons), "mpv Media Player" beside cutefish's "Video Player", "Tilix"
-# beside cutefish's "Terminal", four KDE Connect entries, Klipper,
-# Discover. The dock resolves its pinned "Settings" against this same
-# pool, so the KDE twin can surface there too.
-#
-# AEGIS branding only: cutefish-settings (Aegis-branded, ships the Aegis
-# ID module) is THE settings app; cutefish-terminal is THE terminal;
-# cutefish-videoplayer is THE player. The KDE twins and helper applets get
-# NoDisplay=true — the packages stay installed (kdeconnect's daemon and
-# kio slaves keep working), they just stop posing as separate apps.
+# A filename blacklist cannot work here: the KDE launchers use every
+# naming convention at once (org.kde.kdeconnect.*.desktop,
+# com.gexperts.Tilix.desktop, systemsettings.desktop, org.kde.discover...
+# and the "KDE System Settings" entry the user saw next to Settings comes
+# from a file none of those names predict). Run 934dcaf proved the
+# mechanism though: cutefish-launcher HONOURS NoDisplay=true (mpv vanished
+# from the grid the same build), so the robust move is a WHITELIST — keep
+# every launcher whose Exec references the cutefish-* / aegis* binaries
+# (filename-independent, covers future renames) and NoDisplay everything
+# else. Packages stay installed; the apps remain launchable from the dock
+# pins and the CLI; only the launcher surface collapses to AEGIS.
 set -u
 
-hide() {
-    f="/usr/share/applications/$1"
-    [ -f "$f" ] || return 0
-    grep -q '^NoDisplay=true' "$f" 2>/dev/null && return 0
-    sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"
-    echo "deduped: $1"
-}
-
-# KDE twin of cutefish-settings — the duplicate-Settings defect
-hide systemsettings.desktop
-# KDE twin of cutefish-videoplayer / cutefish-terminal
-hide mpv.desktop
-hide tilix.desktop
-# KDE helper applets and store — not part of the AEGIS surface
-hide klipper.desktop
-hide org.kde.discover.desktop
-for f in /usr/share/applications/kdeconnect*.desktop; do
+kept=0; deduped=0
+for f in /usr/share/applications/*.desktop; do
     [ -f "$f" ] || continue
+    if grep -qE '^Exec=.*\b(cutefish[a-z-]*|aegis[a-z-]*)' "$f" 2>/dev/null; then
+        kept=$((kept + 1))
+        continue
+    fi
     grep -q '^NoDisplay=true' "$f" 2>/dev/null && continue
     sed -i '/^\[Desktop Entry\]/a NoDisplay=true' "$f"
-    echo "deduped: $(basename "$f")"
+    deduped=$((deduped + 1))
 done
 
-echo "aegis dedupe: $(ls /usr/share/applications/ | wc -l) desktop files on disk"
+echo "aegis dedupe: kept $kept cutefish/aegis launchers, NoDisplay'd $deduped KDE/others"
+for f in /usr/share/applications/*.desktop; do
+    if grep -qE '^Exec=.*\b(cutefish[a-z-]*|aegis[a-z-]*)' "$f" 2>/dev/null; then
+        echo "kept: $(basename "$f")"
+    fi
+done
+# the grep above legitimately fails on non-matching files; make sure the
+# hook still exits 0 so live-build does not abort the build on the last one
+exit 0

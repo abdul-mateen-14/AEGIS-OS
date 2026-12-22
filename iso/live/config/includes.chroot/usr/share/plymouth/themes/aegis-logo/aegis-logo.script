@@ -10,22 +10,15 @@ Window.SetBackgroundBottomColor(0.039, 0.070, 0.141);
 logo.image = Image("aegis-logo.png");
 logo.sprite = Sprite(logo.image);
 
-# mode-driven status line: what the user sees while terminal lines scroll
-# behind the splash (boot) or while the machine goes down (shutdown/reboot).
-mode = Plymouth.GetMode();
-if (mode == "shutdown") {
-    msg = "Shutting down";
-} else if (mode == "reboot") {
-    msg = "Restarting";
-} else if (mode == "suspend") {
-    msg = "Suspending";
-} else if (mode == "resume") {
-    msg = "Resuming";
-} else if (mode == "halt") {
-    msg = "Powering off";
-} else {
-    msg = "AEGIS OS";
-}
+# Boot status line. The mode-driven version (Plymouth.GetMode() plus an
+# else-if chain picking "Shutting down"/"Restarting"/...) painted the
+# object repr `#(0x...)` instead of any literal: plymouth 0.9.5's script
+# engine executed NOTHING in that chain (every branch skipped), so Image.
+# Text received an unassigned object — the same family of engine quirks as
+# the `fun`/`function` keyword. The tofu boxes of the pre-font runs were
+# this string all along; DejaVu in the initramfs merely revealed it.
+# Hard-code the literal — deterministic in every mode.
+msg = "AEGIS OS";
 
 msg.image = Image.Text(msg, 0.88, 0.97, 1.0);
 msg.sprite = Sprite(msg.image);
