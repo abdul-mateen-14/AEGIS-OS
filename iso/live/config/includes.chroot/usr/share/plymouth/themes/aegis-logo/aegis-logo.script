@@ -10,15 +10,14 @@ Window.SetBackgroundBottomColor(0.039, 0.070, 0.141);
 logo.image = Image("aegis-logo.png");
 logo.sprite = Sprite(logo.image);
 
-# Boot status line. Two rounds of evidence pin this line down:
-# - the mode-driven else-if chain painted #(0x...) (native-object repr);
-# - hard-coding msg = "AEGIS OS" and passing the VARIABLE still painted
-#   #(0x...), a different pointer each boot, while Image.Text(".") on the
-#   dots line painted a real dot in the same run.
-# Discriminator round: pass the LITERAL inline and paint it RED. If the
-# next boot shows red text, the variable path was poisoned; if the line is
-# still blue #(0x...), the engine is not executing this file at all.
-msg.image = Image.Text("AEGIS OS", 1.0, 0.4, 0.4);
+# Boot status line. HARD RULE for this theme: Image.Text() takes an INLINE
+# STRING LITERAL, never a variable. Three rounds prove the engine's
+# variable path is broken here: a mode-driven else-if chain painted
+# #(0x...), a plain `msg = "AEGIS OS"; msg.image = Image.Text(msg, ...)`
+# painted #(0x...) too, while the same call with an inline literal painted
+# real text (verified red in run 51011913450, md5-fingerprinted single
+# copy in the initrd). The pulsing-dot literals work for the same reason.
+msg.image = Image.Text("AEGIS OS", 0.88, 0.97, 1.0);
 msg.sprite = Sprite(msg.image);
 
 # three pulsing dots under the status line
