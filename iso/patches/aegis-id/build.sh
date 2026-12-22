@@ -15,7 +15,6 @@ apt-get update -qq
 apt-get install -y \
     build-essential debhelper cmake \
     qt6-base-dev qt6-declarative-dev \
-    qt6-quickcontrols2-dev \
     mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libglx-dev
 dpkg -l | grep -a "^ii.*qt6" | awk '{print $2, $3}' | head -8
 
