@@ -12,9 +12,12 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
-apt-get install -y --no-install-recommends \
+apt-get install -y \
     build-essential debhelper cmake \
-    qt6-base-dev qt6-declarative-dev >/dev/null
+    qt6-base-dev qt6-declarative-dev \
+    qt6-quickcontrols2-dev \
+    mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libglx-dev
+dpkg -l | grep -a "^ii.*qt6" | awk '{print $2, $3}' | head -8
 
 mkdir -p /build/repo/iso/packaging /build/repo/desktop
 cp -r /src /build/repo/iso/packaging/aegis-id
