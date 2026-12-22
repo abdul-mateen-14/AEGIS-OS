@@ -10,17 +10,15 @@ Window.SetBackgroundBottomColor(0.039, 0.070, 0.141);
 logo.image = Image("aegis-logo.png");
 logo.sprite = Sprite(logo.image);
 
-# Boot status line. The mode-driven version (Plymouth.GetMode() plus an
-# else-if chain picking "Shutting down"/"Restarting"/...) painted the
-# object repr `#(0x...)` instead of any literal: plymouth 0.9.5's script
-# engine executed NOTHING in that chain (every branch skipped), so Image.
-# Text received an unassigned object — the same family of engine quirks as
-# the `fun`/`function` keyword. The tofu boxes of the pre-font runs were
-# this string all along; DejaVu in the initramfs merely revealed it.
-# Hard-code the literal — deterministic in every mode.
-msg = "AEGIS OS";
-
-msg.image = Image.Text(msg, 0.88, 0.97, 1.0);
+# Boot status line. Two rounds of evidence pin this line down:
+# - the mode-driven else-if chain painted #(0x...) (native-object repr);
+# - hard-coding msg = "AEGIS OS" and passing the VARIABLE still painted
+#   #(0x...), a different pointer each boot, while Image.Text(".") on the
+#   dots line painted a real dot in the same run.
+# Discriminator round: pass the LITERAL inline and paint it RED. If the
+# next boot shows red text, the variable path was poisoned; if the line is
+# still blue #(0x...), the engine is not executing this file at all.
+msg.image = Image.Text("AEGIS OS", 1.0, 0.4, 0.4);
 msg.sprite = Sprite(msg.image);
 
 # three pulsing dots under the status line
