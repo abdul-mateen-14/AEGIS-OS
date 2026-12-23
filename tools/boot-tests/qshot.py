@@ -253,6 +253,16 @@ def main():
                         # plymouth-poweroff's status + journal so the serial
                         # carries WHY the shutdown splash never starts.
                         (now + 372, "echo ===POWEROFF-UNIT===; systemctl status plymouth-poweroff.service --no-pager -l 2>&1 | head -25; journalctl -u plymouth-poweroff.service -b --no-pager 2>&1 | tail -25; ls -la /run/plymouth/ 2>&1; echo POWEROFF-UNIT-DONE"),
+                        # +212 — clear the stage for the card frame: the
+                        # launcher overlay opens itself around +216 and the
+                        # framebuffer shots run ~60s behind schedule, so
+                        # close the overlay and the re-spawned file manager
+                        # while the card (mapped at +196) stays topmost.
+                        # NOTE: serial legs live in THIS list (2-tuples);
+                        # adaptive entries are (t, kind, name) 3-tuples —
+                        # a 2-tuple here crashed the harness with IndexError
+                        # in run 51334358823.
+                        (now + 212, "echo ===CARD-STAGE===; pkill -f cutefish-launcher; pkill -f aegis-files; sleep 1; pgrep -af 'cutefish-launcher|aegis-files|aegis-id'; echo CARD-STAGE-DONE"),
                     ])
                     adaptive.append((now + 3, "debug", "login-prompt"))
                     adaptive.append((now + 20, "debug", "xorg-up"))
@@ -263,13 +273,9 @@ def main():
                     # is still before the settings launch at +190, so the
                     # frame shows the plain desktop (wallpaper + dock).
                     adaptive.append((now + 185, "gui", "desktop-settled"))
-                    # The card is relaunched at +191. The launcher overlay
-                    # opens itself around +216 and the framebuffer shots run
-                    # ~60s behind schedule (+200 actually lands ~+260), so
-                    # clear the stage in a serial leg first: close the
-                    # launcher overlay and the re-spawned file manager. The
-                    # card, mapped at +196, is then the topmost window.
-                    adaptive.append((now + 212, "echo ===CARD-STAGE===; pkill -f cutefish-launcher; pkill -f aegis-files; sleep 1; pgrep -af 'cutefish-launcher|aegis-files|aegis-id'; echo CARD-STAGE-DONE"))
+                    # The card is relaunched at +191; the serial leg at +212
+                    # (in the command list above) clears the launcher overlay
+                    # and the re-spawned file manager before this shot.
                     adaptive.append((now + 225, "gui", "aegisid-card"))
                     # Aegis ID: the serial shell launched cutefish-settings
                     # -m aegisid at +190s (env mirrored from the session
