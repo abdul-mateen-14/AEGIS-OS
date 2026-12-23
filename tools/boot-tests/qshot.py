@@ -263,6 +263,11 @@ def main():
                     # is still before the settings launch at +190, so the
                     # frame shows the plain desktop (wallpaper + dock).
                     adaptive.append((now + 185, "gui", "desktop-settled"))
+                    # The card is relaunched at +191 and takes focus as the
+                    # newest window — shoot at +200, before the fullscreen
+                    # launcher overlay opens (~+216) and before the session
+                    # re-spawns aegis-files over it (seen at +400).
+                    adaptive.append((now + 200, "gui", "aegisid-card"))
                     # Aegis ID: the serial shell launched cutefish-settings
                     # -m aegisid at +190s (env mirrored from the session
                     # process). These frames must show the settings window
