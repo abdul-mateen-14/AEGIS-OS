@@ -15,6 +15,7 @@ qt_add_executable(aegis-id
 
 qt_add_resources(aegis-id "qml"
     PREFIX "/qml"
+    BASE src/qml
     FILES src/qml/Main.qml
 )
 
