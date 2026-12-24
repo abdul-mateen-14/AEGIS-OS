@@ -274,8 +274,12 @@ def main():
                     adaptive.append((now + 185, "gui", "desktop-settled"))
                     # The card is relaunched at +191; the serial leg at +212
                     # (in the command list above) clears the launcher overlay
-                    # and the re-spawned file manager before this shot.
-                    adaptive.append((now + 225, "gui", "aegisid-card"))
+                    # and the re-spawned file manager. Framebuffer shots run
+                    # ~60s behind nominal (6a5319a: nominal +225 → t285, by
+                    # which time the overlay had re-spawned), so shoot at
+                    # nominal +165 = real ~t225, inside the ~70s clear window
+                    # that opens when the +212 leg closes the overlay (~t218).
+                    adaptive.append((now + 165, "gui", "aegisid-card"))
                     # Aegis ID: the serial shell launched cutefish-settings
                     # -m aegisid at +190s (env mirrored from the session
                     # process). These frames must show the settings window
