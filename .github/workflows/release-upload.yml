@@ -17,6 +17,11 @@ on:
 
 permissions:
   contents: write
+  # gh run download reads another run's artifacts; declaring any
+  # permissions block clears every unspecified scope, so without
+  # actions:read the download step fails with "no artifact matches"
+  # (run 51352966734).
+  actions: read
 
 jobs:
   upload:
