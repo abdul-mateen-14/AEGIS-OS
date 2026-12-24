@@ -278,10 +278,17 @@ def main():
                     # is still before the settings launch at +190, so the
                     # frame shows the plain desktop (wallpaper + dock).
                     adaptive.append((now + 185, "gui", "desktop-settled"))
-                    # The card is relaunched at +191 and, as the newest
-                    # window, stacks above the file manager — provided we
-                    # never pkill a focused window (that summons the
-                    # launcher overlay). Shot at nominal +165 = real ~t255.
+                    # The card maps at real ~t196 and the launcher overlay
+                    # opens itself around ~t216 — a 20s window in which the
+                    # card, as the newest window, is topmost and nothing
+                    # needs to be killed (killing is what summons the
+                    # overlay as a fallback). Frames drift ~+85-90s behind
+                    # nominal (0db53b5: +165 → t249), so nominal +125 lands
+                    # at ~t210, inside the window.
+                    adaptive.append((now + 125, "gui", "aegisid-card"))
+                    # Backup: same shot later; after the overlay closes the
+                    # file manager refocuses on top, but keep it for stack
+                    # evidence.
                     adaptive.append((now + 165, "gui", "aegisid-card"))
                     # Aegis ID: the serial shell launched cutefish-settings
                     # -m aegisid at +190s (env mirrored from the session
