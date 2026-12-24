@@ -41,9 +41,17 @@ jobs:
           ls -la /tmp/iso /tmp/shots /tmp/debs
 
       - name: assemble + split + checksums
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           cd /tmp/iso
+          # live-build names the image binary.hybrid.iso; ship it under the
+          # release name so volumes match the tag (the 12-23 dispatch left
+          # binary.hybrid.iso.vol* next to stale Dec-15 AegisOS volumes).
           ISO=$(ls *.iso | head -1)
+          RENAMED="AegisOS-${TAG#v}-amd64.iso"
+          mv "$ISO" "$RENAMED"
+          ISO="$RENAMED"
           sha256sum "$ISO" > SHA256SUMS
           split -b 700M -d "$ISO" "$ISO.vol"
           sha256sum "$ISO".vol* >> SHA256SUMS
