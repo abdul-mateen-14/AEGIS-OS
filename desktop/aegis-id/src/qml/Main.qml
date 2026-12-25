@@ -40,11 +40,21 @@ ApplicationWindow {
                     GradientStop { position: 0.0; color: "#5B8BFF" }
                     GradientStop { position: 1.0; color: "#1D4FEA" }
                 }
+                // Signed out: the real Aegis mark. Signed in: the user's
+                // own initial — identity, not branding, owns the circle.
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    visible: !(AegisId.signedIn && AegisId.displayName.length > 0)
+                    source: "qrc:/icons/aegis-mark-glyph.png"
+                    fillMode: Image.PreserveAspectFit
+                }
                 Text {
                     anchors.centerIn: parent
-                    text: AegisId.signedIn && AegisId.displayName.length > 0
+                    visible: AegisId.signedIn && AegisId.displayName.length > 0
+                    text: AegisId.displayName.length > 0
                           ? AegisId.displayName[0].toUpperCase()
-                          : (DeviceInfo.userName.length > 0 ? DeviceInfo.userName[0].toUpperCase() : "A")
+                          : DeviceInfo.userName[0].toUpperCase()
                     font.pixelSize: 42
                     font.weight: Font.DemiBold
                     color: "#FFFFFF"
@@ -107,6 +117,7 @@ ApplicationWindow {
                     placeholderText: qsTr("email")
                     inputMethodHints: Qt.ImhEmailCharacters | Qt.ImhNoPredictiveText
                     font.pixelSize: 14
+                    onAccepted: passField.forceActiveFocus()
                 }
                 TextField {
                     id: passField
@@ -117,11 +128,27 @@ ApplicationWindow {
                     onAccepted: AegisId.signIn(emailField.text, passField.text)
                 }
                 Button {
+                    id: signInButton
                     Layout.fillWidth: true
                     enabled: !AegisId.busy && emailField.text.length > 0 && passField.text.length > 0
                     text: AegisId.busy ? qsTr("Signing in…") : qsTr("Sign in")
                     font.pixelSize: 14
                     onClicked: AegisId.signIn(emailField.text, passField.text)
+                    background: Rectangle {
+                        radius: 8
+                        // The blue ramp from the card's identity accent,
+                        // instead of the Fusion default gray.
+                        color: signInButton.enabled ? "#1D4FEA" : Qt.rgba(1, 1, 1, 0.10)
+                        border.color: signInButton.enabled
+                                      ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.08)
+                    }
+                    contentItem: Text {
+                        text: signInButton.text
+                        font: signInButton.font
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: signInButton.enabled ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.45)
+                    }
                 }
                 Text {
                     visible: AegisId.error.length > 0

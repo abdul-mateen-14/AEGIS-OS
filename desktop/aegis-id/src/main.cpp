@@ -6,6 +6,7 @@
 
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QNetworkAccessManager>
@@ -50,6 +51,12 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Aegis OS"));
     app.setApplicationName(QStringLiteral("aegis-id"));
+    // Window/taskbar icon: the real Aegis mark (embedded, so the title bar
+    // and the dock resolve it even without a hicolor theme lookup).
+    app.setDesktopFileName(QStringLiteral("aegis-id"));
+    const QIcon appIcon(QStringLiteral(":/icons/aegis-id-128.png"));
+    if (!appIcon.isNull())
+        app.setWindowIcon(appIcon);
 
     DeviceInfo info;
     AegisIdBackend backend;

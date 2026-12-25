@@ -19,10 +19,21 @@ qt_add_resources(aegis-id "qml"
     FILES src/qml/Main.qml
 )
 
+# Brand icon: generated from branding/theme/plymouth/aegis-mark.png (the
+# real Aegis mark) by scripts/build-aegisid-icons.py — never invent one.
+qt_add_resources(aegis-id "icons"
+    PREFIX "/icons"
+    BASE data/icons
+    FILES data/icons/aegis-id-128.png
+        data/icons/aegis-mark-glyph.png
+)
+
 target_link_libraries(aegis-id PRIVATE Qt6::Quick Qt6::Network)
 
 install(TARGETS aegis-id RUNTIME DESTINATION bin)
 install(FILES data/aegis-id.desktop DESTINATION share/applications)
+install(DIRECTORY data/icons/hicolor DESTINATION share/icons
+        FILES_MATCHING PATTERN "*.png")
 
 enable_testing()
 add_executable(test_kdf test/test_kdf.cpp src/kdf.cpp)
