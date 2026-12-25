@@ -251,6 +251,13 @@ def main():
                         # paint (llvmpipe) lands after the +212 table, this
                         # one catches it mapped, plus the stacking order.
                         (now + 255, "echo ===WINDOW-TABLE2===; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; pgrep -af aegis-id; for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do echo \"win $id pid=$(xprop -id $id -notype _NET_WM_PID 2>/dev/null | grep -o '[0-9][0-9]*') $(xprop -id $id -notype WM_CLASS 2>/dev/null)\"; done; xprop -root -notype _NET_CLIENT_LIST_STACKING 2>/dev/null | head -1; echo TABLE2-DONE"),
+                        # +285 — icon diagnostics: which aegis-id icons are
+                        # installed, which theme the session says is active,
+                        # and the icon bytes the card window actually set.
+                        # The user photographed the dock showing the OLD
+                        # chroot hicolor icon (white squircle, hairline
+                        # dark mark) instead of the brand-blue badge.
+                        (now + 285, "echo ===ICON-DIAG===; find /usr/share/icons -name 'aegis-id*' | sort; echo '-- theme config:'; grep -a -i icontheme /etc/skel/.config/kdeglobals /root/.config/kdeglobals /home/ubuntu/.config/kdeglobals 2>/dev/null; grep -a -i icontheme /etc/skel/.config/cutefish/appearance.conf /home/ubuntu/.config/cutefish/appearance.conf 2>/dev/null; echo '-- window icon:'; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; WID=$(for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do P=$(xprop -id $id -notype _NET_WM_PID 2>/dev/null | grep -o '[0-9][0-9]*'); [ \"$P\" = \"$(pgrep -n aegis-id)\" ] && echo $id; done | head -1); echo card-window=$WID; xprop -id $WID -notype _NET_WM_ICON 2>/dev/null | head -c 100; echo; echo ICON-DIAG-DONE"),
                         # +365 → +420 — the power path, exercised for real: the live
                         # user calls systemd's poweroff target through polkit.
                         # A grant powers the VM down mid-command (the serial
