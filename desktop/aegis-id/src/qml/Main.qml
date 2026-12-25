@@ -1,6 +1,7 @@
 // Aegis ID — identity card. The island's glass language from
-// docs/DESIGN-TOKENS.md: abyss base, one floating card, hairline border,
-// the blue ramp for identity accents.
+// docs/DESIGN-TOKENS.md: the card IS the window — frameless, ARGB,
+// squircle silhouette — brand colors black & white (the mark plate),
+// the blue ramp kept for interactive accents only.
 // Signed out: a sign-in form (verifier derived on-device, password never
 // sent). Signed in: the OS-owned identity + the portal link for account
 // management (passkeys, connections, settings) at aegis-id.pages.dev.
@@ -11,20 +12,43 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: root
     width: 420
-    height: 560
+    height: 480
     visible: true
+    flags: Qt.FramelessWindowHint | Qt.Window
     title: qsTr("Aegis ID")
-    color: "#0B1020" // abyss
+    color: "transparent" // no square window behind the rounded card
 
     Rectangle {
         id: card
-        anchors.centerIn: parent
-        width: parent.width - 64
-        height: 480
+        anchors.fill: parent
         radius: 28
         color: "#11162B"
         border.color: Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
+
+        // Frameless window chrome: the top strip drags (system move),
+        // the top-right glyph closes.
+        MouseArea {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 44
+            onPressed: root.startSystemMove()
+        }
+        Text {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 10
+            text: qsTr("\u00d7")
+            font.pixelSize: 18
+            color: Qt.rgba(1, 1, 1, 0.45)
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -10
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.close()
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -36,10 +60,12 @@ ApplicationWindow {
                 width: 96
                 height: 96
                 radius: 48
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#5B8BFF" }
-                    GradientStop { position: 1.0; color: "#1D4FEA" }
-                }
+                // Aegis black & white: the same plate as the app icon —
+                // black squircle circle, white mark/initial. The blue
+                // ramp stays on interactive elements only.
+                color: "#0A0A0C"
+                border.color: Qt.rgba(1, 1, 1, 0.10)
+                border.width: 1
                 // Signed out: the real Aegis mark. Signed in: the user's
                 // own initial — identity, not branding, owns the circle.
                 Image {
