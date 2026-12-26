@@ -1,0 +1,64 @@
+#!/bin/sh
+# aegis-darkmode — flip the 0.8 fishui stack to the Aegis dark palette.
+#
+# FishUI 0.8 apps (dock, statusbar, launcher, filemanager, settings) take
+# dark mode ONLY over DBus: service com.cutefish.Settings, object /Theme,
+# interface com.cutefish.Theme, property isDarkMode + signal darkModeChanged
+# (strings extracted from the shipped libFishUI.so, cutefishos-ubuntu 0.8).
+# Nothing on the image reads the ~/.config/cutefish/appearance.conf that
+# 0130-aegis-island writes — the settings-daemon binary carries no
+# "appearance" string at all — so the session came up LIGHT (the user:
+# "why the color is not aegis black and white"). cutefish-session starts
+# cutefish-settings-daemon as the LAST DE component (after dock/FM/launcher)
+# and in the d1b6a5c boot the com.cutefish.Settings name was never observed
+# on the bus before the probe manually started a daemon too late to matter.
+#
+# This watcher is launched by aegis-session INSIDE dbus-run-session, in
+# parallel with xinit → cutefish-session: it waits for the session bus,
+# waits for (or starts) the settings-daemon, then calls
+# com.cutefish.Theme.setDarkMode(true). FishUI carries a QDBusServiceWatcher
+# on com.cutefish.Settings, so apps already running flip on the
+# darkModeChanged signal, and apps started later read isDarkMode=true at
+# init. Every step is logged for the boot-test ISLAND-DIAG probe.
+
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/aegis-darkmode.log"
+mkdir -p "$(dirname "$LOG")" 2>/dev/null
+
+{
+    echo "=== aegis-darkmode $(date -u +%FT%TZ) ==="
+
+    # the session bus: dbus-run-session exports DBUS_SESSION_BUS_ADDRESS
+    # before this runs; wait for it to answer (60 x 0.5s)
+    i=0
+    while [ $i -lt 60 ] && ! busctl --user list >/dev/null 2>&1; do
+        i=$((i+1)); sleep 0.5
+    done
+    echo "session bus after ${i} waits: ${DBUS_SESSION_BUS_ADDRESS:-none}"
+
+    # the settings-daemon: cutefish-session starts it as a DE component —
+    # but late (8th in its ProcessManager list) and, in the d1b6a5c boot,
+    # apparently never. If the bus name is absent after ~30s, start it here
+    # (a second instance merely fails to own the name and exits; harmless).
+    i=0
+    while [ $i -lt 60 ] && ! busctl --user list 2>/dev/null | grep -q com\.cutefish\.Settings; do
+        i=$((i+1)); sleep 0.5
+    done
+    if ! busctl --user list 2>/dev/null | grep -q com\.cutefish\.Settings; then
+        echo "settings-daemon absent after 30s — starting it here"
+        nohup /usr/bin/cutefish-settings-daemon >>"$LOG" 2>&1 &
+        i=0
+        while [ $i -lt 60 ] && ! busctl --user list 2>/dev/null | grep -q com\.cutefish\.Settings; do
+            i=$((i+1)); sleep 0.5
+        done
+    fi
+    echo "settings-daemon on the bus after ${i} waits"
+
+    echo "-- isDarkMode before:"
+    busctl --user get-property com.cutefish.Settings /Theme com.cutefish.Theme isDarkMode 2>&1
+
+    dbus-send --session --print-reply --dest=com.cutefish.Settings /Theme \
+        com.cutefish.Theme.setDarkMode boolean:true 2>&1
+
+    echo "-- isDarkMode after:"
+    busctl --user get-property com.cutefish.Settings /Theme com.cutefish.Theme isDarkMode 2>&1
+} >>"$LOG" 2>&1

@@ -35,9 +35,22 @@ chmod 700 "$XDG_RUNTIME_DIR"
 #     the `aegis-soft` kernel cmdline flag from tools/boot-tests/qshot.py.
 #
 # `aegis-soft` on the cmdline forces the software path even when /dev/kvm
-# exists; `aegis-gl` forces GL. Without flags: /dev/kvm present → GL.
+# exists; `aegis-gl` forces GL. `aegis-softpipe` is the CI rounding
+# experiment: same software QML, but kwin keeps a softpipe GL context and
+# composites — the only way the shipped roundedwindow effect can shape
+# windows on the boot-test frames. Without flags: /dev/kvm present → GL.
 if grep -q 'aegis-gl' /proc/cmdline 2>/dev/null; then
     SOFT=0
+elif grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
+    # TCG VMs cannot run llvmpipe (its LLVM JIT dies — run 49102629132) but
+    # softpipe needs no JIT. QML stays raster; kwin composites on softpipe
+    # and loads the roundedwindow effect (aegis-soft runs KWIN_COMPOSE=NONE:
+    # no compositing, no effects, every window square — the user asked
+    # exactly this: "why there corners are not curved lik squaroid").
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export GALLIUM_DRIVER=softpipe
+    export QT_QUICK_BACKEND=software
+    echo "aegis-session: softpipe compositing path (kwin effects ON, QML raster)"
 elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
     SOFT=1
 elif [ -e /dev/kvm ]; then
@@ -63,5 +76,12 @@ fi
 echo "aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)"
 
 # dbus-run-session gives the whole xinit tree a session bus
-# (cutefish-session and its autostarted daemons all bind to it).
-exec dbus-run-session -- xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1
+# (cutefish-session and its autostarted daemons all bind to it). The
+# aegis-darkmode watcher rides along INSIDE the new bus scope: it waits
+# for the bus, ensures cutefish-settings-daemon is up and calls
+# com.cutefish.Theme.setDarkMode(true) — the ONLY dark-mode channel the
+# 0.8 fishui stack reads (see the script header for the evidence chain).
+exec dbus-run-session -- sh -c '
+    /usr/local/bin/aegis-darkmode &
+    exec xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1
+'
