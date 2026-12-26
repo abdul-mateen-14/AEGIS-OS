@@ -258,6 +258,11 @@ def main():
                         # chroot hicolor icon (white squircle, hairline
                         # dark mark) instead of the brand-blue badge.
                         (now + 285, "echo ===ICON-DIAG===; find /usr/share/icons -name 'aegis-id*' | sort; echo '-- theme config:'; grep -a -i icontheme /etc/skel/.config/kdeglobals /root/.config/kdeglobals /home/ubuntu/.config/kdeglobals 2>/dev/null; grep -a -i icontheme /etc/skel/.config/cutefish/appearance.conf /home/ubuntu/.config/cutefish/appearance.conf 2>/dev/null; echo '-- window icon:'; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; WID=$(for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do P=$(xprop -id $id -notype _NET_WM_PID 2>/dev/null | grep -o '[0-9][0-9]*'); [ \"$P\" = \"$(pgrep -n aegis-id)\" ] && echo $id; done | head -1); echo card-window=$WID; xprop -id $WID -notype _NET_WM_ICON 2>/dev/null | head -c 100; echo; echo ICON-DIAG-DONE"),
+                        # +300 — island diagnostics: did the 0130 hook's
+                        # kwinrc/appearance.conf reach the live user, and
+                        # did kwin actually load the roundedwindow effect
+                        # and the cutefish decoration?
+                        (now + 300, "echo ===ISLAND-DIAG===; echo '-- live-user kwinrc:'; grep -a . /home/ubuntu/.config/kwinrc 2>/dev/null | head -8; echo '-- appearance.conf:'; grep -a . /home/ubuntu/.config/cutefish/appearance.conf 2>/dev/null; echo '-- kwin journal:'; journalctl -b --no-pager 2>/dev/null | grep -aiE 'roundedwindow|cutefish.decoration|effect.*(load|error)' | tail -6; echo ISLAND-DIAG-DONE"),
                         # +365 → +420 — the power path, exercised for real: the live
                         # user calls systemd's poweroff target through polkit.
                         # A grant powers the VM down mid-command (the serial

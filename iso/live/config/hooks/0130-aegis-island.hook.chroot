@@ -1,0 +1,55 @@
+#!/bin/sh
+# 0130-aegis-island — round EVERY window and frame it in the island
+# language. cutefish-kwin-plugins ships BOTH missing pieces and nothing
+# activated them:
+#   * kwin4_effect_roundedwindow — a kwin effect (GLSL corner mask) that
+#     shapes all four corners of every window;
+#   * org.cutefish.decoration — the CutefishOS window frame (blur-capable).
+# Windows therefore came up square under a light title bar (the user
+# asked exactly this: "why the windows corners are not curved"). Enable
+# both from skel so the boot user inherits the config, and set the
+# Aegis icon theme the same way (the aegis-icons postinst only rewrites
+# an existing key and the live session had none).
+set -e
+
+SKEL=/etc/skel/.config
+mkdir -p "$SKEL"
+
+python3 - "$SKEL" <<'EOF'
+import configparser, os, sys
+
+skel = sys.argv[1]
+
+def update(path, section, items):
+    cp = configparser.ConfigParser(strict=False)
+    cp.optionxform = str  # KConfig keys are case-sensitive
+    cp.read(path)
+    if not cp.has_section(section):
+        cp.add_section(section)
+    for k, v in items.items():
+        cp.set(section, k, v)
+    with open(path, "w") as f:
+        cp.write(f, space_around_delimiters=False)
+
+# 1) kwinrc: the rounded-corner effect + the cutefish window frame
+update(os.path.join(skel, "kwinrc"), "Plugins",
+       {"kwin4_effect_roundedwindowEnabled": "true"})
+update(os.path.join(skel, "kwinrc"), "org.kde.kdecoration2",
+       {"library": "org.cutefish.decoration", "theme": ""})
+
+# 2) cutefish appearance: dark palette + the Aegis icon theme for the
+#    fishui/Qt stack. This file is a QSettings ini with ROOT-level keys
+#    (no section headers) — configparser cannot round-trip that, so
+#    rewrite it from scratch each build; the hook is its only writer.
+ap_dir = os.path.join(skel, "cutefish")
+os.makedirs(ap_dir, exist_ok=True)
+with open(os.path.join(ap_dir, "appearance.conf"), "w") as f:
+    f.write("darkMode=true\niconTheme=Aegis\n")
+
+# 3) kdeglobals: the icon theme for the XDG icon lookup (krunner/dock)
+update(os.path.join(skel, "kdeglobals"), "Icons", {"IconTheme": "Aegis"})
+
+print("aegis-island: kwinrc + appearance.conf + kdeglobals written")
+EOF
+
+echo "aegis-island: roundedwindow effect + cutefish decoration + dark palette enabled"
