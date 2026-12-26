@@ -39,9 +39,13 @@ chmod 700 "$XDG_RUNTIME_DIR"
 # experiment: same software QML, but kwin keeps a softpipe GL context and
 # composites — the only way the shipped roundedwindow effect can shape
 # windows on the boot-test frames. Without flags: /dev/kvm present → GL.
-if grep -q 'aegis-gl' /proc/cmdline 2>/dev/null; then
-    SOFT=0
-elif grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
+#
+# ONE self-contained chain — 574025d's two-ladder version let the softpipe
+# branch fall through with SOFT unset, the GL else UNSET the software env,
+# and kwin compositing on llvmpipe JIT-died under TCG: black screen from
+# t122 (run 51944969039). softpipe is checked FIRST because 'aegis-soft'
+# is a substring of 'aegis-softpipe'.
+if grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
     # TCG VMs cannot run llvmpipe (its LLVM JIT dies — run 49102629132) but
     # softpipe needs no JIT. QML stays raster; kwin composites on softpipe
     # and loads the roundedwindow effect (aegis-soft runs KWIN_COMPOSE=NONE:
@@ -51,23 +55,15 @@ elif grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
     export GALLIUM_DRIVER=softpipe
     export QT_QUICK_BACKEND=software
     echo "aegis-session: softpipe compositing path (kwin effects ON, QML raster)"
-elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
-    SOFT=1
-elif [ -e /dev/kvm ]; then
-    SOFT=0
+elif grep -q 'aegis-gl' /proc/cmdline 2>/dev/null || { ! grep -q 'aegis-soft' /proc/cmdline 2>/dev/null && [ -e /dev/kvm ]; }; then
+    unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
+    echo "aegis-session: GL render path (kwin OpenGL compositing, Qt Quick scenegraph)"
 else
-    SOFT=1
-fi
-
-if [ "$SOFT" = 1 ]; then
     export LIBGL_ALWAYS_SOFTWARE=1
     export QT_QUICK_BACKEND=software
     export GALLIUM_DRIVER=softpipe
     export KWIN_COMPOSE=NONE
     echo "aegis-session: software render path (no usable GL on this machine)"
-else
-    unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
-    echo "aegis-session: GL render path (kwin OpenGL compositing, Qt Quick scenegraph)"
 fi
 
 # Surface the session on the boot console (tty1/serial): the unit uses
