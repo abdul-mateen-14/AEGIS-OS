@@ -444,6 +444,28 @@ jobs:
           test -x /tmp/idcheck/usr/bin/aegis-id
           dpkg-deb -I iso/live/config/packages.chroot/aegis-id_*.deb | grep -E "Package|Depends" | head -4
 
+      - name: build aegis-roundcorners (.deb, the compositing-free island look)
+        # kwin compositing is OFF on the CI software path (aegis-soft →
+        # KWIN_COMPOSE=NONE), so the shipped kwin4_effect_roundedwindow can
+        # never shape windows there, and softpipe compositing proved
+        # unrenderable under TCG (runs 51944969039 / 51948564392 — session
+        # alive, screen never paints). This daemon applies rounded-rectangle
+        # XShape bounding masks to every normal top-level window — pure X11,
+        # no GL, no compositor; on GL hardware it coexists harmlessly with
+        # the kwin effect. Compiled in a jammy container; function-tested
+        # against Xvfb locally (shape flags + corner pixels + resize +
+        # BadWindow survival, ALL PASS x2).
+        run: |
+          mkdir -p /tmp/debout iso/live/config/packages.chroot
+          docker run --rm \
+            -v "$PWD/iso/patches/aegis-roundcorners:/in:ro" \
+            -v /tmp/debout:/out \
+            ubuntu:22.04 bash /in/build.sh
+          cp -v /tmp/debout/aegis-roundcorners_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -x iso/live/config/packages.chroot/aegis-roundcorners_*.deb /tmp/rccheck
+          test -x /tmp/rccheck/usr/bin/aegis-roundcorners
+          dpkg-deb -I iso/live/config/packages.chroot/aegis-roundcorners_*.deb | grep -E "Package|Depends" | head -4
+
       - name: build the ISO
         working-directory: iso/live
         run: |

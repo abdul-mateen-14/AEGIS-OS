@@ -77,7 +77,18 @@ echo "aegis-session: launching the original CutefishOS 0.8 desktop (X11 on vt1)"
 # for the bus, ensures cutefish-settings-daemon is up and calls
 # com.cutefish.Theme.setDarkMode(true) — the ONLY dark-mode channel the
 # 0.8 fishui stack reads (see the script header for the evidence chain).
+# aegis-roundcorners waits for the X socket and then masks every normal
+# top-level window with a rounded-rectangle XShape bounding shape — the
+# island corners WITHOUT a compositor (the soft path runs kwin with
+# KWIN_COMPOSE=NONE, the shipped roundedwindow effect needs compositing,
+# and softpipe compositing proved unrenderable under TCG). Pure X11, no
+# GL; on the GL path it coexists harmlessly with the kwin effect. Its
+# log lands in ~/.cache for the boot-test ROUND-DIAG probe.
 exec dbus-run-session -- sh -c '
     /usr/local/bin/aegis-darkmode &
+    sh -c "until [ -e /tmp/.X11-unix/X0 ]; do sleep 0.5; done;
+           mkdir -p $HOME/.cache;
+           DISPLAY=:0 exec /usr/bin/aegis-roundcorners
+           >>$HOME/.cache/aegis-roundcorners.log 2>&1" &
     exec xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1
 '

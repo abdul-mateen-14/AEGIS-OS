@@ -144,14 +144,13 @@ def main():
             # this VM is TCG (/dev/kvm absent, llvmpipe's LLVM JIT dies),
             # so the GL ladder would black the shell; real machines get
             # the GL path (kwin OpenGL compositing, rounded glass dock).
-            # aegis-softpipe: the CI rounding experiment — kwin composites
-            # on softpipe (no LLVM JIT, unlike llvmpipe which dies under
-            # TCG) so the shipped roundedwindow effect can shape windows;
-            # QML stays raster. aegis-soft runs KWIN_COMPOSE=NONE (no
-            # compositing → no effects → square windows) and remains the
-            # fallback if softpipe compositing breaks the session.
+            # Rounding on THIS path comes from aegis-roundcorners (XShape
+            # bounding masks, no compositor needed): softpipe compositing
+            # was tried in runs 51944969039/51948564392 and the session
+            # survived but the screen NEVER painted under TCG — so the
+            # aegis-soft (KWIN_COMPOSE=NONE) base stays.
             "boot=casper quiet splash plymouth.ignore-serial-consoles "
-            "aegis-softpipe "
+            "aegis-soft "
             "vt.global_cursor_default=0 "
             "console=tty1 console=ttyS0",
         ]
@@ -280,7 +279,20 @@ def main():
                         # kwin's loadedEffects list (the roundedwindow
                         # effect cannot run under KWIN_COMPOSE=NONE —
                         # no compositing, no effects), and kwin's journal.
-                        (now + 300, "echo ===ISLAND-DIAG===; echo '-- darkmode log:'; cat /home/ubuntu/.cache/aegis-darkmode.log 2>/dev/null; echo '-- settings-daemon:'; pgrep -af settings-daemon; SE=$(DBUS_SESSION_BUS_ADDRESS=; SPID=$(pgrep -f cutefish-dock | head -1); for e in DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); eval \"export \\\"$V\\\"\" 2>/dev/null; done; echo \"bus=$DBUS_SESSION_BUS_ADDRESS\"; echo '-- isDarkMode:'; busctl --user get-property com.cutefish.Settings /Theme com.cutefish.Theme isDarkMode 2>&1; echo '-- appearance.conf:'; grep -a . /home/ubuntu/.config/cutefish/appearance.conf 2>/dev/null; echo '-- effects dir:'; ls /usr/lib/x86_64-linux-gnu/qt5/plugins/kwin/effects/plugins/ 2>&1; echo '-- kwinrc Plugins:'; sed -n '/\\[Plugins\\]/,/\\[Effect-Blur/p' /home/ubuntu/.config/kwinrc 2>/dev/null | head -10; echo '-- loaded effects:'; dbus-send --session --print-reply --dest=org.kde.KWin /Effects org.kde.KWin.Effects.loadedEffects 2>&1 | tr '\\n' ' ' | head -c 800; echo; echo '-- load roundedwindow:'; dbus-send --session --print-reply --dest=org.kde.KWin /Effects org.kde.KWin.Effects.loadEffect string:kwin4_effect_roundedwindow 2>&1 | tail -2; echo '-- kwin journal:'; journalctl -b --no-pager 2>/dev/null | grep -ai kwin | tail -6; echo ISLAND-DIAG-DONE"),
+                        # The session bus comes from the dock process env
+                        # (dbus-run-session's abstract socket) — the
+                        # 4298e7f/574025d probes hardcoded
+                        # /run/user/1000/bus, which the private bus does
+                        # not use, and the nested eval construct hung the
+                        # serial shell in '> ' continuation — both fixed:
+                        # plain per-var export, no eval, no subshell.
+                        (now + 300, "echo ===ISLAND-DIAG===; echo '-- darkmode log:'; cat /home/ubuntu/.cache/aegis-darkmode.log 2>/dev/null; echo '-- settings-daemon:'; pgrep -af settings-daemon; SPID=$(pgrep -f cutefish-dock | head -1); for e in DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; echo \"bus=$DBUS_SESSION_BUS_ADDRESS\"; echo '-- isDarkMode:'; busctl --user get-property com.cutefish.Settings /Theme com.cutefish.Theme isDarkMode 2>&1; echo '-- appearance.conf:'; grep -a . /home/ubuntu/.config/cutefish/appearance.conf 2>/dev/null; echo '-- effects dir:'; ls /usr/lib/x86_64-linux-gnu/qt5/plugins/kwin/effects/plugins/ 2>&1; echo '-- kwinrc Plugins:'; sed -n '/\\[Plugins\\]/,/\\[Effect-Blur/p' /home/ubuntu/.config/kwinrc 2>/dev/null | head -10; echo '-- loaded effects:'; dbus-send --session --print-reply --dest=org.kde.KWin /Effects org.kde.KWin.Effects.loadedEffects 2>&1 | tr '\\n' ' ' | head -c 800; echo; echo '-- load roundedwindow:'; dbus-send --session --print-reply --dest=org.kde.KWin /Effects org.kde.KWin.Effects.loadEffect string:kwin4_effect_roundedwindow 2>&1 | tail -2; echo '-- kwin journal:'; journalctl -b --no-pager 2>/dev/null | grep -ai kwin | tail -6; echo ISLAND-DIAG-DONE"),
+                        # +306 — the XShape daemon: alive? how many windows
+                        # shaped? Its log is the run's corner-rounding
+                        # evidence trail (aegis-soft: kwin composites NONE,
+                        # the roundedwindow effect cannot load, so the
+                        # daemon is the ONLY rounding mechanism).
+                        (now + 306, "echo ===ROUND-DIAG===; pgrep -af aegis-roundcorners; echo '-- daemon log:'; tail -6 /home/ubuntu/.cache/aegis-roundcorners.log 2>/dev/null; echo '-- shaped sample:'; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; xdpyinfo -ext XSHAPE 2>/dev/null | tail -1; for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*' | head -4); do echo \"win $id shape=$(xwininfo -id $id -shape 2>/dev/null | head -2 | tail -1)\"; done; echo ROUND-DIAG-DONE"),
                         # +365 → +420 — the power path, exercised for real: the live
                         # user calls systemd's poweroff target through polkit.
                         # A grant powers the VM down mid-command (the serial
