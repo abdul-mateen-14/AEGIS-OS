@@ -8,6 +8,14 @@ on:
     paths: ['aegis-rs/**', 'iso/**', 'branding/**', 'desktop/**', 'services/**']
   workflow_dispatch:
 
+# the release job tags v1.0.<run> with the ISO + debs — the update
+# channel aegis-update-check reads (releases/latest). WITHOUT this block
+# the GITHUB_TOKEN defaults to read-only on repos created after Feb 2023
+# and `gh release create` fails with 403 Resource not accessible by
+# integration (run 52331271620's release job).
+permissions:
+  contents: write
+
 concurrency:
   group: rust-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -704,7 +712,10 @@ jobs:
   live-screenshots:
     name: AEGIS OS live — boot + framebuffer screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 40 min: the boot budget alone is 540s and the runner has to pull a
+    # 2.5 GB ISO + toolchain first — 30 min timed out under runner
+    # contention (run 52331271620, job cancelled mid-boot)
+    timeout-minutes: 40
     # Always photograph THIS run's ISO — the session wiring changes, so an
     # older green artifact would show stale behavior.
     needs: [iso]
