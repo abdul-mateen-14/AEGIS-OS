@@ -31,7 +31,7 @@ cmake -S /in -B /build/island -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build /build/island -j"$(nproc)"
 
-mkdir -p /out/pkg/usr/bin
+mkdir -p /out/pkg/usr/bin /out/pkg/DEBIAN
 install -m 755 /build/island/aegis-island /out/pkg/usr/bin/
 # the runner's glibc-dev crt1.o stamps x86-64-v2/v3 ISA notes into every
 # C++ executable and ld.so REFUSES them on pre-v2 CPUs (the qemu64 boot
