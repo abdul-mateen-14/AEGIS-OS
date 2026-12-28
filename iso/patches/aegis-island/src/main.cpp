@@ -268,7 +268,7 @@ public:
         for (const QString &s : supplies) {
             QFile f(ps.filePath(s) + QStringLiteral("/online"));
             if (f.open(QIODevice::ReadOnly)) {
-                if (f.readAll().trimmed() == QLatin1String("1")) return true;
+                if (f.readAll().trimmed().toInt() == 1) return true;
             }
         }
         return false;
@@ -327,5 +327,13 @@ int main(int argc, char *argv[])
 
     return app.exec();
 }
+
+// X11 poisons the moc: Xlib.h #defines Bool int, and the moc-generated
+// meta-type tables write QMetaType::Bool — with the macro alive that
+// expands to QMetaType::int ("expected unqualified-id before 'int'",
+// run 52262421012). The X declarations are fully parsed by now, so
+// dropping the macro is safe. Same story as aegis-roundcorners' BadWindow
+// handler: the X11 era always ends with a cleanup.
+#undef Bool
 
 #include "main.moc"
