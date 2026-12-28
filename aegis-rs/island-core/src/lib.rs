@@ -33,6 +33,16 @@ impl Kind {
     /// The priority order (Table 5b): `call > aegisId > timer > media >
     /// charging > generic`. Higher ranks first; the top TWO render as the
     /// split capsule; everything else queues.
+    ///
+    /// SYNC NOTE (2026-12-28): the SHIPPED island renderer
+    /// (iso/patches/aegis-island, the C++/QML body) evolved past this
+    /// reference table: it inserts `notification` at rank 4 (the island
+    /// daemon owns org.freedesktop.Notifications) and shifts timer below
+    /// media — call 6 > aegisId 5 > notification 4 > media 3 > timer 2 >
+    /// charging 1 > generic 0. It also dropped the shell-owned welcome
+    /// activity entirely: with an empty feed the window UNMAPS itself
+    /// (the user's visibility contract: invisible in the normal stage).
+    /// This table follows when the compositor route ships.
     pub fn rank(self) -> u8 {
         match self {
             Kind::Call => 5,

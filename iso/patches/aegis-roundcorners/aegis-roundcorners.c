@@ -69,9 +69,14 @@
 #include <time.h>
 
 #define RADIUS 12
-/* the island capsule record for docks: r = h/2 capped 32
- * (island-core island_radius() — the same cap the QML tokens use) */
-#define DOCK_RADIUS_CAP 32
+/* the dock corner radius, WINDOWS 11 PROPORTION (v5, user feedback
+ * 2026-12-28: "dock corners are too much curved — fix it like the new
+ * windows corners"). The island capsule record (r = h/2 capped 32) is
+ * the Dynamic Island's own identity and stays there; the DOCK is a
+ * taskbar and Windows 11 rounds its 48px taskbar with r = 8 — the same
+ * 1:6 proportion on the cutefish dock's 55px height gives r ≈ 9-10.
+ * A fixed 10px reads as the subtle Win11 rounding, not a pill. */
+#define DOCK_RADIUS_WIN 10
 #define POLL_USEC 400000 /* 400ms */
 
 static Display *dpy;
@@ -115,7 +120,7 @@ static struct shaped *tab_find(Window w)
 /* classify a window's specialness:
  *   0 = shape it (normal windows + floating docks)
  *   1 = skip it (desktop view, panels, transients)
- *   2 = dock-capsule it (floating dock windows)
+ *   2 = dock-round it (floating dock windows, Win11 radius)
  *   3 = leave it alone (aegis-island owns its own shape, 60x/s)
  * A dock window is FLOATING when it does not touch the top edge and
  * spans less than 85% of the screen width — the statusbar is a dock-
@@ -341,12 +346,15 @@ int main(void)
                     /* once, in case it was shaped before becoming special */
                     if (!s || !SKIPPED(s)) unshape(w);
                 } else if (verdict == 2) {
-                    /* floating dock → the island capsule: r = h/2 cap 32.
-                     * The dock window is exactly the visible pill (no
-                     * shadow margin — there is no compositor to paint
-                     * one), so the mask IS the dock's silhouette. */
+                    /* floating dock → the Windows 11 rounding: fixed 10px
+                     * (the 1:6 taskbar proportion), NOT the island capsule
+                     * r = h/2 — v5 user feedback: the full capsule read as
+                     * "too much curved". The dock window is exactly the
+                     * visible bar (no shadow margin — there is no
+                     * compositor to paint one), so the mask IS the dock's
+                     * silhouette. */
                     int dr = at.height / 2;
-                    if (dr > DOCK_RADIUS_CAP) dr = DOCK_RADIUS_CAP;
+                    if (dr > DOCK_RADIUS_WIN) dr = DOCK_RADIUS_WIN;
                     if (!s || s->wd != at.width || s->ht != at.height ||
                         s->verdict != 2) {
                         shape_rounded_r(w, at.width, at.height, dr);
@@ -408,8 +416,9 @@ int main(void)
                     struct shaped *s = tab_find(w);
                     int changed = !s || s->wd != at.width ||
                                   s->ht != at.height;
+                    /* v5 — the Win11 rounding, same as the root walk */
                     int dr = at.height / 2;
-                    if (dr > DOCK_RADIUS_CAP) dr = DOCK_RADIUS_CAP;
+                    if (dr > DOCK_RADIUS_WIN) dr = DOCK_RADIUS_WIN;
                     /* EVERY pass — see the block comment above */
                     shape_rounded_r(w, at.width, at.height, dr);
                     if (changed) shaped_now++;

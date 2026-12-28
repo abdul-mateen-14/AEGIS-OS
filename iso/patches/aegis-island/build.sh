@@ -26,6 +26,19 @@ grep -q "XShapeCombineMask" /in/src/main.cpp
 grep -q "_NET_WM_WINDOW_TYPE_DOCK" /in/src/main.cpp
 grep -q "K = 420, C = 28" /in/src/qml/Island.qml
 grep -q "islandRadius" /in/src/qml/Island.qml
+# v2 — the visibility + event contract (user feedback 2026-12-28:
+# "make it invisible for normal stage — only shows for controls like
+# some audio or video is playing, or some notification come"):
+# 1. the QML syncs the window's visible state to the feed (idle =
+#    UNMAPPED — no idle chrome, no welcome card),
+# 2. the C++ stamps an EMPTY bounding shape at attach (fail-invisible:
+#    a mask failure can never paint the raw black canvas),
+# 3. this process owns org.freedesktop.Notifications (CutefishOS 0.8
+#    ships no notification daemon) and watches MPRIS for media.
+grep -q "syncVisible" /in/src/qml/Island.qml
+grep -q "XShapeCombineRectangles" /in/src/main.cpp
+grep -q "org.freedesktop.Notifications" /in/src/main.cpp
+grep -q "org.mpris.MediaPlayer2" /in/src/main.cpp
 
 cmake -S /in -B /build/island -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
@@ -52,12 +65,13 @@ Depends: libqt6core6, libqt6gui6, libqt6dbus6, libqt6qml6, libqt6quick6,
 Maintainer: AEGIS OS <builder@aegis-os.local>
 Description: the Aegis Dynamic Island — live-activity capsule renderer
  The body of the island (docs/DESIGN-TOKENS.md §2.4): one ink capsule
- hanging flush under the statusbar, dead center. Geometry table and
- Apple spring (mass 1 · stiffness 420 · damping 28) from island-core;
- the Live Activity API org.aegis.Island (PublishActivity/EndActivity)
- on the session bus; shell-owned welcome + charging activities. The
- capsule is XShape-masked on a fixed canvas — the island look without
- a compositor.
+ hanging flush under the statusbar, dead center. INVISIBLE while the
+ feed is empty (no idle chrome); maps only for MPRIS media, session
+ notifications (this daemon owns org.freedesktop.Notifications),
+ charging, and the org.aegis.Island Live Activity API. Geometry table
+ and Apple spring (mass 1 · stiffness 420 · damping 28) from
+ island-core; the capsule is XShape-masked on a fixed canvas — the
+ island look without a compositor.
 CTL
 dpkg-deb --build /out/pkg /out/aegis-island_0.8-1_amd64.deb
 echo "aegis-island deb built: $(ls /out/aegis-island_*.deb)"

@@ -1,14 +1,32 @@
 # aegis-logo.script — AEGIS OS boot / shutdown splash.
-# Kept deliberately minimal: a broken script theme falls back to text mode,
-# which is exactly the terminal-lines-on-screen bug this theme exists to hide.
+#
+# v2 — the brand audit round (user feedback 2026-12-28): "boot splash
+# color is blue instead of black, and the logo looks too big compared
+# to the text beneath it — make the logo small like Windows uses a
+# small logo on boot". Windows 11 boots a centered logo at roughly 10%
+# of the screen height on pure black; this theme now does the same:
+#   * background pure black (was the deep-navy gradient 0.031/0.055/0.102
+#     that read blue on every screenshot),
+#   * the Aegis mark SCALED to 12% of the screen height (was the native
+#     420x407 PNG — 51% of the screen on an 800px panel),
+#   * the "AEGIS OS" wordmark and the pulsing dots pure white (was a
+#     blue-tinted white), gaps tightened so logo + text read as one
+#     centered lockup.
+# Kept deliberately minimal: a broken script theme falls back to text
+# mode, which is exactly the terminal-lines-on-screen bug this theme
+# exists to hide.
 # Modes: boot, shutdown, reboot, suspend, resume, halt (Plymouth.GetMode()).
 
-# deep space navy gradient
-Window.SetBackgroundTopColor(0.031, 0.055, 0.102);
-Window.SetBackgroundBottomColor(0.039, 0.070, 0.141);
+# pure black — the Aegis ink palette
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
 
-logo.image = Image("aegis-logo.png");
+# keep the raw image; refresh() scales ONCE from this (re-scaling the
+# already-scaled image every tick would compound softness)
+logo.raw = Image("aegis-logo.png");
+logo.image = logo.raw;
 logo.sprite = Sprite(logo.image);
+logo.scaled = 0;
 
 # Boot status line. HARD RULE for this theme: Image.Text() takes an INLINE
 # STRING LITERAL, never a variable. Three rounds prove the engine's
@@ -17,11 +35,11 @@ logo.sprite = Sprite(logo.image);
 # painted #(0x...) too, while the same call with an inline literal painted
 # real text (verified red in run 51011913450, md5-fingerprinted single
 # copy in the initrd). The pulsing-dot literals work for the same reason.
-msg.image = Image.Text("AEGIS OS", 0.88, 0.97, 1.0);
+msg.image = Image.Text("AEGIS OS", 1.0, 1.0, 1.0);
 msg.sprite = Sprite(msg.image);
 
-# three pulsing dots under the status line
-dot.image = Image.Text(".", 0.49, 0.83, 0.97);
+# three pulsing dots under the status line — white, on-brand
+dot.image = Image.Text(".", 1.0, 1.0, 1.0);
 dot.a = Sprite(dot.image);
 dot.b = Sprite(dot.image);
 dot.c = Sprite(dot.image);
@@ -40,28 +58,40 @@ fun refresh() {
     w = Window.GetWidth();
     h = Window.GetHeight();
 
+    # scale the mark to 12% of the screen height, once (Windows 11 boots
+    # its logo at ~10% — small, centered, quiet)
+    if (logo.scaled == 0) {
+        target_h = h * 0.12;
+        ratio = logo.raw.GetWidth() / logo.raw.GetHeight();
+        target_w = ratio * target_h;
+        logo.image = logo.raw.Scale(target_w, target_h);
+        logo.sprite.SetImage(logo.image);
+        logo.scaled = 1;
+    }
+
+    lh = logo.image.GetHeight();
     logo.sprite.SetX(w / 2 - logo.image.GetWidth() / 2);
-    logo.sprite.SetY(h / 2 - logo.image.GetHeight() / 2 - 30);
+    logo.sprite.SetY(h / 2 - lh / 2 - 20);
 
     msg.sprite.SetX(w / 2 - msg.image.GetWidth() / 2);
-    msg.sprite.SetY(h / 2 + logo.image.GetHeight() / 2 - 10);
+    msg.sprite.SetY(h / 2 - lh / 2 - 20 + lh + 16);
 
-    base_y = msg.sprite.GetY() + 44;
-    gap = 26;
+    base_y = msg.sprite.GetY() + msg.image.GetHeight() + 8;
+    gap = 22;
     phase = Math.Abs(Math.Cos(tick * 0.08));
     dx = w / 2 - gap;
 
     dot.a.SetX(dx - dot.image.GetWidth() / 2);
     dot.a.SetY(base_y);
-    dot.a.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08)));
+    dot.a.SetOpacity(0.25 + 0.55 * Math.Abs(Math.Cos(tick * 0.08)));
 
     dot.b.SetX(w / 2 - dot.image.GetWidth() / 2);
     dot.b.SetY(base_y);
-    dot.b.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08 + 1.0)));
+    dot.b.SetOpacity(0.25 + 0.55 * Math.Abs(Math.Cos(tick * 0.08 + 1.0)));
 
     dot.c.SetX(dx + gap - dot.image.GetWidth() / 2);
     dot.c.SetY(base_y);
-    dot.c.SetOpacity(0.35 + 0.65 * Math.Abs(Math.Cos(tick * 0.08 + 2.0)));
+    dot.c.SetOpacity(0.25 + 0.55 * Math.Abs(Math.Cos(tick * 0.08 + 2.0)));
 }
 
 Plymouth.SetRefreshFunction(refresh);

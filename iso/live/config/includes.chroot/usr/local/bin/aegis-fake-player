@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""aegis-fake-player — a minimal MPRIS2 player on the session bus.
+
+The island's Now Playing card is driven by a 2 s poll over
+org.mpris.MediaPlayer2.* services; this rig publishes one so the boot
+test can prove the media path end-to-end on camera (no real media app
+needed on a 600 MB live ISO). Plays "Aurora — AEGIS Test Track" while
+this process lives; Ctrl-C / SIGTERM removes the name and the island
+retires the card within one poll interval.
+"""
+import signal
+import sys
+
+import dbus
+import dbus.service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+BUS_NAME = "org.mpris.MediaPlayer2.AegisTest"
+PATH = "/org/mpris/MediaPlayer2"
+ROOT_IFACE = "org.mpris.MediaPlayer2"
+PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
+
+DBusGMainLoop(set_as_default=True)
+bus = dbus.SessionBus()
+loop = GLib.MainLoop()
+
+
+class Properties(dbus.service.Object):
+    """One object serving org.freedesktop.DBus.Properties for both the
+    MPRIS root and the Player interface — all the island's watcher
+    reads are PlaybackStatus + Metadata."""
+
+    STATUS = "Playing"
+    METADATA = {
+        "mpris:trackid": dbus.ObjectPath("/org/aegis/test/track/1"),
+        "xesam:title": "Aurora",
+        "xesam:artist": ["AEGIS Test Track"],
+    }
+
+    def __init__(self):
+        super().__init__(bus, PATH, bus_name=BUS_NAME)
+
+    @dbus.service.method("org.freedesktop.DBus.Properties",
+                         in_signature="ss", out_signature="v")
+    def Get(self, iface, prop):
+        if iface in (ROOT_IFACE, PLAYER_IFACE) and prop == "PlaybackStatus":
+            return dbus.String(self.STATUS, variant_level=1)
+        if iface == PLAYER_IFACE and prop == "Metadata":
+            return dbus.Dictionary(self.METADATA,
+                                   signature="sv", variant_level=1)
+        if iface == ROOT_IFACE and prop == "Identity":
+            return dbus.String("AEGIS Test Player", variant_level=1)
+        raise dbus.exceptions.DBusException(
+            "org.freedesktop.DBus.Errors.UnknownProperty")
+
+    @dbus.service.method("org.freedesktop.DBus.Properties",
+                         in_signature="ss", out_signature="a{sv}")
+    def GetAll(self, iface):
+        if iface == PLAYER_IFACE:
+            return {"PlaybackStatus": dbus.String(self.STATUS,
+                                                  variant_level=1),
+                    "Metadata": dbus.Dictionary(self.METADATA,
+                                                signature="sv",
+                                                variant_level=1)}
+        return {}
+
+    @dbus.service.method("org.freedesktop.DBus.Properties",
+                         in_signature="ssv", out_signature="")
+    def Set(self, iface, prop, value):
+        pass
+
+
+def stop(*_):
+    loop.quit()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    Properties()
+    if len(sys.argv) > 1:
+        print("aegis-fake-player: " + sys.argv[1], flush=True)
+    loop.run()

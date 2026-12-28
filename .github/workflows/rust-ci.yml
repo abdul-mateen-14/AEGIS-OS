@@ -492,6 +492,20 @@ jobs:
           test -x /tmp/islcheck/usr/bin/aegis-island
           dpkg-deb -I iso/live/config/packages.chroot/aegis-island_*.deb | grep -E "Package|Depends" | head -4
 
+      - name: stamp the release version (/etc/aegis-release)
+        # The update channel's ground truth: aegis-update-check compares
+        # this file against the GitHub releases/latest tag. One monotonic
+        # semver per build (patch = run number), stamped INTO the ISO
+        # filesystem via includes.chroot.
+        run: |
+          AEGIS_VERSION="1.0.${GITHUB_RUN_NUMBER}"
+          echo "AEGIS_VERSION=$AEGIS_VERSION" >> "$GITHUB_ENV"
+          mkdir -p iso/live/config/includes.chroot/etc
+          printf 'AEGIS OS %s\nChannel: https://github.com/abdul-mateen-14/AEGIS-OS/releases/latest\nBuild: run %s (%s UTC)\n' \
+            "$AEGIS_VERSION" "${GITHUB_RUN_NUMBER}" "$(date -u '+%Y-%m-%dT%H:%M')" \
+            > iso/live/config/includes.chroot/etc/aegis-release
+          cat iso/live/config/includes.chroot/etc/aegis-release
+
       - name: build the ISO
         working-directory: iso/live
         run: |
@@ -647,6 +661,45 @@ jobs:
           path: iso/live/*.iso
           retention-days: 14
           compression-level: 0
+
+  release:
+    name: release v1.0.<run> — ISO + debs (the update channel)
+    runs-on: ubuntu-latest
+    # BOTH producers must be done: the ISO (aegis-os-iso artifact) and
+    # the component debs (the packaging-debs 'debs' artifact) — the
+    # release ships both, so a new push becomes a downloadable update.
+    needs: [iso, packaging-debs]
+    # One release per main-push build: the ISO in aegis-os-iso and the
+    # component debs in debs become the release assets, tagged
+    # v1.0.<run> (aegis-update-check reads releases/latest against
+    # /etc/aegis-release). A new push IS a new update — this job is what
+    # makes the System update app answer "yes" for our pushes.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: download the ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: aegis-os-iso
+          path: rel/iso
+      - name: download the component debs
+        uses: actions/download-artifact@v4
+        with:
+          name: debs
+          path: rel/debs
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          ls -la rel/iso rel/debs
+          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nAssets: the live ISO and the component debs. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}")
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            && gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes || true
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "AEGIS OS 1.0.${GITHUB_RUN_NUMBER}" \
+            --notes "$NOTES" \
+            rel/iso/*.iso rel/debs/*.deb
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" | head -20
 
   live-screenshots:
     name: AEGIS OS live — boot + framebuffer screenshots

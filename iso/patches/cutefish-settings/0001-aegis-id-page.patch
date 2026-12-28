@@ -192,7 +192,8 @@ diff --git a/src/resources.qrc b/src/resources.qrc
 index 0f66768..f8d4635 100644
 --- a/src/resources.qrc
 +++ b/src/resources.qrc
-@@ -146,6 +146,9 @@
+@@ -145,6 +145,9 @@
+         <file>images/sidebar/dark/notifications.svg</file>
          <file>qml/WLAN/ConnectDialog.qml</file>
          <file>qml/WLAN/NewNetworkDialog.qml</file>
          <file>qml/DefaultApp/AppComboBox.qml</file>

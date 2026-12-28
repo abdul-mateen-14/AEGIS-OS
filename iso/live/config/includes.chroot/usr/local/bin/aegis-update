@@ -1,0 +1,16 @@
+#!/bin/sh
+# aegis-update — the "System update" desktop entry's real command.
+#
+# Two update surfaces, one entry:
+#   1. OUR channel: aegis-update-check compares /etc/aegis-release
+#      against the GitHub releases/latest tag; a newer build raises an
+#      island notification card. Runs detached with a short grace so
+#      the window opens immediately.
+#   2. APT packages: the stock cutefish-updator GUI (libqapt) for
+#      Ubuntu + cutefishos archive upgrades.
+# Shipped as /usr/local/share/applications/cutefish-updator.desktop —
+# XDG data-dir precedence (/usr/local/share before /usr/share) makes
+# THIS file override the deb's entry without dpkg-divert games.
+
+( sleep 2; /usr/local/bin/aegis-update-check >/dev/null 2>&1 ) &
+exec /usr/bin/cutefish-updator "$@"

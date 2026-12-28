@@ -1,0 +1,56 @@
+#!/bin/sh
+# aegis-update-check — the AEGIS OS release channel checker.
+#
+# The stock "System update" app is cutefish-updator: a libqapt GUI that
+# only sees APT package upgrades. OUR builds (the island, the
+# roundcorners daemon, the identity stack, the ISO itself) ship through
+# GitHub releases of abdul-mateen-14/AEGIS-OS — one release per ISO
+# build (CI tags v1.0.<run> with the ISO + component debs attached).
+# This script compares /etc/aegis-release against the channel's
+# releases/latest tag and, when a newer build exists, fires a
+# notify-send — the island daemon owns org.freedesktop.Notifications,
+# so the "update available" card IS a Dynamic Island appearance.
+#
+# Exit codes: 0 up-to-date · 1 update available · 2 channel unreachable
+#             3 no local version stamp
+# Written to be called by aegis-update (the System update entry) and by
+# the boot test; offline machines exit 2 quietly — a live desktop with
+# no network must never nag.
+
+RELEASE_FILE=/etc/aegis-release
+REPO=abdul-mateen-14/AEGIS-OS
+
+LOCAL=$(sed -n 's/^AEGIS OS \([0-9][0-9.]*\)$/\1/p' "$RELEASE_FILE" 2>/dev/null | head -n 1)
+if [ -z "$LOCAL" ]; then
+    echo "aegis-update-check: no AEGIS OS version stamp in $RELEASE_FILE"
+    exit 3
+fi
+
+REMOTE_TAG=$(curl -fsS --max-time 10 \
+    "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null |
+    python3 -c 'import json,sys
+try:
+    print(json.load(sys.stdin).get("tag_name", ""))
+except Exception:
+    print("")')
+if [ -z "$REMOTE_TAG" ]; then
+    echo "aegis-update-check: channel unreachable (offline?)"
+    exit 2
+fi
+REMOTE=${REMOTE_TAG#v}
+
+VERDICT=$(python3 -c 'import sys
+a = [int(x) for x in sys.argv[1].split(".")]
+b = [int(x) for x in sys.argv[2].split(".")]
+print("newer" if a > b else "same")' "$REMOTE" "$LOCAL" 2>/dev/null) || VERDICT=same
+
+if [ "$VERDICT" = "newer" ]; then
+    echo "aegis-update-check: AEGIS OS $REMOTE available (local $LOCAL)"
+    notify-send -a aegis-id -u normal \
+        "System update" \
+        "AEGIS OS $REMOTE is available — open System update to install."
+    exit 1
+fi
+
+echo "aegis-update-check: AEGIS OS $LOCAL is up to date (channel $REMOTE)"
+exit 0

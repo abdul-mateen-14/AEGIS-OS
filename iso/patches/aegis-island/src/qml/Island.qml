@@ -14,6 +14,18 @@
 // the 25 px statusbar), the capsule is drawn top-center within it and
 // ShapeSync masks the canvas to the capsule every frame — no
 // compositor needed on the software render path.
+//
+// VISIBILITY CONTRACT (user feedback 2026-12-28: "make it invisible for
+// normal stage — only shows for controls like some audio or video is
+// playing, or some notification come"): the window NEVER maps while the
+// activity stack is empty. No idle mark, no welcome card — the island
+// exists only while something is on the feed (media via the MPRIS
+// watcher, notifications via the org.freedesktop.Notifications daemon
+// this process owns, charging, or the org.aegis.Island API). The mask
+// is applied BEFORE the first map, and ShapeSync.attach() stamps an
+// EMPTY bounding shape on the still-hidden window — so even a mask
+// failure can only ever render nothing, never the unmasked black
+// canvas the user photographed across the top of the desktop.
 import QtQuick
 import QtQuick.Window
 
@@ -48,7 +60,9 @@ Window {
     readonly property var sd: secondary ? secondary.data : ({})
 
     function stateFor(kind) {
-        return kind === "media" ? "nowPlaying" : kind
+        if (kind === "media") return "nowPlaying"
+        if (kind === "notification") return "generic" // title + subtitle row
+        return kind
     }
 
     readonly property string stateName:
@@ -56,9 +70,11 @@ Window {
         : (acts.length === 1 ? stateFor(primary.kind) : "split")
 
     // one geometry record per state (§2.4 Table 5b, island-core):
-    // Now Playing 356×96 r32 · Call 300×64 r32 · Aegis ID / Timer
-    // 200×56 r28 · Charging 216×32 r16 · Generic 300×56 r28 · idle
-    // 104×32 r16 · split = lobe1 + 8 + lobe2 at idle height
+    // Now Playing 356×96 r32 · Call 300×64 r32 · Notification (generic
+    // record) 300×56 r28 · Aegis ID / Timer 200×56 r28 · Charging
+    // 216×32 r16 · Generic 300×56 r28 · idle 104×32 r16 (UNREACHABLE —
+    // the window is unmapped whenever the stack is empty) · split =
+    // lobe1 + 8 + lobe2 at idle height
     function lobeWidth(kind) {
         if (kind === "media") return 132
         if (kind === "call") return 150
@@ -93,6 +109,12 @@ Window {
         wt = geo.w
         ht = geo.h
     }
+
+    // kwin may resize a managed dock-type window behind our back; the
+    // mask coordinates are expressed against the CURRENT canvas size, so
+    // any size change must re-mask or the capsule drifts off-center
+    onWidthChanged: applyMask()
+    onHeightChanged: applyMask()
 
     // Timer, NOT FrameAnimation: FrameAnimation landed in Qt 6.5 and the
     // jammy stack is Qt 6.2 — run 52265105085 died at t58 with
@@ -151,23 +173,30 @@ Window {
 
     // the settled frame's mask is applied from onRunningChanged above
 
+    // the visibility contract: the island EXISTS on screen only while an
+    // activity is on the feed. The mask lands before the window ever
+    // maps (applyMask on the still-hidden window), so the first frame a
+    // viewer sees is already the capsule — never the raw canvas.
+    function syncVisible() {
+        if (acts.length > 0) {
+            if (!islandRoot.visible) {
+                applyMask()
+                islandRoot.visible = true
+            }
+        } else if (islandRoot.visible) {
+            islandRoot.visible = false
+        }
+    }
+
+    Connections {
+        target: IslandFeed
+        function onActivitiesChanged() { islandRoot.syncVisible() }
+    }
+
     Component.onCompleted: {
         ShapeSync.attach(islandRoot)
         applyMask()
-        islandRoot.show()
-        // the shell-owned welcome: the island is demonstrably alive in
-        // the first seconds of every session (6 s, then idle)
-        IslandFeed.publish("shell-hello", "generic", {
-            title: "AEGIS OS",
-            subtitle: "Welcome, " + UserName
-        })
-        helloTimer.start()
-    }
-
-    Timer {
-        id: helloTimer
-        interval: 6000
-        onTriggered: IslandFeed.end("shell-hello")
+        islandRoot.syncVisible() // empty feed → stays UNMAPPED (no idle chrome)
     }
 
     // ── shell-owned charging: published on the AC 0→1 transition,
@@ -405,11 +434,14 @@ Window {
                 gradient: Gradient {
                     GradientStop {
                         position: 0
-                        color: islandRoot.pd.artColor1 || "#5A9BFF"
+                        // Aegis ink — the palette is black & white; the
+                        // ambient bleed defaults to the mark plate's
+                        // greys unless a player ships its own colors
+                        color: islandRoot.pd.artColor1 || "#3A3D44"
                     }
                     GradientStop {
                         position: 1
-                        color: islandRoot.pd.artColor2 || "#1E3E8C"
+                        color: islandRoot.pd.artColor2 || "#101216"
                     }
                 }
             }
@@ -420,11 +452,11 @@ Window {
                 gradient: Gradient {
                     GradientStop {
                         position: 0
-                        color: islandRoot.pd.artColor1 || "#5A9BFF"
+                        color: islandRoot.pd.artColor1 || "#3A3D44"
                     }
                     GradientStop {
                         position: 1
-                        color: islandRoot.pd.artColor2 || "#1E3E8C"
+                        color: islandRoot.pd.artColor2 || "#101216"
                     }
                 }
             }

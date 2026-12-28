@@ -12,3 +12,11 @@ xdg-user-dirs
 plymouth
 plymouth-label
 libqt5svg5
+# the island event contract (2026-12-28 round): libnotify-bin gives
+# notify-send (every app's notification path — the island daemon owns
+# org.freedesktop.Notifications); python3-dbus runs aegis-fake-player
+# (the MPRIS2 test rig the boot test uses to prove the Now Playing
+# card); curl feeds aegis-update-check (the GitHub releases channel)
+libnotify-bin
+python3-dbus
+curl

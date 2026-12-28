@@ -20,10 +20,18 @@
 //
 // The feed: org.aegis.Island on the session bus — PublishActivity /
 // EndActivity exactly as docs/LIVE-ACTIVITY-API.md defines, priority
-// call > aegisId > timer > media > charging > generic, top TWO render
-// as the split capsule. Two shell-owned activities make the island real
-// from the first second of a session: the welcome (generic, 6 s) and
-// charging (published on the AC 0→1 transition, retired 6 s later).
+// call > aegisId > notification > media > timer > charging > generic,
+// top TWO render as the split capsule. This process is ALSO the
+// session's notification daemon (it owns org.freedesktop.Notifications
+// — CutefishOS 0.8 ships none): every notify-send on the bus becomes an
+// island card, retired on its expire timeout. And a 2 s MPRIS watcher
+// makes "some audio or video is playing" show the Now Playing controls
+// card without any app having to know the island exists.
+//
+// VISIBILITY (the user's contract): with nothing on the feed the
+// window is UNMAPPED — the QML side syncs `visible` to the stack and
+// this side stamps an empty bounding shape on the hidden window, so
+// the island cannot paint anything in the normal stage.
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -31,7 +39,14 @@
 #include <QScreen>
 #include <QDBusConnection>
 #include <QDBusAbstractAdaptor>
+#include <QDBusMessage>
+#include <QDBusConnectionInterface>
+#include <QDBusVariant>
 #include <QDBusMetaType>
+#include <QDBusReply>
+#include <QTimer>
+#include <QMap>
+#include <QMetaType>
 #include <QObject>
 #include <QVector>
 #include <QVariantList>
@@ -57,10 +72,15 @@ struct Activity {
 
 static int kindRank(const QString &kind)
 {
-    if (kind == QLatin1String("call")) return 5;
-    if (kind == QLatin1String("aegisId")) return 4;
-    if (kind == QLatin1String("timer")) return 3;
-    if (kind == QLatin1String("media")) return 2;
+    // notifications outrank media (a transient popup must not queue
+    // behind a persistent player); the welcome card is gone — with an
+    // empty stack the QML keeps the window UNMAPPED (user contract:
+    // invisible in the normal stage)
+    if (kind == QLatin1String("call")) return 6;
+    if (kind == QLatin1String("aegisId")) return 5;
+    if (kind == QLatin1String("notification")) return 4;
+    if (kind == QLatin1String("media")) return 3;
+    if (kind == QLatin1String("timer")) return 2;
     if (kind == QLatin1String("charging")) return 1;
     return 0; // generic — and unknown kinds stay at the generic floor
 }
@@ -130,6 +150,83 @@ signals:
     void activityEnded(const QString &id, const QString &kind);
 };
 
+// ── MprisWatcher — "some audio or video is playing" ──────────────────
+// A 2 s poll over the session bus: any org.mpris.MediaPlayer2.* service
+// whose Player.PlaybackStatus is "Playing" keeps a "media" activity on
+// the feed (title + artist from xesam metadata); every player paused,
+// stopped, or gone retires it and the island unmapped itself. No media
+// center integration needed in players — MPRIS IS the integration.
+class MprisWatcher : public QObject {
+    Q_OBJECT
+    IslandFeed *m_feed;
+    bool m_live = false;
+
+    static QVariant playerProp(const QString &service,
+                               const QString &prop)
+    {
+        QDBusMessage m = QDBusMessage::createMethodCall(
+            service, QStringLiteral("/org/mpris/MediaPlayer2"),
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("Get"));
+        m << QStringLiteral("org.mpris.MediaPlayer2.Player") << prop;
+        QDBusMessage r = QDBusConnection::sessionBus().call(
+            m, QDBus::BlockWithGui, 400);
+        if (r.type() != QDBusMessage::ReplyMessage || r.arguments().isEmpty())
+            return QVariant();
+        return r.arguments().first().value<QDBusVariant>().variant();
+    }
+
+public:
+    explicit MprisWatcher(IslandFeed *feed, QObject *parent = nullptr)
+        : QObject(parent), m_feed(feed)
+    {
+        auto *t = new QTimer(this);
+        connect(t, &QTimer::timeout, this, &MprisWatcher::poll);
+        t->start(2000);
+        QTimer::singleShot(3000, this, &MprisWatcher::poll);
+    }
+
+private slots:
+    void poll()
+    {
+        const QStringList names = QDBusConnection::sessionBus().interface()
+                                      ->registeredServiceNames();
+        QString playingTitle, playingArtist;
+        for (const QString &n : names) {
+            if (!n.startsWith(QLatin1String("org.mpris.MediaPlayer2.")))
+                continue;
+            const QVariant st = playerProp(n, QStringLiteral("PlaybackStatus"));
+            if (st.toString() != QLatin1String("Playing"))
+                continue;
+            const QVariantMap md = playerProp(n, QStringLiteral("Metadata"))
+                                       .toMap();
+            playingTitle = md.value(QStringLiteral("xesam:title")).toString();
+            playingArtist = md.value(QStringLiteral("xesam:artist"))
+                                .toStringList().join(QStringLiteral(", "));
+            break;
+        }
+        if (playingTitle.isNull() && !m_live) return; // nothing, already idle
+        if (!playingTitle.isNull()) {
+            QVariantMap d;
+            d.insert(QStringLiteral("title"), playingTitle);
+            d.insert(QStringLiteral("artist"), playingArtist);
+            m_feed->publish(QStringLiteral("mpris"),
+                            QStringLiteral("media"), d);
+            m_live = true;
+        } else if (m_live) {
+            m_feed->end(QStringLiteral("mpris"));
+            m_live = false;
+        }
+    }
+};
+
+// ── NotificationAdaptor — the session's notification daemon ──────────
+// CutefishOS 0.8 ships NO org.freedesktop.Notifications owner, so the
+// island claims the name and renders every Notify() as an island card
+// (generic record: bold summary, dim body), retired on the expire
+// timeout — capped 12 s, default 6 s. replaces_id restarts the same
+// card's clock instead of stacking a twin.
+
 // ── IslandAdaptor — org.aegis.Island (docs/LIVE-ACTIVITY-API.md) ──
 class IslandAdaptor : public QDBusAbstractAdaptor {
     Q_OBJECT
@@ -157,6 +254,101 @@ public slots:
 signals:
     void activityStarted(const QString &id, const QString &kind);
     void activityEnded(const QString &id, const QString &kind);
+};
+
+// GetServerInformation() returns the (sss) tuple DBus notifications
+// spec; Qt marshals it through a registered struct metatype.
+struct NotifServerInfo {
+    QString name, vendor, version;
+};
+Q_DECLARE_METATYPE(NotifServerInfo)
+
+inline QDBusArgument &operator<<(QDBusArgument &a, const NotifServerInfo &s)
+{
+    a.beginStructure();
+    a << s.name << s.vendor << s.version;
+    a.endStructure();
+    return a;
+}
+
+inline const QDBusArgument &operator>>(const QDBusArgument &a,
+                                       NotifServerInfo &s)
+{
+    a.beginStructure();
+    a >> s.name >> s.vendor >> s.version;
+    a.endStructure();
+    return a;
+}
+
+class NotificationAdaptor : public QDBusAbstractAdaptor {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
+    IslandFeed *m_feed;
+    QMap<uint, QTimer *> m_timers;
+    uint m_next = 1;
+
+public:
+    explicit NotificationAdaptor(IslandFeed *feed)
+        : QDBusAbstractAdaptor(feed), m_feed(feed)
+    {
+    }
+
+public slots:
+    uint Notify(const QString &app_name, uint replaces_id,
+                const QString &app_icon, const QString &summary,
+                const QString &body, const QStringList &actions,
+                const QVariantMap &hints, int expire_timeout)
+    {
+        Q_UNUSED(app_icon);
+        Q_UNUSED(actions);
+        Q_UNUSED(hints);
+        const uint id = replaces_id > 0 ? replaces_id : m_next++;
+        QVariantMap d;
+        d.insert(QStringLiteral("title"),
+                 summary.isEmpty()
+                     ? (app_name.isEmpty() ? QStringLiteral("Notification")
+                                           : app_name)
+                     : summary);
+        if (!body.isEmpty())
+            d.insert(QStringLiteral("subtitle"), body);
+        m_feed->publish(QStringLiteral("notify-") + QString::number(id),
+                        QStringLiteral("notification"), d);
+        if (QTimer *old = m_timers.take(id)) {
+            old->stop();
+            old->deleteLater();
+        }
+        const int ms = expire_timeout > 0 ? qMin(expire_timeout, 12000)
+                                          : 6000;
+        auto *t = new QTimer(this);
+        t->setSingleShot(true);
+        connect(t, &QTimer::timeout, this, [this, id] {
+            m_feed->end(QStringLiteral("notify-") + QString::number(id));
+            if (QTimer *x = m_timers.take(id)) x->deleteLater();
+        });
+        m_timers.insert(id, t);
+        t->start(ms);
+        return id;
+    }
+
+    Q_NOREPLY void CloseNotification(uint id)
+    {
+        m_feed->end(QStringLiteral("notify-") + QString::number(id));
+        if (QTimer *t = m_timers.take(id)) {
+            t->stop();
+            t->deleteLater();
+        }
+    }
+
+    QStringList GetCapabilities() const
+    {
+        return QStringList() << QStringLiteral("body");
+    }
+
+    NotifServerInfo GetServerInformation() const
+    {
+        return { QStringLiteral("aegis-island"),
+                 QStringLiteral("AEGIS OS"), QStringLiteral("1.0") };
+    }
 };
 
 // ── ShapeSync — dock type + the per-frame capsule mask ──
@@ -200,6 +392,19 @@ public:
         Atom d = XInternAtom(m_dpy, "_NET_WM_WINDOW_TYPE_DOCK", False);
         XChangeProperty(m_dpy, m_win, t, XA_ATOM, 32, PropModeReplace,
                         (unsigned char *)&d, 1);
+        // FAIL-INVISIBLE: the bounding shape starts EMPTY — a zero-sized
+        // rectangle set over the (full, unshaped) default. If the QML
+        // side never applies the capsule mask, the island renders
+        // NOTHING, never the unmasked 420×140 ink canvas the user
+        // photographed across the top of the desktop. applyMask()
+        // replaces this with the real capsule before the first map.
+        XRectangle none;
+        none.x = 0;
+        none.y = 0;
+        none.width = 0;
+        none.height = 0;
+        XShapeCombineRectangles(m_dpy, m_win, ShapeBounding, 0, 0, &none,
+                                1, ShapeSet, YXBanded);
         XSync(m_dpy, False);
     }
 
@@ -300,6 +505,8 @@ int main(int argc, char *argv[])
     app.setOrganizationName(QStringLiteral("Aegis OS"));
     app.setApplicationName(QStringLiteral("aegis-island"));
 
+    qDBusRegisterMetaType<NotifServerInfo>();
+
     IslandFeed feed;
     ShapeSync shape;
     Power power;
@@ -320,10 +527,25 @@ int main(int argc, char *argv[])
     // org.aegis.Island — the Live Activity API on the session bus
     auto *adaptor = new IslandAdaptor(&feed);
     Q_UNUSED(adaptor);
+    // the session's notification daemon (CutefishOS 0.8 ships none):
+    // every notify-send on the bus becomes an island card
+    auto *notif = new NotificationAdaptor(&feed);
+    Q_UNUSED(notif);
+    // the media watcher — the island answers "some audio or video is
+    // playing" with the Now Playing controls card, no app changes needed
+    auto *mpris = new MprisWatcher(&feed, &app);
+    Q_UNUSED(mpris);
+
     QDBusConnection bus = QDBusConnection::sessionBus();
     bus.registerObject(QStringLiteral("/org/aegis/Island"), &feed);
+    bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"),
+                       &feed);
     if (!bus.registerService(QStringLiteral("org.aegis.Island")))
-        fprintf(stderr, "aegis-island: registerService failed\n");
+        fprintf(stderr, "aegis-island: registerService aegis failed\n");
+    if (!bus.registerService(QStringLiteral("org.freedesktop.Notifications")))
+        fprintf(stderr,
+                "aegis-island: registerService notifications failed "
+                "(another daemon owns the name)\n");
 
     return app.exec();
 }

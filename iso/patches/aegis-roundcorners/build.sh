@@ -27,6 +27,11 @@ grep -q XSetErrorHandler /in/aegis-roundcorners.c
 grep -q 'class_matches(w, "cutefish-dock")' /in/aegis-roundcorners.c
 grep -q 'class_matches(w, "cutefish-statusbar")' /in/aegis-roundcorners.c
 grep -q '_NET_CLIENT_LIST' /in/aegis-roundcorners.c
+# v5: the dock rounds at the WINDOWS 11 proportion (fixed 10px), NOT the
+# island capsule r = h/2 cap 32 — user feedback: "dock corners are too
+# much curved, fix it like the new windows corners". The selftest pins
+# the radius by shape area, so a revert fails the deb build here.
+grep -q DOCK_RADIUS_WIN /in/aegis-roundcorners.c
 
 # the functional contract, on a headless X server in this container
 export DISPLAY=:97

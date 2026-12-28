@@ -173,11 +173,11 @@ int main(void)
     sleep(2);
 
     printf("aegis-roundcorners selftest (Xvfb %dx%d):\n", sw, sh);
-    expect("unmanaged dock (class, no atom) is capsule-shaped",
+    expect("unmanaged dock (class, no atom) is Win11-rounded",
            bounding_shaped(d, dock_u));
-    expect("atom dock (_NET_WM_WINDOW_TYPE_DOCK) is capsule-shaped",
+    expect("atom dock (_NET_WM_WINDOW_TYPE_DOCK) is Win11-rounded",
            bounding_shaped(d, dock_t));
-    expect("framed dock: the FRAME carries the capsule",
+    expect("framed dock: the FRAME carries the Win11 rounding",
            bounding_shaped(d, frame));
     expect("statusbar stays square (no shape)",
            !bounding_shaped(d, statusbar));
@@ -194,8 +194,8 @@ int main(void)
     long af = shaped_area(d, frame);
     long an = shaped_area(d, normal);
 
-    /* v4: the client-list walk capsules the NESTED dock client directly */
-    expect("nested dock client is capsule-shaped via _NET_CLIENT_LIST",
+    /* v5: the client-list walk rounds the NESTED dock client directly */
+    expect("nested dock client is Win11-rounded via _NET_CLIENT_LIST",
            bounding_shaped(d, nested));
     long anest = shaped_area(d, nested);
     expect("nested capsule area < full rect", anest > 0 && anest < 520L * 55);
@@ -203,20 +203,32 @@ int main(void)
     expect("settings client (non-dock) keeps its r12, area still < full",
            an > 0 && an < 400L * 300);
 
-    expect("dock-u capsule area < full rect", au > 0 && au < full);
-    expect("dock-t capsule area < full rect", at_ > 0 && at_ < full);
-    expect("framed capsule area < full rect", af > 0 && af < full);
+    expect("dock-u Win11 area < full rect", au > 0 && au < full);
+    expect("dock-t Win11 area < full rect", at_ > 0 && at_ < full);
+    expect("framed Win11 area < full rect", af > 0 && af < full);
     expect("normal r12 area < full rect", an > 0 && an < 400L * 300);
 
+    /* v5 — the radius is PINNED to the Windows 11 proportion (r = 10 on
+     * a 520x55 dock): the rounded-rect area is w*h - (4-π)·r² ≈ 28514,
+     * while the OLD full capsule (r = h/2 = 27.5) came out ≈ 27951 —
+     * the band [28400, 28560] admits only the Win11 rounding and fails
+     * if anyone reverts the dock to the island capsule record. */
+    expect("dock-u radius pinned to Win11 r10 (area band)",
+           au >= 28400 && au <= 28560);
+    expect("nested radius pinned to Win11 r10 (area band)",
+           anest >= 28400 && anest <= 28560);
+
     /* resize contract: the dock changes width whenever the pinned list
-     * changes — the daemon must re-shape, not lose the capsule */
+     * changes — the daemon must re-shape, not lose the rounding */
     XMoveResizeWindow(d, dock_u, 350, 720, 560, 55);
     XFlush(d);
     sleep(2);
-    expect("after resize to 560px the dock is still capsule-shaped",
+    expect("after resize to 560px the dock is still Win11-rounded",
            bounding_shaped(d, dock_u));
     long ar = shaped_area(d, dock_u);
-    expect("resized capsule area < full rect", ar > 0 && ar < 560L * 55);
+    expect("resized Win11 area < full rect", ar > 0 && ar < 560L * 55);
+    expect("resized radius still pinned to Win11 r10 (area band)",
+           ar >= 30600 && ar <= 30760);
 
     /* cleanup */
     XDestroyWindow(d, nested);
