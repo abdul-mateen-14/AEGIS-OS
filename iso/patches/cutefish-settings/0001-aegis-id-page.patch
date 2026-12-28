@@ -75,6 +75,12 @@ index 0000000..85ebcda
 +
 +                    Label {
 +                        text: qsTr("One ID for all of AEGIS.")
++                        // 0.8 FishUI's default Label color renders as the
++                        // disabled tone inside RoundedItem — invisible on
++                        // the dark card (the boot-test t386 frame). Every
++                        // upstream page sets the theme colors explicitly
++                        // (About.qml, LanguagePage.qml); so does this one.
++                        color: FishUI.Theme.textColor
 +                        font.pointSize: 13
 +                        font.bold: true
 +                    }
@@ -82,6 +88,7 @@ index 0000000..85ebcda
 +                    Label {
 +                        Layout.fillWidth: true
 +                        wrapMode: Text.WordWrap
++                        color: FishUI.Theme.disabledTextColor
 +                        text: qsTr("Aegis ID is the identity layer of AEGIS OS: one account for signing in to apps, keeping your devices in sync and proving who you are — protected with passkeys (WebAuthn) instead of passwords.")
 +                    }
 +                }
@@ -96,6 +103,7 @@ index 0000000..85ebcda
 +
 +                    Label {
 +                        text: qsTr("Portal")
++                        color: FishUI.Theme.textColor
 +                        font.bold: true
 +                    }
 +
@@ -126,6 +134,7 @@ index 0000000..85ebcda
 +                    Label {
 +                        Layout.fillWidth: true
 +                        wrapMode: Text.WordWrap
++                        color: FishUI.Theme.disabledTextColor
 +                        text: qsTr("Open the portal from any device with a browser to create your ID, manage passkeys and sign in to AEGIS services.")
 +                    }
 +                }
@@ -140,12 +149,14 @@ index 0000000..85ebcda
 +
 +                    Label {
 +                        text: qsTr("Sign-in protection")
++                        color: FishUI.Theme.textColor
 +                        font.bold: true
 +                    }
 +
 +                    Label {
 +                        Layout.fillWidth: true
 +                        wrapMode: Text.WordWrap
++                        color: FishUI.Theme.disabledTextColor
 +                        text: qsTr("Aegis ID uses device-bound passkeys: the private key never leaves your device, so there is no password to leak or reuse.")
 +                    }
 +                }

@@ -258,7 +258,18 @@ def main():
                         # no overlay appeared; every overlay since followed
                         # a pkill), and the session re-spawns the overlay
                         # within seconds of each kill anyway (7fa3e47).
-                        (now + 212, "echo ===CARD-STAGE===; pgrep -af 'cutefish-launcher|aegis-files|aegis-id'; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; echo '-- clients:'; for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do echo \"win $id pid=$(xprop -id $id -notype _NET_WM_PID 2>/dev/null | grep -o '[0-9][0-9]*') $(xprop -id $id -notype WM_CLASS 2>/dev/null)\"; done; echo '-- tree (aegis/cutefish windows, with geometry):'; xwininfo -root -tree 2>/dev/null | grep -aiE 'aegis|cutefish' | head -14; echo CARD-STAGE-DONE"),
+                        (now + 212, "echo ===CARD-STAGE===; pgrep -af 'cutefish-launcher|aegis-files|aegis-id|aegis-island'; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; echo '-- clients:'; for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do echo \"win $id pid=$(xprop -id $id -notype _NET_WM_PID 2>/dev/null | grep -o '[0-9][0-9]*') $(xprop -id $id -notype WM_CLASS 2>/dev/null)\"; done; echo '-- tree (aegis/cutefish windows, with geometry):'; xwininfo -root -tree 2>/dev/null | grep -aiE 'aegis|cutefish' | head -14; echo CARD-STAGE-DONE"),
+                        # +240 — the Dynamic Island, exercised live: the
+                        # renderer process, its log, the org.aegis.Island
+                        # name on the session bus, the island window's own
+                        # XShape mask (the roundcorners daemon hands this
+                        # window off — WM_CLASS aegis-island), and a FULL
+                        # morph round-trip: publish a timer activity over
+                        # the Live Activity API, let the spring settle,
+                        # record the window geometry mid-morph, end it.
+                        # This is the evidence that the island is REAL on
+                        # the desktop (not just idle chrome).
+                        (now + 240, "echo ===ISLAND-RUN===; pgrep -af aegis-island; head -c 400 /home/ubuntu/.cache/aegis-island.log 2>/dev/null; SPID=$(pgrep -f cutefish-dock | head -1); for e in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR QT_QUICK_BACKEND; do V=$(tr '\\0' '\\n' < /proc/$SPID/environ 2>/dev/null | grep \"^$e=\" | head -1); export \"$V\" 2>/dev/null; done; echo '-- service on the bus:'; busctl --user list 2>/dev/null | grep -a aegis || echo 'org.aegis.Island NOT on the bus'; IWID=$(for id in $(xprop -root -notype _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do C=$(xprop -id $id -notype WM_CLASS 2>/dev/null); case \"$C\" in *aegis-island*) echo $id;; esac; done | head -1); echo island-window=$IWID; xwininfo -id $IWID -stats 2>/dev/null | grep -aE 'Absolute upper-left|Width:|Height:' | head -4; echo '-- island shape (self-capsule):'; xwininfo -id $IWID -shape 2>/dev/null | head -3; echo '-- live morph: publish a timer activity'; gdbus call --session --dest org.aegis.Island --object-path /org/aegis/Island --method org.aegis.Island.PublishActivity demo.timer timer \"{'label':'Boot test','remaining':'4:56'}\" 2>&1; sleep 2; echo '-- geometry mid-activity (idle 104x32 → timer 200x56):'; xwininfo -id $IWID -shape 2>/dev/null | head -3; gdbus call --session --dest org.aegis.Island --object-path /org/aegis/Island --method org.aegis.Island.EndActivity demo.timer 2>&1; echo ISLAND-RUN-DONE"),
                         (now + 205, "echo ===FREEZE-DIAG===; date; echo '--- procs:'; pgrep -af 'Xorg|cutefish|kwin' | head -16; echo '--- kwin:'; dpkg -l kwin-x11 2>&1 | tail -1; ls -la /usr/bin/kwin_x11 2>&1; journalctl -b --no-pager 2>/dev/null | grep -aiE 'kwin' | tail -8; echo '--- load:'; cat /proc/loadavg; echo FREEZE-DONE"),
                         (now + 220, "echo ===SETTINGS-CHECK===; pgrep -af cutefish-settings; echo '--- settings log:'; head -c 800 /tmp/settings.log 2>/dev/null; echo SETTINGS-CHECK-DONE"),
                         # +255 — second window table: if the card's first
@@ -341,6 +352,15 @@ def main():
                     # launcher overlay can no longer cover it. This shot
                     # lands ~t294 (0db53b5 evidence) = after the raise.
                     adaptive.append((now + 230, "gui", "aegisid-card-top"))
+                    # The +240 ISLAND-RUN leg publishes a timer activity
+                    # over org.aegis.Island (nominal +240, the publish
+                    # lands ~+240.2 and lives until ~+242.5); a frame
+                    # 1.5 s in catches the morphed capsule (idle 104x32 →
+                    # timer 200x56 r28) — the island rendering a LIVE
+                    # activity on camera, not just idle chrome. If the
+                    # race misses, the leg's xwininfo -shape dump is the
+                    # serial evidence.
+                    adaptive.append((now + 241, "gui", "island-timer"))
                     # 5dfb825's +230 frame (t295) showed a clean desktop: the
                     # card process was alive (pid 1965, log2 empty = X ok) but
                     # no window was visible — either its first paint (llvmpipe)

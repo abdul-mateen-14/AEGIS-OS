@@ -466,6 +466,32 @@ jobs:
           test -x /tmp/rccheck/usr/bin/aegis-roundcorners
           dpkg-deb -I iso/live/config/packages.chroot/aegis-roundcorners_*.deb | grep -E "Package|Depends" | head -4
 
+      - name: build aegis-island (.deb, the Dynamic Island's body)
+        # The Dynamic Island existed only as island-core (the Rust brain:
+        # priority stack, geometry table, spring solver) — nothing
+        # rendered it and the user saw no island at all. This is the
+        # renderer the design docs promised: an ink capsule docked
+        # top-center under the statusbar, morphing on the Apple spring
+        # (mass 1 · stiffness 420 · damping 28, island-core constants),
+        # fed by org.aegis.Island on the session bus
+        # (docs/LIVE-ACTIVITY-API.md: PublishActivity/EndActivity). The
+        # fixed 420x140 canvas is XShape-masked to the live capsule every
+        # frame — no compositor needed on the software path; the window
+        # is _NET_WM_WINDOW_TYPE_DOCK so kwin's dock layer keeps it above
+        # the launcher overlay (proven by the cutefish-dock frames).
+        # Qt6 Quick like the identity card; built in the same jammy
+        # container pattern.
+        run: |
+          mkdir -p /tmp/debout iso/live/config/packages.chroot
+          docker run --rm \
+            -v "$PWD/iso/patches/aegis-island:/in:ro" \
+            -v /tmp/debout:/out \
+            ubuntu:22.04 bash /in/build.sh
+          cp -v /tmp/debout/aegis-island_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -x iso/live/config/packages.chroot/aegis-island_*.deb /tmp/islcheck
+          test -x /tmp/islcheck/usr/bin/aegis-island
+          dpkg-deb -I iso/live/config/packages.chroot/aegis-island_*.deb | grep -E "Package|Depends" | head -4
+
       - name: build the ISO
         working-directory: iso/live
         run: |

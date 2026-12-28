@@ -1,7 +1,10 @@
 // Aegis ID — identity card. The island's glass language from
 // docs/DESIGN-TOKENS.md: the card IS the window — frameless, ARGB,
-// squircle silhouette — brand colors black & white (the mark plate),
-// the blue ramp kept for interactive accents only.
+// squircle silhouette — brand colors BLACK & WHITE, all of it: the ink
+// card (#0A0A0C, the app-icon plate's own black), white type, white
+// fields, a WHITE sign-in button. The navy experiment ("#11162B") is
+// retired — the user asked exactly this: "why the color is not aegis
+// black and white".
 // Signed out: a sign-in form (verifier derived on-device, password never
 // sent). Signed in: the OS-owned identity + the portal link for account
 // management (passkeys, connections, settings) at aegis-id.pages.dev.
@@ -22,8 +25,8 @@ ApplicationWindow {
         id: card
         anchors.fill: parent
         radius: 28
-        color: "#11162B"
-        border.color: Qt.rgba(1, 1, 1, 0.08)
+        color: "#0A0A0C" // the Aegis ink — the mark plate's black, everywhere
+        border.color: Qt.rgba(1, 1, 1, 0.14)
         border.width: 1
 
         // Frameless window chrome: the top strip drags (system move),
@@ -61,8 +64,7 @@ ApplicationWindow {
                 height: 96
                 radius: 48
                 // Aegis black & white: the same plate as the app icon —
-                // black squircle circle, white mark/initial. The blue
-                // ramp stays on interactive elements only.
+                // black squircle circle, white mark/initial.
                 color: "#0A0A0C"
                 border.color: Qt.rgba(1, 1, 1, 0.10)
                 border.width: 1
@@ -162,18 +164,21 @@ ApplicationWindow {
                     onClicked: AegisId.signIn(emailField.text, passField.text)
                     background: Rectangle {
                         radius: 8
-                        // The blue ramp from the card's identity accent,
-                        // instead of the Fusion default gray.
-                        color: signInButton.enabled ? "#1D4FEA" : Qt.rgba(1, 1, 1, 0.10)
+                        // Aegis black & white: the enabled button is
+                        // WHITE with ink type — the inverse of the mark
+                        // plate. Disabled: white at 10%.
+                        color: signInButton.enabled ? "#FFFFFF"
+                                                    : Qt.rgba(1, 1, 1, 0.10)
                         border.color: signInButton.enabled
-                                      ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.08)
+                                      ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.08)
                     }
                     contentItem: Text {
                         text: signInButton.text
                         font: signInButton.font
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        color: signInButton.enabled ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.45)
+                        color: signInButton.enabled ? "#0A0A0C"
+                                                    : Qt.rgba(1, 1, 1, 0.45)
                     }
                 }
                 Text {

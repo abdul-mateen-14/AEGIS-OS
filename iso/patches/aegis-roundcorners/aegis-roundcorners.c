@@ -10,8 +10,25 @@
  * window with a rounded-rectangle pixmap (full rect, corners cleared,
  * quarter-circle arcs back in) every time a window maps or resizes.
  *
+ * v2 — the DOCK joins the island language (the user: "make the dock
+ * corners curved too"). Floating dock windows (the cutefish dock pill,
+ * 520x55 bottom-center) are capsule-masked with radius h/2 capped 32 —
+ * the SAME record the island geometry table uses (r = h/2, cap 32) —
+ * while the statusbar (a dock-type window spanning the full width at
+ * the top edge) stays square and flush. Docks are identified by the
+ * type atom: _NET_WM_WINDOW_TYPE_DOCK + NOT touching the top edge +
+ * narrower than 85% of the screen. Without a compositor the dock's
+ * ARGB corners render black; the XShape mask clips them away and the
+ * wallpaper shows through instead.
+ *
+ * v2 also LEAVES ALONE windows whose shape another client already
+ * drives every frame: aegis-island masks its own canvas to the live
+ * capsule geometry 60x/second, and a 400 ms poll re-rounding the whole
+ * canvas would undo that between frames. WM_CLASS "aegis-island" gets
+ * verdict 3: never shaped, never unshaped.
+ *
  * Skipped: InputOnly windows, windows below 64px in either dimension,
- * and _NET_WM_WINDOW_TYPE DESKTOP/DOCK/MENU/TOOLTIP/SPLASH/POPUP_MENU/
+ * and _NET_WM_WINDOW_TYPE DESKTOP/MENU/TOOLTIP/SPLASH/POPUP_MENU/
  * COMBO/DND/NOTIFICATION (the full-screen desktop view, panels and
  * transient popups stay square by design). The launcher overlay and
  * normal windows ARE shaped — their corners open onto the wallpaper
@@ -22,6 +39,7 @@
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
 
 #include <stdio.h>
@@ -30,6 +48,9 @@
 #include <time.h>
 
 #define RADIUS 12
+/* the island capsule record for docks: r = h/2 capped 32
+ * (island-core island_radius() — the same cap the QML tokens use) */
+#define DOCK_RADIUS_CAP 32
 #define POLL_USEC 400000 /* 400ms */
 
 static Display *dpy;
@@ -56,8 +77,9 @@ static Atom at_desktop, at_dock, at_menu, at_tooltip, at_splash,
 struct shaped {
     Window w;
     int wd, ht;
-    int skipped;
+    int verdict; /* 0 shape · 1 skip · 2 dock-capsule · 3 leave alone */
 };
+#define SKIPPED(s) ((s)->verdict == 1)
 static struct shaped *tab;
 static size_t tab_len, tab_cap;
 
@@ -68,31 +90,60 @@ static struct shaped *tab_find(Window w)
     return NULL;
 }
 
-static int type_skip(Window w)
+/* classify a window's specialness:
+ *   0 = shape it (normal windows + floating docks)
+ *   1 = skip it (desktop view, panels, transients)
+ *   2 = dock-capsule it (floating dock windows)
+ *   3 = leave it alone (aegis-island owns its own shape, 60x/s)
+ * A dock window is FLOATING when it does not touch the top edge and
+ * spans less than 85% of the screen width — the statusbar is a dock-
+ * type window flush across the top and stays square; the cutefish
+ * dock pill floats bottom-center and gets the capsule. */
+
+static int classify(Window w, int win_w, int win_h, int win_y)
 {
     Atom actual;
-    int fmt;
+    int fmt, verdict = 0;
     unsigned long n, rest;
     unsigned char *prop = NULL;
-    int skip = 0;
+
+    /* the island's self-shaping outranks everything this daemon does */
+    XClassHint ch;
+    if (XGetClassHint(dpy, w, &ch)) {
+        int island = ch.res_name && strcmp(ch.res_name, "aegis-island") == 0;
+        if (ch.res_name) XFree(ch.res_name);
+        if (ch.res_class) XFree(ch.res_class);
+        if (island) return 3;
+    }
+
     if (XGetWindowProperty(dpy, w, a_net_wm_window_type, 0, 64, False,
                            XA_ATOM, &actual, &fmt, &n, &rest,
                            &prop) == Success && prop) {
         Atom *a = (Atom *)prop;
-        for (unsigned long i = 0; i < n; i++)
-            if (a[i] == at_desktop || a[i] == at_dock || a[i] == at_menu ||
+        for (unsigned long i = 0; i < n; i++) {
+            if (a[i] == at_dock) {
+                int sw = XDisplayWidth(dpy, DefaultScreen(dpy));
+                if (win_y > 4 && win_w < sw * 85 / 100)
+                    verdict = 2;
+                else
+                    verdict = 1;
+                break;
+            }
+            if (a[i] == at_desktop || a[i] == at_menu ||
                 a[i] == at_tooltip || a[i] == at_splash ||
                 a[i] == at_popup_menu || a[i] == at_combo ||
                 a[i] == at_dnd || a[i] == at_notification) {
-                skip = 1;
+                verdict = 1;
                 break;
             }
+        }
         XFree(prop);
     }
-    return skip;
+    (void)win_h;
+    return verdict;
 }
 
-static void shape_rounded(Window w, int wd, int ht)
+static void shape_rounded_r(Window w, int wd, int ht, int rad)
 {
     XGCValues gcv;
     gcv.graphics_exposures = False;
@@ -102,25 +153,34 @@ static void shape_rounded(Window w, int wd, int ht)
     XSetFunction(dpy, gc, GXset);
     XFillRectangle(dpy, pm, gc, 0, 0, (unsigned)wd, (unsigned)ht);
 
-    /* clear the four corner squares, then fill the quarter circles back */
+    /* clear the four corner squares, then fill the quarter circles back;
+     * radius never exceeds half the smaller side (a capsule at the cap) */
+    if (rad > wd / 2) rad = wd / 2;
+    if (rad > ht / 2) rad = ht / 2;
+    if (rad < 1) rad = 1;
     XSetFunction(dpy, gc, GXclear);
-    XFillRectangle(dpy, pm, gc, 0, 0, RADIUS, RADIUS);
-    XFillRectangle(dpy, pm, gc, wd - RADIUS, 0, RADIUS, RADIUS);
-    XFillRectangle(dpy, pm, gc, 0, ht - RADIUS, RADIUS, RADIUS);
-    XFillRectangle(dpy, pm, gc, wd - RADIUS, ht - RADIUS, RADIUS, RADIUS);
+    XFillRectangle(dpy, pm, gc, 0, 0, rad, rad);
+    XFillRectangle(dpy, pm, gc, wd - rad, 0, rad, rad);
+    XFillRectangle(dpy, pm, gc, 0, ht - rad, rad, rad);
+    XFillRectangle(dpy, pm, gc, wd - rad, ht - rad, rad, rad);
 
     XSetFunction(dpy, gc, GXset);
-    XFillArc(dpy, pm, gc, 0, 0, 2 * RADIUS, 2 * RADIUS, 90 * 64, 90 * 64);
-    XFillArc(dpy, pm, gc, wd - 2 * RADIUS, 0, 2 * RADIUS, 2 * RADIUS,
+    XFillArc(dpy, pm, gc, 0, 0, 2 * rad, 2 * rad, 90 * 64, 90 * 64);
+    XFillArc(dpy, pm, gc, wd - 2 * rad, 0, 2 * rad, 2 * rad,
              0 * 64, 90 * 64);
-    XFillArc(dpy, pm, gc, 0, ht - 2 * RADIUS, 2 * RADIUS, 2 * RADIUS,
+    XFillArc(dpy, pm, gc, 0, ht - 2 * rad, 2 * rad, 2 * rad,
              180 * 64, 90 * 64);
-    XFillArc(dpy, pm, gc, wd - 2 * RADIUS, ht - 2 * RADIUS, 2 * RADIUS,
-             2 * RADIUS, 270 * 64, 90 * 64);
+    XFillArc(dpy, pm, gc, wd - 2 * rad, ht - 2 * rad, 2 * rad,
+             2 * rad, 270 * 64, 90 * 64);
 
     XShapeCombineMask(dpy, w, ShapeBounding, 0, 0, pm, ShapeSet);
     XFreeGC(dpy, gc);
     XFreePixmap(dpy, pm);
+}
+
+static void shape_rounded(Window w, int wd, int ht)
+{
+    shape_rounded_r(w, wd, ht, RADIUS);
 }
 
 static void unshape(Window w)
@@ -178,15 +238,51 @@ int main(void)
                 if (!XGetWindowAttributes(dpy, w, &at)) continue;
                 if (at.class == InputOnly || at.map_state != IsViewable)
                     continue;
-                if (at.width < 64 || at.height < 64) continue;
-
+                /* classify FIRST — the 64px floor that guards normal
+                 * windows against 1px helper shells must NOT eat the
+                 * floating dock: the cutefish dock pill is 55px tall,
+                 * smaller than the floor, and exactly what v2 exists to
+                 * capsule. Docks get their own 20px floor. */
                 struct shaped *s = tab_find(w);
-                int skip = type_skip(w);
-                if (skip) {
+                int verdict = classify(w, at.width, at.height, at.y);
+                if (verdict == 3) {
+                    /* the island self-shapes: hands off entirely */
+                    if (!s) {
+                        if (tab_len == tab_cap) {
+                            tab_cap = tab_cap ? tab_cap * 2 : 32;
+                            tab = realloc(tab, tab_cap * sizeof(*tab));
+                            if (!tab) exit(2);
+                        }
+                        s = &tab[tab_len++];
+                        s->w = w;
+                    }
+                    s->wd = at.width;
+                    s->ht = at.height;
+                    s->verdict = verdict;
+                    live++;
+                    continue;
+                }
+                if (verdict == 0 && (at.width < 64 || at.height < 64))
+                    continue;
+                if (verdict == 2 && (at.width < 20 || at.height < 20))
+                    continue;
+                if (verdict == 1) {
                     /* once, in case it was shaped before becoming special */
-                    if (!s || !s->skipped) unshape(w);
+                    if (!s || !SKIPPED(s)) unshape(w);
+                } else if (verdict == 2) {
+                    /* floating dock → the island capsule: r = h/2 cap 32.
+                     * The dock window is exactly the visible pill (no
+                     * shadow margin — there is no compositor to paint
+                     * one), so the mask IS the dock's silhouette. */
+                    int dr = at.height / 2;
+                    if (dr > DOCK_RADIUS_CAP) dr = DOCK_RADIUS_CAP;
+                    if (!s || s->wd != at.width || s->ht != at.height ||
+                        s->verdict != 2) {
+                        shape_rounded_r(w, at.width, at.height, dr);
+                        shaped_now++;
+                    }
                 } else if (!s || s->wd != at.width || s->ht != at.height ||
-                           s->skipped) {
+                           SKIPPED(s) || s->verdict != 0) {
                     shape_rounded(w, at.width, at.height);
                     shaped_now++;
                 }
@@ -201,7 +297,7 @@ int main(void)
                 }
                 s->wd = at.width;
                 s->ht = at.height;
-                s->skipped = skip;
+                s->verdict = verdict;
                 live++;
             }
             XFree(kids);
