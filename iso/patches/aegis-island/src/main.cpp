@@ -256,17 +256,22 @@ signals:
     void activityEnded(const QString &id, const QString &kind);
 };
 
-// GetServerInformation() returns the (sss) tuple DBus notifications
-// spec; Qt marshals it through a registered struct metatype.
+// GetServerInformation() returns the (ssss) tuple of the notifications
+// spec: name, vendor, version, SPEC-VERSION — the fourth field is NOT
+// optional: libnotify's notify_init/show path calls GetServerInformation
+// and REQUIRES exactly (ssss); a three-field reply made notify-send
+// abort with "Unexpected reply type" before the Notify call ever went
+// out (run 52315911413 ISLAND-NOTIFY leg). Qt marshals it through a
+// registered struct metatype.
 struct NotifServerInfo {
-    QString name, vendor, version;
+    QString name, vendor, version, specVersion;
 };
 Q_DECLARE_METATYPE(NotifServerInfo)
 
 inline QDBusArgument &operator<<(QDBusArgument &a, const NotifServerInfo &s)
 {
     a.beginStructure();
-    a << s.name << s.vendor << s.version;
+    a << s.name << s.vendor << s.version << s.specVersion;
     a.endStructure();
     return a;
 }
@@ -275,7 +280,7 @@ inline const QDBusArgument &operator>>(const QDBusArgument &a,
                                        NotifServerInfo &s)
 {
     a.beginStructure();
-    a >> s.name >> s.vendor >> s.version;
+    a >> s.name >> s.vendor >> s.version >> s.specVersion;
     a.endStructure();
     return a;
 }
@@ -346,8 +351,12 @@ public slots:
 
     NotifServerInfo GetServerInformation() const
     {
+        // the notifications spec: (name, vendor, version, spec_version)
+        // — FOUR strings; libnotify hard-asserts (ssss) at notify.c:107
         return { QStringLiteral("aegis-island"),
-                 QStringLiteral("AEGIS OS"), QStringLiteral("1.0") };
+                 QStringLiteral("AEGIS OS"),
+                 QStringLiteral("1.0"),
+                 QStringLiteral("1.2") };
     }
 };
 
