@@ -65,9 +65,13 @@ def prop_value(interface, prop):
         name="org.freedesktop.DBus.Errors.UnknownProperty")
 
 
-class Properties(dbus.service.Object):
-    """org.freedesktop.DBus.Properties for both MPRIS interfaces —
-    the island's watcher reads PlaybackStatus + Metadata only."""
+class AegisPlayer(dbus.service.Object):
+    """ONE object at /org/mpris/MediaPlayer2 serving everything: the
+    org.freedesktop.DBus.Properties methods AND the MPRIS root methods.
+    dbus-python registers ONE handler per (connection, path) — two
+    Object subclasses at the same path crash with KeyError "there is
+    already a handler" (run 52323932313 boot test). Interfaces are
+    per-method decorators, not per-class, so one class serves all."""
 
     @dbus.service.method(dbus_interface="org.freedesktop.DBus.Properties",
                          in_signature="ss", out_signature="v")
@@ -94,10 +98,6 @@ class Properties(dbus.service.Object):
     def PropertiesChanged(self, interface, changed, invalidated):
         pass
 
-
-class Root(dbus.service.Object):
-    """org.mpris.MediaPlayer2 (the root interface)."""
-
     @dbus.service.method(dbus_interface=ROOT_IFACE, in_signature="",
                          out_signature="")
     def Quit(self):
@@ -118,9 +118,8 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, stop)
     try:
         bus_name = dbus.service.BusName(BUS_NAME, session)
-        props = Properties(conn=session, object_path=PATH,
-                           bus_name=bus_name)
-        root = Root(conn=session, object_path=PATH, bus_name=bus_name)
+        player = AegisPlayer(conn=session, object_path=PATH,
+                             bus_name=bus_name)
         print("aegis-fake-player: on the bus as " + BUS_NAME, flush=True)
         if len(sys.argv) > 1:
             print("aegis-fake-player: " + sys.argv[1], flush=True)

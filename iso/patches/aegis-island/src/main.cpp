@@ -258,33 +258,15 @@ signals:
 
 // GetServerInformation() returns the (ssss) tuple of the notifications
 // spec: name, vendor, version, SPEC-VERSION — the fourth field is NOT
-// optional: libnotify's notify_init/show path calls GetServerInformation
-// and REQUIRES exactly (ssss); a three-field reply made notify-send
-// abort with "Unexpected reply type" before the Notify call ever went
-// out (run 52315911413 ISLAND-NOTIFY leg). Qt marshals it through a
-// registered struct metatype.
-struct NotifServerInfo {
-    QString name, vendor, version, specVersion;
-};
-Q_DECLARE_METATYPE(NotifServerInfo)
-
-inline QDBusArgument &operator<<(QDBusArgument &a, const NotifServerInfo &s)
-{
-    a.beginStructure();
-    a << s.name << s.vendor << s.version << s.specVersion;
-    a.endStructure();
-    return a;
-}
-
-inline const QDBusArgument &operator>>(const QDBusArgument &a,
-                                       NotifServerInfo &s)
-{
-    a.beginStructure();
-    a >> s.name >> s.vendor >> s.version >> s.specVersion;
-    a.endStructure();
-    return a;
-}
-
+// optional: libnotify's _notify_get_server_info (notify.c:87 in 0.7.9,
+// the jammy version) hard-asserts exactly (ssss) and it calls this from
+// notify_notification_show BEFORE the Notify call — a wrong-shaped
+// reply aborts show() with "Unexpected reply type" and the Notify call
+// never happens (runs 52315911413 + 52323932330 ISLAND-NOTIFY legs).
+// Implementation: the OUT-PARAMETER form — QtDBus appends non-const
+// reference parameters to the reply after the return value, so a void
+// slot with four QString references replies exactly (ssss) with no
+// custom-metatype machinery to misbehave under the X11 Bool poison.
 class NotificationAdaptor : public QDBusAbstractAdaptor {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
@@ -307,6 +289,11 @@ public slots:
         Q_UNUSED(app_icon);
         Q_UNUSED(actions);
         Q_UNUSED(hints);
+        fprintf(stderr, "aegis-island: Notify app='%s' summary='%s' "
+                        "replaces=%u expire=%d\n",
+                app_name.toUtf8().constData(), summary.toUtf8().constData(),
+                replaces_id, expire_timeout);
+        fflush(stderr);
         const uint id = replaces_id > 0 ? replaces_id : m_next++;
         QVariantMap d;
         d.insert(QStringLiteral("title"),
@@ -346,17 +333,23 @@ public slots:
 
     QStringList GetCapabilities() const
     {
+        fprintf(stderr, "aegis-island: GetCapabilities called\n");
+        fflush(stderr);
         return QStringList() << QStringLiteral("body");
     }
 
-    NotifServerInfo GetServerInformation() const
+    // the OUT-PARAMETER form: four QString references, void return —
+    // QtDBus fills what the message carries (nothing) and appends the
+    // rest to the reply: exactly (ssss), no custom metatype needed
+    void GetServerInformation(QString &name, QString &vendor,
+                              QString &version, QString &specVersion) const
     {
-        // the notifications spec: (name, vendor, version, spec_version)
-        // — FOUR strings; libnotify hard-asserts (ssss) at notify.c:107
-        return { QStringLiteral("aegis-island"),
-                 QStringLiteral("AEGIS OS"),
-                 QStringLiteral("1.0"),
-                 QStringLiteral("1.2") };
+        fprintf(stderr, "aegis-island: GetServerInformation called\n");
+        fflush(stderr);
+        name = QStringLiteral("aegis-island");
+        vendor = QStringLiteral("AEGIS OS");
+        version = QStringLiteral("1.0");
+        specVersion = QStringLiteral("1.2");
     }
 };
 
@@ -513,8 +506,6 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Aegis OS"));
     app.setApplicationName(QStringLiteral("aegis-island"));
-
-    qDBusRegisterMetaType<NotifServerInfo>();
 
     IslandFeed feed;
     ShapeSync shape;
