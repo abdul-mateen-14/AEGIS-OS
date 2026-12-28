@@ -94,16 +94,31 @@ Window {
         ht = geo.h
     }
 
-    FrameAnimation {
+    // Timer, NOT FrameAnimation: FrameAnimation landed in Qt 6.5 and the
+    // jammy stack is Qt 6.2 — run 52265105085 died at t58 with
+    // "qrc:/qml/Island.qml:97:5: FrameAnimation is not a type", the QML
+    // never loaded, rootObjects() came back empty and the island exited
+    // -1 before the bus registration: NO island on the live desktop at
+    // all. A 16 ms Timer drives the same spring loop (Qt 6.2 has had
+    // Timer since Qt 5); dt comes from a wall-clock diff, clamped to the
+    // same 50 ms the island-core contract specifies.
+    Timer {
         id: morph
+        interval: 16
+        repeat: true
+        property real lastMs: 0
         running:
             Math.abs(islandRoot.wv - islandRoot.wt) > 0.1
             || Math.abs(islandRoot.hv - islandRoot.ht) > 0.1
         // the settled frame's mask (the animation stops before the last
         // snap lands in onTriggered)
-        onRunningChanged: if (!running) islandRoot.applyMask()
+        onRunningChanged: {
+            if (running) morph.lastMs = Date.now()
+            else islandRoot.applyMask()
+        }
         onTriggered: {
-            const dt = Math.min(frameTime, 0.05)
+            const dt = Math.min((Date.now() - morph.lastMs) / 1000.0, 0.05)
+            morph.lastMs = Date.now()
             const K = 420, C = 28
             islandRoot.wvel += (-(K * (islandRoot.wv - islandRoot.wt)
                                    + C * islandRoot.wvel)) * dt

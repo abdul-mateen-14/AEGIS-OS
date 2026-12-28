@@ -27,6 +27,21 @@
  * canvas would undo that between frames. WM_CLASS "aegis-island" gets
  * verdict 3: never shaped, never unshaped.
  *
+ * v3 — the DOCK FINALLY ROUNDS ON THE LIVE DESKTOP. Run 52265105085
+ * (30e5b56) proved the v2 type-atom dock path dead in the field: the
+ * settings window got its radius but the dock pill stayed square, and
+ * the daemon shaped "1 of 4". cutefish-dock 0.8 does not hand the
+ * daemon a _NET_WM_WINDOW_TYPE_DOCK window the v2 classifier can see —
+ * either the atom is never set on the 0.8 dock, or kwin frames the dock
+ * and the frame the daemon walks carries no properties at all — and
+ * then the 64px minimum floor eats the 55px pill anyway. So v3
+ * classifies by WM_CLASS FIRST, checking the window itself and (when
+ * the window has no class hint — a kwin frame) its direct children:
+ * "cutefish-dock" → verdict 2 (capsule, r = h/2 cap 32) unconditionally;
+ * "cutefish-statusbar" → verdict 1 (square, flush top); "aegis-island"
+ * → verdict 3 (self-shaped). The type-atom path stays as the fallback
+ * for docks of other desktops.
+ *
  * Skipped: InputOnly windows, windows below 64px in either dimension,
  * and _NET_WM_WINDOW_TYPE DESKTOP/MENU/TOOLTIP/SPLASH/POPUP_MENU/
  * COMBO/DND/NOTIFICATION (the full-screen desktop view, panels and
@@ -100,6 +115,38 @@ static struct shaped *tab_find(Window w)
  * type window flush across the top and stays square; the cutefish
  * dock pill floats bottom-center and gets the capsule. */
 
+/* class_matches — does this window (or, when the window carries no class
+ * hint of its own — a kwin frame — any of its direct children) carry the
+ * WM_CLASS atom `want`? Returns 1 on a match. Both res_class and res_name
+ * are compared: the client table shows "cutefish-dock", "cutefish-dock"
+ * but a different build could set only one of the two. */
+static int class_one_window(Window w, const char *want)
+{
+    XClassHint ch;
+    int hit = 0;
+    if (!XGetClassHint(dpy, w, &ch)) return 0;
+    if ((ch.res_class && strcmp(ch.res_class, want) == 0) ||
+        (ch.res_name && strcmp(ch.res_name, want) == 0))
+        hit = 1;
+    if (ch.res_name) XFree(ch.res_name);
+    if (ch.res_class) XFree(ch.res_class);
+    return hit;
+}
+
+static int class_matches(Window w, const char *want)
+{
+    if (class_one_window(w, want)) return 1;
+    /* framed: the frame window has no WM_CLASS; the client does */
+    Window r, p, *kids = NULL;
+    unsigned int n = 0;
+    if (!XQueryTree(dpy, w, &r, &p, &kids, &n) || !kids) return 0;
+    int hit = 0;
+    for (unsigned int i = 0; i < n && !hit; i++)
+        hit = class_one_window(kids[i], want);
+    XFree(kids);
+    return hit;
+}
+
 static int classify(Window w, int win_w, int win_h, int win_y)
 {
     Atom actual;
@@ -107,7 +154,23 @@ static int classify(Window w, int win_w, int win_h, int win_y)
     unsigned long n, rest;
     unsigned char *prop = NULL;
 
-    /* the island's self-shaping outranks everything this daemon does */
+    /* v3 — class-based verdicts come FIRST. The type-atom dock path
+     * never fired on the live desktop (run 52265105085: settings got its
+     * radius but the dock stayed square — cutefish-dock 0.8 either does
+     * not advertise _NET_WM_WINDOW_TYPE_DOCK, or kwin frames it and the
+     * frame carries no properties at all, and either way the 64px floor
+     * eats the 55px pill). WM_CLASS is the one identity every branch of
+     * that decision tree still carries — the CARD-STAGE client table
+     * proves it: WM_CLASS = "cutefish-dock", "cutefish-dock".
+     *
+     * The class may live one level down: a kwin-framed window is a frame
+     * child of the root WITH NO class hint; the client holding WM_CLASS
+     * is the frame's child. class_matches() checks the window itself and,
+     * when the window has no class, its direct children. */
+    if (class_matches(w, "aegis-island")) return 3;
+    if (class_matches(w, "cutefish-dock")) return 2;
+    if (class_matches(w, "cutefish-statusbar")) return 1;
+
     XClassHint ch;
     if (XGetClassHint(dpy, w, &ch)) {
         int island = ch.res_name && strcmp(ch.res_name, "aegis-island") == 0;

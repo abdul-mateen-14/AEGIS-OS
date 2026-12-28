@@ -1,20 +1,51 @@
 #!/bin/bash
-# build.sh — compile aegis-roundcorners and pack a minimal deb inside the
-# jammy container (the same base the ISO uses; every build dep resolves
-# from the stock jammy archive). Mounted /in (this dir) → /out (the deb).
+# build.sh — compile aegis-roundcorners, FUNCTION-TEST it against Xvfb
+# (selftest.c — the six-window contract from the live desktop) and pack
+# the deb inside the jammy container (the same base the ISO uses; every
+# build dep resolves from the stock jammy archive). Mounted /in (this
+# dir) → /out (the deb). A selftest FAIL fails the build: the v2→v3
+# history is exactly a classifier that passed compile but never fired on
+# the live dock — the contract must be enforced where the binary is
+# born, not discovered a boot test later.
 set -euxo pipefail
 
 apt-get update -qq
 apt-get install -y --no-install-recommends gcc libc6-dev libx11-dev \
-    libxext-dev >/dev/null
+    libxext-dev xvfb >/dev/null
 
 gcc -O2 -Wall -Wextra -o aegis-roundcorners /in/aegis-roundcorners.c \
     -lX11 -lXext
+gcc -O2 -Wall -Wextra -o selftest /in/selftest.c \
+    -lX11 -lXext
 
-# source assert: the BadWindow error handler must be installed — the
+# source asserts: the BadWindow error handler must be installed — the
 # default Xlib handler EXITS the process on the first destroyed window
-# (the Xvfb functional test caught exactly that; ALL PASS x2 with it).
+# (the Xvfb functional test caught exactly that; ALL PASS x2 with it) —
+# and v3 must classify by WM_CLASS (the atom path alone never rounded
+# the live dock: run 52265105085).
 grep -q XSetErrorHandler /in/aegis-roundcorners.c
+grep -q 'class_matches(w, "cutefish-dock")' /in/aegis-roundcorners.c
+grep -q 'class_matches(w, "cutefish-statusbar")' /in/aegis-roundcorners.c
+
+# the functional contract, on a headless X server in this container
+export DISPLAY=:97
+Xvfb :97 -screen 0 1280x800x24 >/dev/null 2>&1 &
+XVFB_PID=$!
+sleep 1
+./aegis-roundcorners >/tmp/rc.log 2>&1 &
+RC_PID=$!
+sleep 0.5
+set +e
+./selftest
+SELFTEST_RC=$?
+set -e
+kill $RC_PID $XVFB_PID 2>/dev/null || true
+wait $RC_PID $XVFB_PID 2>/dev/null || true
+if [ "$SELFTEST_RC" -ne 0 ]; then
+    echo "aegis-roundcorners SELFTEST FAILED (rc=$SELFTEST_RC) — daemon log:"
+    cat /tmp/rc.log || true
+    exit 1
+fi
 
 mkdir -p pkg/usr/bin pkg/DEBIAN
 cp aegis-roundcorners pkg/usr/bin/

@@ -99,6 +99,7 @@ exec dbus-run-session -- sh -c '
            DISPLAY=:0 exec /usr/bin/aegis-roundcorners
            >>$HOME/.cache/aegis-roundcorners.log 2>&1" &
     sh -c "until [ -e /tmp/.X11-unix/X0 ]; do sleep 0.5; done;
+           mkdir -p $HOME/.cache;
            DISPLAY=:0 exec /usr/bin/aegis-island
            >>$HOME/.cache/aegis-island.log 2>&1" &
     exec xinit /usr/bin/cutefish-session -- /usr/bin/Xorg :0 -depth 24 vt1
