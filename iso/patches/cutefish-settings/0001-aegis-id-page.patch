@@ -38,7 +38,7 @@ new file mode 100644
 index 0000000..85ebcda
 --- /dev/null
 +++ b/src/qml/AegisID/Main.qml
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,129 @@
 +/*
 + * Copyright (C) 2026 AEGIS OS
 + *
@@ -192,7 +192,7 @@ diff --git a/src/resources.qrc b/src/resources.qrc
 index 0f66768..f8d4635 100644
 --- a/src/resources.qrc
 +++ b/src/resources.qrc
-@@ -146,5 +146,8 @@
+@@ -146,6 +146,9 @@
          <file>qml/WLAN/ConnectDialog.qml</file>
          <file>qml/WLAN/NewNetworkDialog.qml</file>
          <file>qml/DefaultApp/AppComboBox.qml</file>
