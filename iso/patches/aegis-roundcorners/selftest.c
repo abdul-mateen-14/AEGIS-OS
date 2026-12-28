@@ -40,7 +40,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 static int fails = 0;
 
 static void expect(const char *what, int cond)
@@ -63,6 +62,17 @@ static void set_dock_type(Display *d, Window w)
     Atom dock = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DOCK", False);
     XChangeProperty(d, w, a, XA_ATOM, 32, PropModeReplace,
                     (unsigned char *)&dock, 1);
+}
+
+/* pretend to be the window manager: _NET_CLIENT_LIST is just a property
+ * on the root and the daemon reads it as one. Without a WM the X server
+ * never maintains it, so the v4 client-list walk is exercised by
+ * setting it here for the windows the test wants managed. */
+static void set_client_list(Display *d, Window root, Window *wins, int n)
+{
+    Atom a = XInternAtom(d, "_NET_CLIENT_LIST", False);
+    XChangeProperty(d, root, a, XA_WINDOW, 32, PropModeReplace,
+                    (unsigned char *)wins, n);
 }
 
 static Window mkwin(Display *d, Window parent, int x, int y, int w, int h,
@@ -134,6 +144,29 @@ int main(void)
                           "cutefish-settings", "cutefish-settings");
     Window small = mkwin(d, root, 600, 400, 30, 30,
                          "xterm", "xterm");
+
+    /* the v4 case: a kwin-style NESTED frame — root → frame (no class)
+     * → deco wrapper (no class) → client (cutefish-dock). The root
+     * walk's one-level descent sees only the deco wrapper (no class) →
+     * verdict 0 → the 64px floor eats the 55px frame — exactly what the
+     * live desktop does. The client-list walk reaches the client
+     * directly; the harness pretends to be the WM via _NET_CLIENT_LIST. */
+    XSetWindowAttributes atf;
+    atf.override_redirect = True;
+    Window frame2 = XCreateWindow(d, root, 380, 480, 520, 55, 0,
+                                  CopyFromParent, InputOutput,
+                                  CopyFromParent, CWOverrideRedirect, &atf);
+    XMapWindow(d, frame2);
+    Window deco2 = XCreateWindow(d, frame2, 0, 0, 520, 55, 0,
+                                 CopyFromParent, InputOutput, CopyFromParent,
+                                 CWOverrideRedirect, &atf);
+    XMapWindow(d, deco2);
+    Window nested = mkwin(d, deco2, 0, 0, 520, 55,
+                          "cutefish-dock", "cutefish-dock");
+    {
+        Window managed[2] = { nested, normal };
+        set_client_list(d, root, managed, 2);
+    }
     XFlush(d);
 
     /* the daemon polls every 400 ms; two passes for margin */
@@ -160,6 +193,16 @@ int main(void)
     long at_ = shaped_area(d, dock_t);
     long af = shaped_area(d, frame);
     long an = shaped_area(d, normal);
+
+    /* v4: the client-list walk capsules the NESTED dock client directly */
+    expect("nested dock client is capsule-shaped via _NET_CLIENT_LIST",
+           bounding_shaped(d, nested));
+    long anest = shaped_area(d, nested);
+    expect("nested capsule area < full rect", anest > 0 && anest < 520L * 55);
+    /* ... and does NOT capsule the non-dock client in the same list */
+    expect("settings client (non-dock) keeps its r12, area still < full",
+           an > 0 && an < 400L * 300);
+
     expect("dock-u capsule area < full rect", au > 0 && au < full);
     expect("dock-t capsule area < full rect", at_ > 0 && at_ < full);
     expect("framed capsule area < full rect", af > 0 && af < full);
@@ -176,6 +219,9 @@ int main(void)
     expect("resized capsule area < full rect", ar > 0 && ar < 560L * 55);
 
     /* cleanup */
+    XDestroyWindow(d, nested);
+    XDestroyWindow(d, deco2);
+    XDestroyWindow(d, frame2);
     XDestroyWindow(d, dock_c);
     XDestroyWindow(d, frame);
     XDestroyWindow(d, dock_u);

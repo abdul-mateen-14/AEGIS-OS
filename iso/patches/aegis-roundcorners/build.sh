@@ -26,6 +26,7 @@ gcc -O2 -Wall -Wextra -o selftest /in/selftest.c \
 grep -q XSetErrorHandler /in/aegis-roundcorners.c
 grep -q 'class_matches(w, "cutefish-dock")' /in/aegis-roundcorners.c
 grep -q 'class_matches(w, "cutefish-statusbar")' /in/aegis-roundcorners.c
+grep -q '_NET_CLIENT_LIST' /in/aegis-roundcorners.c
 
 # the functional contract, on a headless X server in this container
 export DISPLAY=:97
@@ -62,7 +63,10 @@ Description: rounded-rectangle X11 bounding shapes for every top-level window
  software path, so the shipped kwin4_effect_roundedwindow can never load,
  and softpipe compositing proved unrenderable under TCG emulation. This
  daemon masks each normal top-level window with a rounded-rectangle
- XShape bounding mask (radius 12) — pure X11, no GL, no compositor.
+ XShape bounding mask (radius 12), capsules the cutefish dock through
+ the root walk AND the _NET_CLIENT_LIST walk (the dock paints radius 0
+ without compositing and carries no setMask), and leaves the island's
+ self-shaped canvas alone — pure X11, no GL, no compositor.
 CTL
 dpkg-deb --build pkg /out/aegis-roundcorners_0.8-1_amd64.deb
 echo "aegis-roundcorners deb built"

@@ -27,20 +27,26 @@
  * canvas would undo that between frames. WM_CLASS "aegis-island" gets
  * verdict 3: never shaped, never unshaped.
  *
- * v3 — the DOCK FINALLY ROUNDS ON THE LIVE DESKTOP. Run 52265105085
- * (30e5b56) proved the v2 type-atom dock path dead in the field: the
- * settings window got its radius but the dock pill stayed square, and
- * the daemon shaped "1 of 4". cutefish-dock 0.8 does not hand the
- * daemon a _NET_WM_WINDOW_TYPE_DOCK window the v2 classifier can see —
- * either the atom is never set on the 0.8 dock, or kwin frames the dock
- * and the frame the daemon walks carries no properties at all — and
- * then the 64px minimum floor eats the 55px pill anyway. So v3
- * classifies by WM_CLASS FIRST, checking the window itself and (when
- * the window has no class hint — a kwin frame) its direct children:
- * "cutefish-dock" → verdict 2 (capsule, r = h/2 cap 32) unconditionally;
- * "cutefish-statusbar" → verdict 1 (square, flush top); "aegis-island"
- * → verdict 3 (self-shaped). The type-atom path stays as the fallback
- * for docks of other desktops.
+ * v3 — the DOCK FINALLY ROUNDS ON THE LIVE DESKTOP. Run 52280312186
+ * (e2e03b9) proved the v3 class-descent path dead in the field TOO: the
+ * daemon shaped 1-of-N every pass but the dock pill stayed square. The
+ * dock binary itself (cutefish-dock 0.8, strings) paints
+ * "radius: root.compositing && style === 0 ? windowRadius : 0" — the
+ * dock draws its OWN rounded background ONLY under a compositor and
+ * ships NO setMask call at all — so without compositing the pill is
+ * painted square and only an XShape bounding mask can curve it. Why the
+ * root walk never reached it: kwin MANAGES the dock (it sits in
+ * _NET_CLIENT_LIST — run 52280312186 CARD-STAGE client table), and the
+ * frame the root walk sees carries no class the one-level descent can
+ * match (kwin may nest the client deeper than one level). v4 adds a
+ * SECOND walk over _NET_CLIENT_LIST — the client window itself always
+ * carries WM_CLASS "cutefish-dock" — and capsules THAT window (the one
+ * that owns the painted pixels) EVERY pass: a client that re-masks
+ * itself (Qt setMask on resize, or kwin shape propagation) is
+ * re-capsuled within one 400 ms poll. The root walk keeps the v3 class
+ * verdicts for unmanaged windows and one-level frames.
+ *
+ * The type-atom path stays as the fallback for docks of other desktops.
  *
  * Skipped: InputOnly windows, windows below 64px in either dimension,
  * and _NET_WM_WINDOW_TYPE DESKTOP/MENU/TOOLTIP/SPLASH/POPUP_MENU/
@@ -85,6 +91,7 @@ static int error_handler(Display *d, XErrorEvent *e)
 }
 
 static Atom a_net_wm_window_type;
+static Atom a_net_client_list;
 static Atom at_desktop, at_dock, at_menu, at_tooltip, at_splash,
     at_popup_menu, at_combo, at_dnd, at_notification;
 
@@ -283,6 +290,7 @@ int main(void)
     at_combo = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_COMBO", False);
     at_dnd = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_DND", False);
     at_notification = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_NOTIFICATION", False);
+    a_net_client_list = XInternAtom(dpy, "_NET_CLIENT_LIST", False);
 
     fprintf(stderr, "aegis-roundcorners: running, radius %d\n", RADIUS);
     fflush(stderr);
@@ -364,6 +372,63 @@ int main(void)
                 live++;
             }
             XFree(kids);
+        }
+
+        /* v4 — the CLIENT-LIST walk. _NET_CLIENT_LIST is maintained by
+         * the window manager and carries MANAGED clients DIRECTLY: the
+         * cutefish dock sits there (run 52280312186 CARD-STAGE client
+         * table) with its WM_CLASS reachable no matter how deeply kwin
+         * nests it under a frame the root walk cannot classify. The
+         * capsule lands on the CLIENT window — the one that owns the
+         * painted pixels — and is re-applied EVERY pass: the dock ships
+         * no setMask, but kwin propagates client shapes to frames and a
+         * future dock build may start masking itself; one 400 ms poll
+         * then heals it. Only "cutefish-dock" is capsule'd here — the
+         * island is not in this walk's interest (it self-shapes and
+         * takes verdict 3 in the root walk; its client never carries
+         * the dock class), the statusbar is deliberately square. */
+        {
+            Atom actual;
+            int fmt;
+            unsigned long ncl, rest;
+            unsigned char *data = NULL;
+            if (XGetWindowProperty(dpy, root, a_net_client_list, 0, 4096,
+                                   False, XA_WINDOW, &actual, &fmt, &ncl,
+                                   &rest, &data) == Success && data && ncl) {
+                Window *cl = (Window *)data;
+                for (unsigned long i = 0; i < ncl; i++) {
+                    Window w = cl[i];
+                    XWindowAttributes at;
+                    if (!XGetWindowAttributes(dpy, w, &at)) continue;
+                    if (at.class == InputOnly ||
+                        at.map_state != IsViewable)
+                        continue;
+                    if (!class_one_window(w, "cutefish-dock")) continue;
+                    if (at.width < 20 || at.height < 20) continue;
+                    struct shaped *s = tab_find(w);
+                    int changed = !s || s->wd != at.width ||
+                                  s->ht != at.height;
+                    int dr = at.height / 2;
+                    if (dr > DOCK_RADIUS_CAP) dr = DOCK_RADIUS_CAP;
+                    /* EVERY pass — see the block comment above */
+                    shape_rounded_r(w, at.width, at.height, dr);
+                    if (changed) shaped_now++;
+                    if (!s) {
+                        if (tab_len == tab_cap) {
+                            tab_cap = tab_cap ? tab_cap * 2 : 32;
+                            tab = realloc(tab, tab_cap * sizeof(*tab));
+                            if (!tab) exit(2);
+                        }
+                        s = &tab[tab_len++];
+                        s->w = w;
+                    }
+                    s->wd = at.width;
+                    s->ht = at.height;
+                    s->verdict = 2;
+                    live++;
+                }
+                XFree(data);
+            }
         }
 
         /* prune dead windows from the table */
