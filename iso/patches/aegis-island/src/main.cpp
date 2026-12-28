@@ -192,10 +192,21 @@ private slots:
         const QStringList names = QDBusConnection::sessionBus().interface()
                                       ->registeredServiceNames();
         QString playingTitle, playingArtist;
+        QStringList mprisNames;
         for (const QString &n : names) {
             if (!n.startsWith(QLatin1String("org.mpris.MediaPlayer2.")))
                 continue;
+            mprisNames.append(n);
             const QVariant st = playerProp(n, QStringLiteral("PlaybackStatus"));
+            if (st.isValid())
+                fprintf(stderr, "aegis-island: mpris poll %s -> '%s'\n",
+                        n.toUtf8().constData(),
+                        st.toString().toUtf8().constData());
+            else
+                fprintf(stderr, "aegis-island: mpris poll %s -> INVALID "
+                                "reply (Get failed)\n",
+                        n.toUtf8().constData());
+            fflush(stderr);
             if (st.toString() != QLatin1String("Playing"))
                 continue;
             const QVariantMap md = playerProp(n, QStringLiteral("Metadata"))
@@ -206,6 +217,11 @@ private slots:
             break;
         }
         if (playingTitle.isNull() && !m_live) return; // nothing, already idle
+        fprintf(stderr, "aegis-island: mpris %s title='%s' artist='%s'\n",
+                playingTitle.isNull() ? "END" : "PUBLISH",
+                playingTitle.toUtf8().constData(),
+                playingArtist.toUtf8().constData());
+        fflush(stderr);
         if (!playingTitle.isNull()) {
             QVariantMap d;
             d.insert(QStringLiteral("title"), playingTitle);
