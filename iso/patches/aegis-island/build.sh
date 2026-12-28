@@ -8,7 +8,12 @@ set -euxo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
+# mesa-common-dev + the GL dev stack: Qt6Gui's WrapOpenGL dependency
+# needs the OpenGL headers (OPENGL_INCLUDE_DIR) or find_package(Qt6
+# COMPONENTS Quick) FAILS — the aegis-id build hit the same wall and
+# carries the same fix (run 52261446805: "Could NOT find WrapOpenGL")
 apt-get install -y build-essential cmake libx11-dev libxext-dev \
+    mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libglx-dev \
     qt6-base-dev qt6-declarative-dev >/dev/null
 dpkg -l | grep -a "^ii.*qt6" | awk '{print $2, $3}' | head -8
 
