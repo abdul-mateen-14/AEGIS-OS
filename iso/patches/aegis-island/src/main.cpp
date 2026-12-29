@@ -41,6 +41,7 @@
 #include <QDBusAbstractAdaptor>
 #include <QDBusMessage>
 #include <QDBusConnectionInterface>
+#include <QDBusArgument>
 #include <QDBusVariant>
 #include <QDBusMetaType>
 #include <QDBusReply>
@@ -173,7 +174,13 @@ class MprisWatcher : public QObject {
             m, QDBus::BlockWithGui, 400);
         if (r.type() != QDBusMessage::ReplyMessage || r.arguments().isEmpty())
             return QVariant();
-        return r.arguments().first().value<QDBusVariant>().variant();
+        // Properties.Get wraps the value in a D-Bus variant — unwrap that
+        // layer here; a variant whose payload is a CONTAINER surfaces as
+        // QVariant(QDBusArgument) one layer down (the caller unwraps it).
+        const QVariant v = r.arguments().first();
+        return v.userType() == qMetaTypeId<QDBusVariant>()
+                   ? v.value<QDBusVariant>().variant()
+                   : v;
     }
 
 public:
@@ -209,11 +216,40 @@ private slots:
             fflush(stderr);
             if (st.toString() != QLatin1String("Playing"))
                 continue;
-            const QVariantMap md = playerProp(n, QStringLiteral("Metadata"))
-                                       .toMap();
+            // Metadata is a{sv}. A D-Bus variant whose payload is a
+            // CONTAINER demarshals to QVariant(QDBusArgument) — .toMap()
+            // on it yields an EMPTY map, so xesam:title came out null and
+            // poll() bailed silently with the island unmapped (run
+            // 52348054825: 'Playing' polled, no publish, no trace).
+            // Extract the map through QDBusArgument explicitly.
+            const QVariant rawMd = playerProp(n, QStringLiteral("Metadata"));
+            QVariantMap md;
+            if (rawMd.userType() == qMetaTypeId<QDBusArgument>()) {
+                QDBusArgument arg = rawMd.value<QDBusArgument>();
+                arg >> md;
+            } else {
+                md = rawMd.toMap();
+            }
             playingTitle = md.value(QStringLiteral("xesam:title")).toString();
-            playingArtist = md.value(QStringLiteral("xesam:artist"))
-                                .toStringList().join(QStringLiteral(", "));
+            // xesam:artist is 'as' inside the variant values — the same
+            // QDBusArgument container rule applies to the map entry.
+            QStringList artists;
+            const QVariant artistV = md.value(QStringLiteral("xesam:artist"));
+            if (artistV.userType() == qMetaTypeId<QDBusArgument>()) {
+                QDBusArgument argA = artistV.value<QDBusArgument>();
+                argA >> artists;
+            } else {
+                artists = artistV.toStringList();
+            }
+            playingArtist = artists.join(QStringLiteral(", "));
+            // never silent again: a Playing player with unreadable
+            // metadata must leave a trace naming the raw demarshal type
+            if (playingTitle.isNull())
+                fprintf(stderr, "aegis-island: mpris %s is Playing but the "
+                                "metadata is unreadable (raw type '%s', "
+                                "%d entries)\n",
+                        n.toUtf8().constData(), rawMd.typeName(),
+                        static_cast<int>(md.size()));
             break;
         }
         if (playingTitle.isNull() && !m_live) return; // nothing, already idle

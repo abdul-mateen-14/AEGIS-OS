@@ -39,6 +39,10 @@ grep -q "syncVisible" /in/src/qml/Island.qml
 grep -q "XShapeCombineRectangles" /in/src/main.cpp
 grep -q "org.freedesktop.Notifications" /in/src/main.cpp
 grep -q "org.mpris.MediaPlayer2" /in/src/main.cpp
+# the a{sv} Metadata demarshal goes through QDBusArgument — .toMap() on a
+# container variant yields an empty map and the watcher stays silent
+# (run 52348054825)
+grep -q "QDBusArgument" /in/src/main.cpp
 
 cmake -S /in -B /build/island -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr

@@ -700,13 +700,28 @@ jobs:
         run: |
           TAG="v1.0.${GITHUB_RUN_NUMBER}"
           ls -la rel/iso rel/debs
-          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nAssets: the live ISO and the component debs. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}")
+          # The unsplit ISO is ~2.5 GB — over GitHub's 2 GiB per-asset
+          # limit, which 422s the upload ("size must be less than
+          # 2147483648", run 52348054825; same wall as runs
+          # 49307098399/49309232472). Ship the proven volume split (the
+          # v0.8.0 pattern): 700 MiB volumes + SHA256SUMS, whole-image
+          # hash first. Reassemble with: cat *.vol* > image.iso
+          cd rel/iso
+          ISO=$(ls *.iso | head -1)
+          RENAMED="AegisOS-${TAG#v}-amd64.iso"
+          mv "$ISO" "$RENAMED"
+          sha256sum "$RENAMED" > SHA256SUMS
+          split -b 700M -d "$RENAMED" "$RENAMED.vol"
+          sha256sum "$RENAMED".vol* >> SHA256SUMS
+          ls -la
+          cd ../..
+          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume; the component debs ship unsplit. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             && gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes || true
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             --title "AEGIS OS 1.0.${GITHUB_RUN_NUMBER}" \
             --notes "$NOTES" \
-            rel/iso/*.iso rel/debs/*.deb
+            rel/iso/*.vol* rel/iso/SHA256SUMS rel/debs/*.deb
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" | head -20
 
   live-screenshots:
