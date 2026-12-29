@@ -15,8 +15,12 @@ set -euxo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 # the ubuntu:22.04 container image does not carry universe in its apt
-# sources (qt6-svg-dev / kwin-dev / libjxl-dev / liblzfse-dev live there
-# — run 220's aegis-apps-jammy died "Unable to locate package" in ~1 min)
+# sources (kwin-dev etc. live there — run 220 died "Unable to locate
+# package" in ~1 min). NOTE: qt6-svg-dev and liblzfse-dev do NOT exist
+# in jammy at all (checked against the archive indexes, run 221) — and
+# nothing here needs them: the toolkit and both apps are Qt-free
+# (CutefishToolkit + ICU + PCRE2 only). libjxl-dev also does not exist
+# in jammy — libjxl builds from source below (the toolkit REQUIREDs it).
 if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
   sed -i 's/^Components:.*/Components: main universe restricted multiverse/' /etc/apt/sources.list.d/ubuntu.sources
 else
@@ -27,17 +31,30 @@ apt-get update -qq
 apt-get install -y -qq build-essential cmake ninja-build clang pkg-config \
     git python3 file dpkg-dev debhelper \
     qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-    qt6-declarative-private-dev qt6-svg-dev \
+    qt6-declarative-private-dev \
     libicu-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev \
     libegl-dev libgles-dev libwayland-dev libxkbcommon-dev libsystemd-dev \
     libpng-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev \
-    liblzfse-dev libzip-dev libwebp-dev libtiff-dev libheif-dev \
+    libzip-dev libwebp-dev libtiff-dev libheif-dev \
     zlib1g-dev libexpat1-dev libarchive-dev liblzma-dev libmtp-dev \
     libssh-dev libsmbclient-dev libudev-dev libbz2-dev libdrm-dev \
-    libgbm-dev libfuse3-dev libjxl-dev meson >/dev/null
+    libgbm-dev libfuse3-dev libbrotli-dev meson >/dev/null
 
 clang --version | head -1
-pkg-config --modversion libjxl || true
+
+# ── libjxl from source (jammy ships NO libjxl-dev; the toolkit
+# REQUIREDs libjxl + libjxl_threads via pkg-config). The v0.6.1 tag is
+# the jammy-era release; system brotli, bundled highway.
+git clone --quiet --depth 1 --branch v0.6.1 https://github.com/libjxl/libjxl.git /tmp/jxl
+cmake -S /tmp/jxl -B /tmp/jxl/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+    -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SHELL=OFF \
+    -DJPEGXL_ENABLE_EMSCRIPTEN=OFF -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_SKCMS=OFF \
+    -DJPEGXL_FORCE_SYSTEM_BROTLI=ON >/dev/null
+cmake --build /tmp/jxl/build -j"$(nproc)"
+cmake --install /tmp/jxl/build >/dev/null
+export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig:${PKG_CONFIG_PATH:-}"
+echo "libjxl $(pkg-config --modversion libjxl) built from source"
 
 # ── wayland-protocols ≥ 1.39 (the toolkit REQUIREDs it; jammy has 1.25)
 git clone --quiet --depth 1 https://gitlab.freedesktop.org/wayland/wayland-protocols.git /tmp/wp
@@ -45,7 +62,6 @@ meson setup /tmp/wp/build /tmp/wp -Dtests=false >/dev/null
 ninja -C /tmp/wp/build install >/dev/null
 WPREV=$(pkg-config --modversion wayland-protocols)
 echo "wayland-protocols $WPREV (jammy ships 1.25 — this is the fresh build)"
-
 # dpkg-buildpackage writes into the tree (build dirs, the deb lands one
 # level above the packaging dir) — /src is mounted read-only, so build
 # from a writable copy that keeps the repo layout (debian/rules reaches
