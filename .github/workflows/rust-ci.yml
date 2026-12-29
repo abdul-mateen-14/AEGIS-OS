@@ -273,7 +273,7 @@ jobs:
   iso:
     name: AEGIS OS live ISO (round 3)
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 120
     # was needs: [packaging-debs] — the ISO no longer consumes the noble deb
     # artifact (the desktop comes from the cutefishos-ubuntu jammy apt repo),
     # so it runs in parallel with the deb chain
@@ -562,7 +562,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RUN_ID=${{ github.run_id }}
-          for i in $(seq 1 80); do
+          for i in $(seq 1 100); do
             C=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=30" \
                   --jq '[.jobs[] | select(.name | startswith("aegis apps"))][0].conclusion // ""')
             case "$C" in success|failure|cancelled|skipped) echo "apps job done: $C"; break;; esac

@@ -10,6 +10,15 @@
 set -euxo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
+# the ubuntu:22.04 container image does not carry universe in its apt
+# sources (qt6-svg-dev / kwin-dev / libjxl-dev / liblzfse-dev live there
+# — run 220's aegis-apps-jammy died "Unable to locate package" in ~1 min)
+if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+  sed -i 's/^Components:.*/Components: main universe restricted multiverse/' /etc/apt/sources.list.d/ubuntu.sources
+else
+  echo 'deb http://archive.ubuntu.com/ubuntu jammy main restricted universe multiverse' \
+    > /etc/apt/sources.list.d/jammy-full.list
+fi
 apt-get update -qq
 apt-get install -y -qq cmake debhelper extra-cmake-modules kwin-dev \
     libxcb-util-dev libxcb-util0-dev libkf5windowsystem-dev \
