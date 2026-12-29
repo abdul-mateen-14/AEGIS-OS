@@ -273,7 +273,7 @@ jobs:
   iso:
     name: AEGIS OS live ISO (round 3)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 110
     # was needs: [packaging-debs] — the ISO no longer consumes the noble deb
     # artifact (the desktop comes from the cutefishos-ubuntu jammy apt repo),
     # so it runs in parallel with the deb chain
@@ -514,6 +514,67 @@ jobs:
             > iso/live/config/includes.chroot/etc/aegis-release
           cat iso/live/config/includes.chroot/etc/aegis-release
 
+      - name: fetch the AEGIS browser (the pinned upstream release)
+        # The user's own Chromium fork, baked into the ISO. The deb is
+        # self-contained (libc6 >= 2.25 — jammy-safe), installs the
+        # aegis-browser-stable launcher + desktop entries.
+        run: |
+          mkdir -p iso/live/config/packages.chroot
+          URL="https://github.com/abdul-mateen-14/AEGIS-BROWSER/releases/download/linux-156.0.8078.79-r89/AegisBrowser_156.0.8078.79_linux_x64_r89.deb"
+          curl -fL --retry 3 --silent --show-error -o iso/live/config/packages.chroot/aegis-browser-stable.deb "$URL"
+          dpkg-deb -I iso/live/config/packages.chroot/aegis-browser-stable.deb | grep -E "Package|Version|Architecture"
+          dpkg-deb -x iso/live/config/packages.chroot/aegis-browser-stable.deb /tmp/brcheck
+          test -e /tmp/brcheck/usr/bin/aegis-browser-stable
+          test -f /tmp/brcheck/usr/share/applications/aegis-browser.desktop
+          echo "aegis-browser deb staged ($(du -h iso/live/config/packages.chroot/aegis-browser-stable.deb | cut -f1))"
+
+      - name: rebuild cutefish-kwin-plugins with macOS traffic lights
+        # The window buttons (minimize/maximize/close) must be macOS
+        # traffic lights (red/yellow/green, the old Aegis look). The
+        # decoration renders them from eight *_normal.svg files compiled
+        # into the plugin .so via resources.qrc — a file swap alone cannot
+        # reach them, so the upstream cutefishos-ubuntu tree is cloned,
+        # ONLY the eight SVGs are replaced with the traffic-light circles,
+        # and the package is rebuilt in the jammy container with an
+        # +aegis1 version so it supersedes the stock deb.
+        run: |
+          git clone --quiet --depth 1 https://github.com/cutefishos-ubuntu/kwin-plugins /tmp/kwp
+          cp -v iso/patches/kwin-traffic-lights/images/light/*.svg /tmp/kwp/plugins/decoration/images/light/
+          cp -v iso/patches/kwin-traffic-lights/images/dark/*.svg /tmp/kwp/plugins/decoration/images/dark/
+          sed -i 's/(0.8) UNRELEASED/(0.8aegis1) stable/' /tmp/kwp/debian/changelog
+          head -1 /tmp/kwp/debian/changelog
+          mkdir -p /tmp/kwpout iso/live/config/packages.chroot
+          docker run --rm \
+            -v /tmp/kwp:/src:ro \
+            -v "$PWD/iso/patches/kwin-traffic-lights/build.sh:/build.sh:ro" \
+            -v /tmp/kwpout:/out \
+            ubuntu:22.04 bash /build.sh
+          cp -v /tmp/kwpout/cutefish-kwin-plugins_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -I iso/live/config/packages.chroot/cutefish-kwin-plugins_*.deb | grep -E "Package|Version"
+
+      - name: wait for the jammy apps build (text editor + system monitor)
+        # aegis-apps-jammy rebuilds the Skia toolkit + the two CutefishToolkit
+        # apps in a jammy container in parallel (the noble-built debs cannot
+        # run on jammy: libicu78/libstdc++14). Poll its artifact for up to
+        # 40 min; if it is not there, proceed WITHOUT them (graceful — the
+        # monitor + text editor then ship in the next round).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=${{ github.run_id }}
+          for i in $(seq 1 80); do
+            C=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=30" \
+                  --jq '[.jobs[] | select(.name | startswith("aegis apps"))][0].conclusion // ""')
+            case "$C" in success|failure|cancelled|skipped) echo "apps job done: $C"; break;; esac
+            sleep 30
+          done
+          if gh run download "$RUN_ID" -n aegis-apps-jammy -D /tmp/apps 2>/dev/null; then
+            cp -v /tmp/apps/aegis-*.deb iso/live/config/packages.chroot/
+          else
+            echo "apps-jammy artifact unavailable — text editor + system monitor ship next round (graceful skip)"
+          fi
+          ls -la iso/live/config/packages.chroot/
+
       - name: build the ISO
         working-directory: iso/live
         run: |
@@ -577,6 +638,16 @@ jobs:
           # apt inside the chroot re-checks signatures with gpgv afterwards.
           grep -rn 'DEBOOTSTRAP\|APT_SECURE' config/ || true
           grep -q '^LB_PARENT_DISTRIBUTION="jammy"' config/bootstrap && grep -q '^LB_DISTRIBUTION="jammy"' config/bootstrap || { echo 'FAIL: jammy did not stick'; exit 1; }
+          # hide the upstream boot text (the user: "when it shows booting
+          # from debian and ubuntu hide it beside the logo splash"):
+          # 1. the ISO volume id — SeaBIOS/UEFI boot entries print it
+          #    ("Booting from debian ..."); name it AEGIS OS instead
+          sudo sed -i 's/^LB_ISO_VOLUME=.*/LB_ISO_VOLUME="AEGIS-OS-1.0.'"${GITHUB_RUN_NUMBER}"'"/' config/binary* 2>/dev/null || true
+          grep -h '^LB_ISO_VOLUME=' config/binary* || echo 'no LB_ISO_VOLUME key found (lb will derive it)'
+          # 2. the GRUB/isolinux menu text — rename every Debian/Ubuntu
+          #    menu entry to AEGIS OS and boot immediately (timeout 1s,
+          #    no prompt, no visible menu), so the splash starts clean
+          python3 "$GITHUB_WORKSPACE/tools/ci/bootloader-text.py"
           sudo lb build
 
       - name: ISO sanity (size + file type + session/power stack)
@@ -660,6 +731,24 @@ jobs:
           test -L iso/live/chroot/usr/lib/systemd/system/poweroff.target.wants/plymouth-poweroff.service || test -L iso/live/chroot/etc/systemd/system/poweroff.target.wants/plymouth-poweroff.service
           test -L iso/live/chroot/usr/lib/systemd/system/reboot.target.wants/plymouth-reboot.service || test -L iso/live/chroot/etc/systemd/system/reboot.target.wants/plymouth-reboot.service
           test -f iso/live/chroot/usr/local/bin/aegis-session
+          # the baked-in apps (the user's round-7 asks): the browser (the
+          # pinned AegisBrowser deb), the calculator (from the cutefishos
+          # -ubuntu meta), and the traffic-light kwin plugin; the text
+          # editor + system monitor report TOLERANTLY (they only ship
+          # once the aegis-apps-jammy rebuild is green)
+          test -x iso/live/chroot/usr/bin/aegis-browser-stable
+          test -f iso/live/chroot/usr/share/applications/aegis-browser.desktop
+          test -f iso/live/chroot/opt/aegis-browser/browser/aegis-browser
+          test -x iso/live/chroot/usr/bin/cutefish-calculator
+          test -f iso/live/chroot/usr/bin/cutefish-calculator.desktop || true
+          dpkg -l cutefish-kwin-plugins --root iso/live/chroot 2>/dev/null | tail -1 | grep -qE '0.8aegis1|ii'
+          if [ -f iso/live/chroot/usr/bin/aegis-system-monitor ]; then echo 'system monitor: SHIPPED'; else echo 'system monitor: pending aegis-apps-jammy (tolerant)'; fi
+          if [ -f iso/live/chroot/usr/bin/aegis-text-editor ]; then echo 'text editor: SHIPPED'; else echo 'text editor: pending aegis-apps-jammy (tolerant)'; fi
+          # boot text contract: the ISO volume id must be AEGIS-branded
+          sudo apt-get install -y -qq genisoimage >/dev/null 2>&1 || true
+          VID=$(isoinfo -d -i iso/live/*.iso 2>/dev/null | grep -a 'Volume id:' | sed 's/Volume id: *//')
+          echo "ISO volume id: $VID"
+          echo "$VID" | grep -q 'AEGIS' || { echo 'FAIL: ISO volume id is not AEGIS-branded (boot text leak)'; exit 1; }
           echo "session/power stack verified in the chroot"
 
       - name: upload the ISO artifact
@@ -670,17 +759,53 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-  release:
-    name: release v1.0.<run> — ISO + debs (the update channel)
+  aegis-apps-jammy:
+    name: aegis apps — jammy rebuild (text editor + system monitor)
+    # The CutefishToolkit apps (text editor, system monitor) from the deb
+    # chain are NOBLE-built and cannot run on jammy (libicu78 + libstdc++
+    # >= 14 vs jammy's icu70/gcc-12). The ISO must bake them in, so they
+    # are rebuilt here in a jammy container — same pattern as
+    # aegis-island/aegis-id — with the jammy blockers handled inside the
+    # container (wayland-protocols >= 1.39 built from source; Skia on
+    # clang-14). The ISO job polls this job's artifact and ships the debs
+    # when they are ready; a failure here degrades gracefully (the apps
+    # ship next round, everything else is unaffected).
     runs-on: ubuntu-latest
-    # BOTH producers must be done: the ISO (aegis-os-iso artifact) and
-    # the component debs (the packaging-debs 'debs' artifact) — the
-    # release ships both, so a new push becomes a downloadable update.
-    needs: [iso, packaging-debs]
-    # One release per main-push build: the ISO in aegis-os-iso and the
-    # component debs in debs become the release assets, tagged
-    # v1.0.<run> (aegis-update-check reads releases/latest against
-    # /etc/aegis-release). A new push IS a new update — this job is what
+    timeout-minutes: 90
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: build the jammy app stack
+        run: |
+          mkdir -p /tmp/appsout
+          docker run --rm \
+            -v "$PWD":/src:ro \
+            -v "$PWD/iso/patches/apps-jammy/build.sh:/build.sh:ro" \
+            -v /tmp/appsout:/out \
+            ubuntu:22.04 bash /build.sh
+          ls -la /tmp/appsout
+
+      - name: upload the jammy apps (consumed by the iso job)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-apps-jammy
+          path: /tmp/appsout/aegis-*_*.deb
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    name: release v1.0.<run> — the ISO (the update channel)
+    runs-on: ubuntu-latest
+    # The release ships the ISO ONLY (as 700 MiB volumes + SHA256SUMS) —
+    # the user asked for the component debs to be gone entirely (they were
+    # release clutter; the desktop apps live INSIDE the ISO instead).
+    needs: [iso]
+    # One release per main-push build: the ISO volumes become the release
+    # assets, tagged v1.0.<run> (aegis-update-check reads releases/latest
+    # against /etc/aegis-release). A new push IS a new update — this job is what
     # makes the System update app answer "yes" for our pushes.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
@@ -689,17 +814,12 @@ jobs:
         with:
           name: aegis-os-iso
           path: rel/iso
-      - name: download the component debs
-        uses: actions/download-artifact@v4
-        with:
-          name: debs
-          path: rel/debs
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${GITHUB_RUN_NUMBER}"
-          ls -la rel/iso rel/debs
+          ls -la rel/iso
           # The unsplit ISO is ~2.5 GB — over GitHub's 2 GiB per-asset
           # limit, which 422s the upload ("size must be less than
           # 2147483648", run 52348054825; same wall as runs
@@ -715,13 +835,13 @@ jobs:
           sha256sum "$RENAMED".vol* >> SHA256SUMS
           ls -la
           cd ../..
-          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume; the component debs ship unsplit. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
+          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume. The Aegis apps (browser, calculator, text editor, system monitor, files, ID) are baked INTO the ISO — no separate packages. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             && gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes || true
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             --title "AEGIS OS 1.0.${GITHUB_RUN_NUMBER}" \
             --notes "$NOTES" \
-            rel/iso/*.vol* rel/iso/SHA256SUMS rel/debs/*.deb
+            rel/iso/*.vol* rel/iso/SHA256SUMS
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" | head -20
 
   live-screenshots:

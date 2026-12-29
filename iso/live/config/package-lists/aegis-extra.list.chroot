@@ -20,3 +20,8 @@ libqt5svg5
 libnotify-bin
 python3-dbus
 curl
+# the users-management contract (user: "login system users management
+# everything should work perfectly"): the settings Users module talks to
+# org.freedesktop.Accounts — accountsservice is its daemon, and without
+# it the page lists no users and CreateUser does nothing
+accountsservice
