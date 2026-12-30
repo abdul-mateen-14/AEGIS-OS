@@ -163,14 +163,23 @@ clang --version | head -1
 # structured bindings' (P1091, clang 16+) — run 227 event_loop.cpp:325.
 # Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
 # REQUIRED, independent of this env).
-(cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
   { echo "CutefishToolkit CMake export MISSING"; exit 1; }
 
+# -D_GNU_SOURCE: glibc guards P_PIDFD with __USE_GNU and the toolkit
+# never defines it (run 231 process.cpp:177 'P_PIDFD not declared',
+# strict -std=c++20) — a compile flag, not a source change
 # ── the apps, against the jammy toolkit
-(cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
-(cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out
 cp -v iso/packaging/aegis-icons_*.deb /out/
