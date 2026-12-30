@@ -38,8 +38,13 @@ apt-get update -qq
 apt-get install -y -qq ca-certificates >/dev/null
 echo 'deb [trusted=yes] https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu jammy main' \
   > /etc/apt/sources.list.d/toolchain.list
+# clang-16 for Skia: with libstdc++-13-dev installed, clang-14 chokes on
+# the newer <chrono> headers (run 230: hh_mm_ss consteval under clang-14);
+# clang >= 16 parses libstdc++-13 fine (apt.llvm.org, trusted, http)
+echo 'deb [trusted=yes] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-16 main' \
+  > /etc/apt/sources.list.d/llvm.list
 apt-get update -qq
-apt-get install -y -qq build-essential cmake ninja-build clang pkg-config \
+apt-get install -y -qq build-essential cmake ninja-build clang pkg-config clang-16 \
     gcc-13 g++-13 libstdc++-13-dev \
     git python3 file dpkg-dev debhelper \
     qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
@@ -146,6 +151,12 @@ sed -i 's|^\t\$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh|\ttrue|' 
 grep -aq '^	true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
   { echo 'RULES NEUTRALIZE FAILED'; exit 1; }
 echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
+
+# clang-16 leads PATH: Skia.cmake's find_program(clang REQUIRED)
+# must resolve to 16 (clang-14 + libstdc++-13 headers = consteval
+# errors in <chrono>; run 230)
+export PATH="/usr/lib/llvm-16/bin:$PATH"
+clang --version | head -1
 
 # ── aegis-toolkit: compile Skia + the toolkit (the heavy one, clang for C++20)
 # gcc for the toolkit C++ sources: clang-14 rejects 'capture of
