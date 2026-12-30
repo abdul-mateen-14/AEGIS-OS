@@ -758,7 +758,12 @@ jobs:
           test -f iso/live/chroot/opt/aegis-browser/browser/aegis-browser
           test -x iso/live/chroot/usr/bin/cutefish-calculator
           test -f iso/live/chroot/usr/bin/cutefish-calculator.desktop || true
-          dpkg -l cutefish-kwin-plugins --root iso/live/chroot 2>/dev/null | tail -1 | grep -qE '0.8aegis1|ii'
+          # traffic-lights rebuild must be the installed version. Read the
+          # chroot dpkg status directly: 'dpkg -l <pkg> --root <dir>' (run
+          # 234) prints NOTHING — dpkg queries don't take --root after the
+          # action, so the grep hit an empty stream and failed a GOOD build
+          awk '/^Package: cutefish-kwin-plugins$/{p=1} p&&/^Version:/{print $2; exit}' \
+            iso/live/chroot/var/lib/dpkg/status | grep -qx '0.8aegis1'
           if [ -f iso/live/chroot/usr/bin/aegis-system-monitor ]; then echo 'system monitor: SHIPPED'; else echo 'system monitor: pending aegis-apps-jammy (tolerant)'; fi
           if [ -f iso/live/chroot/usr/bin/aegis-text-editor ]; then echo 'text editor: SHIPPED'; else echo 'text editor: pending aegis-apps-jammy (tolerant)'; fi
           # boot text contract: the ISO volume id must be AEGIS-branded

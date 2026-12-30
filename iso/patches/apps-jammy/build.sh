@@ -148,8 +148,12 @@ test -x /work/desktop/toolkit/third_party/skia/bin/gn || \
 # in the /work packaging copy only (the noble deb chain keeps the original)
 sed -i 's|^\t\$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh|\ttrue|' \
   /work/iso/packaging/aegis-toolkit/debian/rules
-grep -aq '^     true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
-  { echo 'RULES NEUTRALIZE FAILED'; exit 1; }
+# verify by ABSENCE — the call must be gone. (The old check grepped for a
+# replacement recipe line containing a literal TAB; run 234: the tab was
+# silently expanded to spaces and the check failed on a correct file.
+# No invisible bytes in assertions.)
+grep -aq 'fetch-skia\.sh' /work/iso/packaging/aegis-toolkit/debian/rules && \
+  { echo 'RULES NEUTRALIZE FAILED (fetch-skia.sh still called)'; exit 1; }
 echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
 
 # clang-16 leads PATH: Skia.cmake's find_program(clang REQUIRED)
