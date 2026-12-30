@@ -524,7 +524,12 @@ jobs:
           curl -fL --retry 3 --silent --show-error -o iso/live/config/packages.chroot/aegis-browser-stable.deb "$URL"
           dpkg-deb -I iso/live/config/packages.chroot/aegis-browser-stable.deb | grep -E "Package|Version|Architecture"
           dpkg-deb -x iso/live/config/packages.chroot/aegis-browser-stable.deb /tmp/brcheck
-          test -e /tmp/brcheck/usr/bin/aegis-browser-stable
+          # /usr/bin/aegis-browser-stable is an ABSOLUTE symlink to
+          # /opt/... — test -e/-x on the HOST would resolve it against
+          # the runner root and fail (run 222); check the LINK plus the
+          # real payload under /opt inside the extracted tree
+          test -L /tmp/brcheck/usr/bin/aegis-browser-stable
+          test -f /tmp/brcheck/opt/aegis-browser/browser/aegis-browser
           test -f /tmp/brcheck/usr/share/applications/aegis-browser.desktop
           echo "aegis-browser deb staged ($(du -h iso/live/config/packages.chroot/aegis-browser-stable.deb | cut -f1))"
 
@@ -736,7 +741,7 @@ jobs:
           # -ubuntu meta), and the traffic-light kwin plugin; the text
           # editor + system monitor report TOLERANTLY (they only ship
           # once the aegis-apps-jammy rebuild is green)
-          test -x iso/live/chroot/usr/bin/aegis-browser-stable
+          test -L iso/live/chroot/usr/bin/aegis-browser-stable
           test -f iso/live/chroot/usr/share/applications/aegis-browser.desktop
           test -f iso/live/chroot/opt/aegis-browser/browser/aegis-browser
           test -x iso/live/chroot/usr/bin/cutefish-calculator

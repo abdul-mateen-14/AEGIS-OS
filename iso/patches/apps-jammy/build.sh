@@ -45,7 +45,7 @@ clang --version | head -1
 # ── libjxl from source (jammy ships NO libjxl-dev; the toolkit
 # REQUIREDs libjxl + libjxl_threads via pkg-config). The v0.6.1 tag is
 # the jammy-era release; system brotli, bundled highway.
-git clone --quiet --depth 1 --branch v0.6.1 https://github.com/libjxl/libjxl.git /tmp/jxl
+git clone --quiet --recursive --depth 1 --branch v0.6.1 https://github.com/libjxl/libjxl.git /tmp/jxl
 cmake -S /tmp/jxl -B /tmp/jxl/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
     -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SHELL=OFF \
