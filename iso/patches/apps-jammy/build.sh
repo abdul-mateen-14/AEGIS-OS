@@ -62,6 +62,22 @@ meson setup /tmp/wp/build /tmp/wp -Dtests=false >/dev/null
 ninja -C /tmp/wp/build install >/dev/null
 WPREV=$(pkg-config --modversion wayland-protocols)
 echo "wayland-protocols $WPREV (jammy ships 1.25 — this is the fresh build)"
+
+# ── dpkg shims: the toolkit's debian/control Build-Depends names
+# libjxl-dev + wayland-protocols, and dpkg-checkbuilddeps consults the
+# dpkg database — which knows nothing of cmake/meson source installs
+# (run 223: "Unmet build dependencies: libjxl-dev wayland-protocols").
+# Register both as equivs shims carrying the REAL built versions.
+apt-get install -y -qq equivs >/dev/null
+mkshim() {
+  name=$1; ver=$2
+  printf 'Section: libs\nPriority: optional\nPackage: %s\nVersion: %s\nArchitecture: all\nDescription: dpkg shim — %s is installed from source by the apps-jammy build\n' "$name" "$ver" "$name" > "/tmp/$name.ctl"
+  (cd /tmp && equivs-build "$name.ctl" >/dev/null && dpkg -i "${name}_${ver}_all.deb" >/dev/null)
+}
+mkshim libjxl-dev "$(pkg-config --modversion libjxl)"
+mkshim wayland-protocols "$WPREV"
+dpkg -l | grep -aE "libjxl-dev|wayland-protocols" | awk '{print "shim:", $2, $3}'
+
 # dpkg-buildpackage writes into the tree (build dirs, the deb lands one
 # level above the packaging dir) — /src is mounted read-only, so build
 # from a writable copy that keeps the repo layout (debian/rules reaches
