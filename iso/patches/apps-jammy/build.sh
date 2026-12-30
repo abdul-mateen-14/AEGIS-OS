@@ -164,7 +164,7 @@ clang --version | head -1
 # Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
 # REQUIRED, independent of this env).
 (cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
      dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
@@ -172,13 +172,15 @@ test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolk
 
 # -D_GNU_SOURCE: glibc guards P_PIDFD with __USE_GNU and the toolkit
 # never defines it (run 231 process.cpp:177 'P_PIDFD not declared',
-# strict -std=c++20) — a compile flag, not a source change
+# strict -std=c++20) AND glibc 2.35 (jammy) predates P_PIDFD entirely
+# (added in 2.36; run 232 still failed WITH _GNU_SOURCE) — define the
+# kernel constant directly (idtype_t: P_ALL=0 P_PID=1 P_PGID=2 P_PIDFD=3)
 # ── the apps, against the jammy toolkit
 (cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
      dpkg-buildpackage -us -uc -b)
 (cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
      dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out
