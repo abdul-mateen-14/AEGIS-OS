@@ -36,9 +36,9 @@ apt-get install -y -qq build-essential cmake ninja-build clang pkg-config \
     libegl-dev libgles-dev libwayland-dev libxkbcommon-dev libsystemd-dev \
     libpng-dev libjpeg-dev liblcms2-dev libopenjp2-7-dev libabsl-dev \
     libzip-dev libwebp-dev libtiff-dev libheif-dev \
-    zlib1g-dev libexpat1-dev libarchive-dev liblzma-dev libmtp-dev \
-    libssh-dev libsmbclient-dev libudev-dev libbz2-dev libdrm-dev \
-    libgbm-dev libfuse3-dev libbrotli-dev meson >/dev/null
+    zlib1g-dev libexpat1-dev libffi-dev libarchive-dev liblzma-dev \
+    libmtp-dev libssh-dev libsmbclient-dev libudev-dev libbz2-dev \
+    libdrm-dev libgbm-dev libfuse3-dev libbrotli-dev meson >/dev/null
 
 clang --version | head -1
 
@@ -55,6 +55,13 @@ cmake --build /tmp/jxl/build -j"$(nproc)"
 cmake --install /tmp/jxl/build >/dev/null
 export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig:${PKG_CONFIG_PATH:-}"
 echo "libjxl $(pkg-config --modversion libjxl) built from source"
+
+# ── libwayland >= 1.23 (jammy ships 1.20; the toolkit REQUIREDs
+# wayland-client >= 1.23 — run 224 died at CMakeLists.txt:24)
+git clone --quiet --depth 1 --branch 1.23 https://gitlab.freedesktop.org/wayland/wayland.git /tmp/wl
+meson setup /tmp/wl/build /tmp/wl -Ddocumentation=false -Ddtd_validation=false >/dev/null
+ninja -C /tmp/wl/build install >/dev/null
+echo "wayland-client $(pkg-config --modversion wayland-client) (fresh build)"
 
 # ── wayland-protocols ≥ 1.39 (the toolkit REQUIREDs it; jammy has 1.25)
 git clone --quiet --depth 1 https://gitlab.freedesktop.org/wayland/wayland-protocols.git /tmp/wp
