@@ -136,14 +136,18 @@ grep -aq '^	true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
 echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
 
 # ── aegis-toolkit: compile Skia + the toolkit (the heavy one, clang for C++20)
-(cd iso/packaging/aegis-toolkit && CC=clang CXX=clang++ dpkg-buildpackage -us -uc -b)
+# gcc for the toolkit C++ sources: clang-14 rejects 'capture of
+# structured bindings' (P1091, clang 16+) — run 227 event_loop.cpp:325.
+# Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
+# REQUIRED, independent of this env).
+(cd iso/packaging/aegis-toolkit && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
   { echo "CutefishToolkit CMake export MISSING"; exit 1; }
 
 # ── the apps, against the jammy toolkit
-(cd iso/packaging/aegis-text-editor && CC=clang CXX=clang++ dpkg-buildpackage -us -uc -b)
-(cd iso/packaging/aegis-system-monitor && CC=clang CXX=clang++ dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-text-editor && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-system-monitor && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out
 cp -v iso/packaging/aegis-icons_*.deb /out/
