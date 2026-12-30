@@ -114,6 +114,26 @@ dpkg -l | grep -aE "libjxl-dev|wayland-protocols" | awk '{print "shim:", $2, $3}
 cp -a /src /work
 cd /work
 
+# ── shlibdeps overrides for the /usr/local source builds. The wayland
+# 1.23 libs installed above live in /usr/local — dpkg-shlibdeps finds no
+# dpkg dependency information for them (run 238: 'no dependency
+# information found for /usr/local/lib/x86_64-linux-gnu/libwayland-egl.so.1',
+# used by libcutefish-toolkit.so.1.0). debian/shlibs.local is the
+# package-local override dpkg-shlibdeps reads; map the three wayland
+# libs to jammy's archive packages WITHOUT a version constraint —
+# libwayland-egl's ABI is frozen (wl_egl_window_* unchanged since 2012),
+# jammy's 1.20 satisfies the ELF dependency, and the version-less Depends
+# installs on both jammy and noble. /work only: the noble chain links the
+# archive libs and keeps the original tree. libjxl needs no entry (the
+# toolkit dlopens it — jxl_library.cpp — and never links it).
+for d in aegis-toolkit aegis-text-editor aegis-system-monitor; do
+  cat > /work/iso/packaging/$d/debian/shlibs.local <<'EOF'
+libwayland-client 0 libwayland-client0
+libwayland-cursor 0 libwayland-cursor0
+libwayland-egl 1 libwayland-egl1
+EOF
+done
+
 # ── aegis-icons (arch:all data package — the apps Depends on it)
 (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-icons_*.deb
