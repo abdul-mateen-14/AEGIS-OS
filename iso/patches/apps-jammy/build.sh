@@ -96,7 +96,32 @@ cd /work
 (cd iso/packaging/aegis-icons && dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-icons_*.deb
 
-# ── aegis-toolkit: fetch Skia + compile (the heavy one, clang for C++20)
+# ── Skia, fetched deterministically BEFORE dpkg-buildpackage. The
+# rules' fetch-skia.sh is --quiet and runs the googlesource
+# --filter=blob:none dance (run 225 landed with no BUILD.gn — "Skia is
+# missing" at Skia.cmake:7). GitHub mirrors skia and serves fetch-by-SHA,
+# so: minimal init + depth-1 fetch of the pinned revision + full
+# checkout; the rules' script then sees HEAD == pin and no-ops.
+SKIA_REV=ea1e651d7a105f5ca327dfd65d28957957279e2e
+if [ ! -f /work/desktop/toolkit/third_party/skia/BUILD.gn ]; then
+  rm -rf /work/desktop/toolkit/third_party/skia
+  git init -q /work/desktop/toolkit/third_party/skia
+  git -C /work/desktop/toolkit/third_party/skia remote add origin \
+    https://github.com/google/skia.git
+  git -C /work/desktop/toolkit/third_party/skia fetch -q --depth 1 origin "$SKIA_REV"
+  git -C /work/desktop/toolkit/third_party/skia checkout -q --detach FETCH_HEAD
+fi
+# the rules' fetch-skia.sh runs a cone sparse-checkout afterwards; if the
+# container's git drops root files (BUILD.gn) from it, restore the tree
+test -f /work/desktop/toolkit/third_party/skia/BUILD.gn || {
+  git -C /work/desktop/toolkit/third_party/skia sparse-checkout disable
+  git -C /work/desktop/toolkit/third_party/skia checkout -q --detach "$SKIA_REV"
+}
+test -f /work/desktop/toolkit/third_party/skia/BUILD.gn \
+  || { echo 'SKIA FETCH FAILED (no BUILD.gn)'; exit 1; }
+echo "skia pinned at ${SKIA_REV[0:12]:-$SKIA_REV}, BUILD.gn present"
+
+# ── aegis-toolkit: compile Skia + the toolkit (the heavy one, clang for C++20)
 (cd iso/packaging/aegis-toolkit && CC=clang CXX=clang++ dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
