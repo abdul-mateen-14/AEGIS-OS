@@ -148,7 +148,7 @@ test -x /work/desktop/toolkit/third_party/skia/bin/gn || \
 # in the /work packaging copy only (the noble deb chain keeps the original)
 sed -i 's|^\t\$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh|\ttrue|' \
   /work/iso/packaging/aegis-toolkit/debian/rules
-grep -aq '^	true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
+grep -aq '^     true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
   { echo 'RULES NEUTRALIZE FAILED'; exit 1; }
 echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
 
@@ -164,7 +164,7 @@ clang --version | head -1
 # Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
 # REQUIRED, independent of this env).
 (cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
      dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
@@ -174,13 +174,16 @@ test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolk
 # never defines it (run 231 process.cpp:177 'P_PIDFD not declared',
 # strict -std=c++20) AND glibc 2.35 (jammy) predates P_PIDFD entirely
 # (added in 2.36; run 232 still failed WITH _GNU_SOURCE) — define the
-# kernel constant directly (idtype_t: P_ALL=0 P_PID=1 P_PGID=2 P_PIDFD=3)
+# kernel constant directly (idtype_t: P_ALL=0 P_PID=1 P_PGID=2 P_PIDFD=3).
+# run 233: a bare -DP_PIDFD=3 expands to an int and C++ refuses the
+# implicit int→enum conversion at waitid() ('invalid conversion from
+# int to idtype_t') — cast it, C-style, valid in both C and C++
 # ── the apps, against the jammy toolkit
 (cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
      dpkg-buildpackage -us -uc -b)
 (cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
      dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out

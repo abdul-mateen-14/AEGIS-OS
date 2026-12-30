@@ -521,9 +521,21 @@ jobs:
         run: |
           mkdir -p iso/live/config/packages.chroot
           URL="https://github.com/abdul-mateen-14/AEGIS-BROWSER/releases/download/linux-156.0.8078.79-r89/AegisBrowser_156.0.8078.79_linux_x64_r89.deb"
-          curl -fL --retry 3 --silent --show-error -o iso/live/config/packages.chroot/aegis-browser-stable.deb "$URL"
-          dpkg-deb -I iso/live/config/packages.chroot/aegis-browser-stable.deb | grep -E "Package|Version|Architecture"
-          dpkg-deb -x iso/live/config/packages.chroot/aegis-browser-stable.deb /tmp/brcheck
+          # live-build only installs local debs matching *_${arch}.deb /
+          # *_all.deb (lb_chroot_local-packages globs feed BOTH the copy to
+          # chroot/root/packages and the Packages index) — a bare name like
+          # 'aegis-browser-stable.deb' is silently skipped (run 233: staged,
+          # indexed nowhere, 'Selecting ... aegis-browser-stable' absent,
+          # chroot test -L failed). Name it from the deb's own control
+          # fields (Debian versions cannot contain '_', so the filename is
+          # well-formed by construction).
+          curl -fL --retry 3 --silent --show-error -o /tmp/aegis-browser.deb "$URL"
+          BR_VER="$(dpkg-deb -f /tmp/aegis-browser.deb Version)"
+          BR_ARCH="$(dpkg-deb -f /tmp/aegis-browser.deb Architecture)"
+          DEB="iso/live/config/packages.chroot/aegis-browser-stable_${BR_VER}_${BR_ARCH}.deb"
+          mv /tmp/aegis-browser.deb "$DEB"
+          dpkg-deb -I "$DEB" | grep -E "Package|Version|Architecture"
+          dpkg-deb -x "$DEB" /tmp/brcheck
           # /usr/bin/aegis-browser-stable is an ABSOLUTE symlink to
           # /opt/... — test -e/-x on the HOST would resolve it against
           # the runner root and fail (run 222); check the LINK plus the
@@ -531,7 +543,7 @@ jobs:
           test -L /tmp/brcheck/usr/bin/aegis-browser-stable
           test -f /tmp/brcheck/opt/aegis-browser/browser/aegis-browser
           test -f /tmp/brcheck/usr/share/applications/aegis-browser.desktop
-          echo "aegis-browser deb staged ($(du -h iso/live/config/packages.chroot/aegis-browser-stable.deb | cut -f1))"
+          echo "aegis-browser deb staged as $(basename "$DEB") ($(du -h "$DEB" | cut -f1))"
 
       - name: rebuild cutefish-kwin-plugins with macOS traffic lights
         # The window buttons (minimize/maximize/close) must be macOS
