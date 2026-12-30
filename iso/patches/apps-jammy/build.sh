@@ -119,7 +119,21 @@ test -f /work/desktop/toolkit/third_party/skia/BUILD.gn || {
 }
 test -f /work/desktop/toolkit/third_party/skia/BUILD.gn \
   || { echo 'SKIA FETCH FAILED (no BUILD.gn)'; exit 1; }
-echo "skia pinned at ${SKIA_REV[0:12]:-$SKIA_REV}, BUILD.gn present"
+# GN binary (the rules' script would have fetched it; we neutralize that
+# call below, so fetch it here — bin/fetch-gn pulls the prebuilt gn)
+[[ -x /work/desktop/toolkit/third_party/skia/bin/gn ]] || \
+  (cd /work/desktop/toolkit/third_party/skia && python3 bin/fetch-gn)
+test -x /work/desktop/toolkit/third_party/skia/bin/gn || \
+  { echo 'GN BINARY MISSING'; exit 1; }
+# the rules' fetch-skia.sh cone sparse-checkout DROPS root files on the
+# container's git 2.34 (run 226: BUILD.gn present after our fetch, gone
+# at cmake) — the fetch above is complete, so neutralize the script call
+# in the /work packaging copy only (the noble deb chain keeps the original)
+sed -i 's|^\t\$(CURDIR)/../../../desktop/toolkit/scripts/fetch-skia.sh|\ttrue|' \
+  /work/iso/packaging/aegis-toolkit/debian/rules
+grep -aq '^	true$' /work/iso/packaging/aegis-toolkit/debian/rules || \
+  { echo 'RULES NEUTRALIZE FAILED'; exit 1; }
+echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
 
 # ── aegis-toolkit: compile Skia + the toolkit (the heavy one, clang for C++20)
 (cd iso/packaging/aegis-toolkit && CC=clang CXX=clang++ dpkg-buildpackage -us -uc -b)
