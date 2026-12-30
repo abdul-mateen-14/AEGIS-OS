@@ -31,6 +31,11 @@ fi
 # (run 228: geometry.cpp:6 'format: No such file or directory') and
 # clang-14 cannot capture structured bindings (run 227). gcc-13 from the
 # toolchain PPA covers both; Skia's GN sub-build keeps clang.
+# NOTE: the container ships NO ca-certificates — the first apt-get update
+# runs over the HTTP archive only, we install the certs, and only then
+# add the HTTPS PPA (run 229: 'No system certificates available')
+apt-get update -qq
+apt-get install -y -qq ca-certificates >/dev/null
 echo 'deb [trusted=yes] https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu jammy main' \
   > /etc/apt/sources.list.d/toolchain.list
 apt-get update -qq
