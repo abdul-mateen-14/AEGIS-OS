@@ -60,9 +60,14 @@ apt-get install -y -qq build-essential cmake ninja-build clang pkg-config clang-
 clang --version | head -1
 
 # ── libjxl from source (jammy ships NO libjxl-dev; the toolkit
-# REQUIREDs libjxl + libjxl_threads via pkg-config). The v0.6.1 tag is
-# the jammy-era release; system brotli, bundled highway.
-git clone --quiet --recursive --depth 1 --branch v0.6.1 https://github.com/libjxl/libjxl.git /tmp/jxl
+# REQUIREDs libjxl + libjxl_threads via pkg-config). The toolkit's
+# jxl_library.cpp declares the MODERN API (JxlDecoderGetICCProfileSize
+# with 3 args, GetColorAsICCProfile with 4 — the format param was
+# removed in 0.7): noble's 0.10.2 matches, v0.6.1's headers still carry
+# the format param and the extern "C" declarations CONFLICT (run 237:
+# 'conflicting declaration of C function ... JxlColorProfileTarget').
+# v0.10.2 = the noble-matching release; system brotli, bundled highway.
+git clone --quiet --recursive --depth 1 --branch v0.10.2 https://github.com/libjxl/libjxl.git /tmp/jxl
 cmake -S /tmp/jxl -B /tmp/jxl/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_TESTING=OFF -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
     -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SHELL=OFF \
