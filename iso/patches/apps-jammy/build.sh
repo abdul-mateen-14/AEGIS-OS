@@ -27,8 +27,15 @@ else
   echo 'deb http://archive.ubuntu.com/ubuntu jammy main restricted universe multiverse' \
     > /etc/apt/sources.list.d/jammy-full.list
 fi
+# the toolkit uses <format> (libstdc++ 13+) — jammy's gcc-11 lacks it
+# (run 228: geometry.cpp:6 'format: No such file or directory') and
+# clang-14 cannot capture structured bindings (run 227). gcc-13 from the
+# toolchain PPA covers both; Skia's GN sub-build keeps clang.
+echo 'deb [trusted=yes] https://ppa.launchpadcontent.net/ubuntu-toolchain-r/test/ubuntu jammy main' \
+  > /etc/apt/sources.list.d/toolchain.list
 apt-get update -qq
 apt-get install -y -qq build-essential cmake ninja-build clang pkg-config \
+    gcc-13 g++-13 libstdc++-13-dev \
     git python3 file dpkg-dev debhelper \
     qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
     qt6-declarative-private-dev \
@@ -140,14 +147,14 @@ echo "skia pinned at $SKIA_REV, BUILD.gn + gn present"
 # structured bindings' (P1091, clang 16+) — run 227 event_loop.cpp:325.
 # Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
 # REQUIRED, independent of this env).
-(cd iso/packaging/aegis-toolkit && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
   { echo "CutefishToolkit CMake export MISSING"; exit 1; }
 
 # ── the apps, against the jammy toolkit
-(cd iso/packaging/aegis-text-editor && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
-(cd iso/packaging/aegis-system-monitor && CC=gcc CXX=g++ dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
+(cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out
 cp -v iso/packaging/aegis-icons_*.deb /out/
