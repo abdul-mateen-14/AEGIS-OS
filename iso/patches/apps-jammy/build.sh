@@ -167,27 +167,50 @@ clang --version | head -1
 # structured bindings' (P1091, clang 16+) — run 227 event_loop.cpp:325.
 # Skia's own GN sub-build keeps clang (Skia.cmake find_program clang
 # REQUIRED, independent of this env).
+
+# jammy glibc 2.35 predates P_PIDFD (added in 2.36; runs 231/232 — flag
+# -D games can't help). run 233: a bare -DP_PIDFD=3 expands to an int and
+# C++ refuses the implicit int→enum conversion at waitid(). run 235: a
+# -DP_PIDFD=(idtype_t)3 flag dies in the CMake compiler check because
+# cmake joins CFLAGS into a command string run by /bin/sh and a bare '('
+# is a shell control character ('Syntax error: "(" unexpected'). Flags are
+# a dead end — patch the /work copy of process.cpp with a glibc-version
+# guarded fallback instead (kernel ABI value 3, inert on noble 2.39).
+# /work only: the noble deb chain builds the pristine /src tree.
+python3 - <<'PYEOF'
+p = '/work/desktop/toolkit/src/base/process.cpp'
+s = open(p).read()
+if 'AEGIS-JAMMY-PIDFD' not in s:
+    guard = '''
+// AEGIS-JAMMY-PIDFD: glibc < 2.36 predates P_PIDFD (kernel ABI value 3);
+// idtype_t's third enumerator. Version-guarded, inert on noble (2.39+).
+#include <features.h>
+#if defined(__GLIBC__) && (__GLIBC__ < 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 36))
+static constexpr idtype_t P_PIDFD = static_cast<idtype_t>(3);
+#endif
+'''
+    lines = s.split('\n')
+    idx = [i for i, l in enumerate(lines) if l.startswith('#include')]
+    lines.insert(idx[-1] + 1, guard.rstrip('\n'))
+    open(p, 'w').write('\n'.join(lines))
+print('pidfd fallback patched into /work process.cpp')
+PYEOF
+grep -q 'AEGIS-JAMMY-PIDFD' /work/desktop/toolkit/src/base/process.cpp || \
+  { echo 'PIDFD PATCH FAILED'; exit 1; }
+
 (cd iso/packaging/aegis-toolkit && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
      dpkg-buildpackage -us -uc -b)
 dpkg -i iso/packaging/aegis-toolkit_*.deb
 test -d /usr/lib/*/cmake/CutefishToolkit || test -d /usr/lib/cmake/CutefishToolkit || \
   { echo "CutefishToolkit CMake export MISSING"; exit 1; }
 
-# -D_GNU_SOURCE: glibc guards P_PIDFD with __USE_GNU and the toolkit
-# never defines it (run 231 process.cpp:177 'P_PIDFD not declared',
-# strict -std=c++20) AND glibc 2.35 (jammy) predates P_PIDFD entirely
-# (added in 2.36; run 232 still failed WITH _GNU_SOURCE) — define the
-# kernel constant directly (idtype_t: P_ALL=0 P_PID=1 P_PGID=2 P_PIDFD=3).
-# run 233: a bare -DP_PIDFD=3 expands to an int and C++ refuses the
-# implicit int→enum conversion at waitid() ('invalid conversion from
-# int to idtype_t') — cast it, C-style, valid in both C and C++
 # ── the apps, against the jammy toolkit
 (cd iso/packaging/aegis-text-editor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
      dpkg-buildpackage -us -uc -b)
 (cd iso/packaging/aegis-system-monitor && CC=gcc-13 CXX=g++-13 \
-     CFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' CXXFLAGS='-D_GNU_SOURCE -DP_PIDFD=(idtype_t)3 -O2' \
+     CFLAGS='-D_GNU_SOURCE -O2' CXXFLAGS='-D_GNU_SOURCE -O2' \
      dpkg-buildpackage -us -uc -b)
 
 mkdir -p /out
