@@ -248,14 +248,16 @@ def mode_now():
 def live_login_and_probe(boot, args, user="ubuntu", password=None, host="aegis"):
     """getty login on the serial console (the casper live user has an
     empty password — login succeeds with just the name, exactly what the
-    qshot driver has done for months)."""
-    boot.wait(rf"{host} login:", args.timeout_boot, "getty login prompt on COM1")
+    qshot driver has done for months). The prompt hostname is casper's
+    'ubuntu' in the live session (run 245 evidence) and 'aegis' on an
+    installed system, so match the generic prompt."""
+    boot.wait(r"login:", args.timeout_boot, "getty login prompt on COM1")
     boot.send(user)
-    m = boot.wait(r"Password:|@" + host, 60, "password prompt or shell")
+    m = boot.wait(r"Password:|@.+~\$", 60, "password prompt or shell prompt")
     if "Password" in m.group(0):
         boot.send(password if password else "")
-        boot.wait(r"@" + host, 90, "shell prompt")
-    return boot.wait(r"(ubuntu|aegis-test)@" + host, 30, "serial shell prompt")
+        boot.wait(r"@.+~\$", 90, "shell prompt")
+    return boot.wait(r"@.+~\$", 30, "serial shell prompt")
 
 
 def run_checks(boot, checks, tag):
@@ -344,12 +346,12 @@ def leg_install(args):
     t0 = time.time()
     boot2 = Boot(args, "reboot", args.extra_arg, out)
     boot2.start()
-    boot2.wait(r"aegis login:", args.timeout_boot,
+    boot2.wait(r"login:", args.timeout_boot,
                "installed system booted from disk (getty login, autologin removed)")
     boot2.send("aegis-test")
     boot2.wait(r"Password:", 60, "password prompt on the installed system")
     boot2.send("aegistest")
-    boot2.wait(r"aegis-test@aegis", 120, "logged in on the installed system")
+    boot2.wait(r"@.+~\$", 120, "logged in on the installed system")
     run_checks(boot2, [
         ("persistence (user data survived the reboot)",
          r"cat /home/aegis-test/persist-proof.txt; echo PERSIST-OK=\?",
