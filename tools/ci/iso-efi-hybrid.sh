@@ -82,6 +82,16 @@ else
     chroot_cmd() { sudo chroot "$CHROOT" "$@"; }
 fi
 
+# the live-build outputs (binary/ tree, chroot/) are root-owned: every
+# host-side write into them needs sudo when this script runs as the CI
+# user. The workflow runs the whole script under sudo anyway (run 241:
+# 'mkdir: Permission denied' in the root-owned tree) — SUDO keeps both
+# invocation styles working.
+SUDO=""
+if [ "$LOCAL_MODE" = 0 ] && [ "$(id -u)" != "0" ]; then
+    SUDO=sudo
+fi
+
 log() { echo "[iso-efi-hybrid] $*"; }
 die() { echo "[iso-efi-hybrid] FATAL: $*" >&2; exit 1; }
 
@@ -175,12 +185,13 @@ menuentry \"AEGIS OS (failsafe)\" --class aegis --class os {
 
 # ---------------------------------------------------------------- workdir
 rm -rf "$WORK"
-mkdir -p "$WORK" "$WORK/standalone/boot/grub" "$TREE/boot/grub/i386-pc"
+$SUDO mkdir -p "$WORK" "$WORK/standalone/boot/grub"
+$SUDO mkdir -p "$TREE/boot/grub/i386-pc"
 
 # legacy syslinux path: never let vesamenu wait forever even if this ISO
 # is ever rebuilt without grub (the timeout-0 regression insurance)
 if [ -f "$TREE/isolinux/isolinux.cfg" ]; then
-    sed -i -E 's/^([[:space:]]*timeout[[:space:]]+)0([[:space:]]*)$/\11\2/I' \
+    $SUDO sed -i -E 's/^([[:space:]]*timeout[[:space:]]+)0([[:space:]]*)$/\11\2/I' \
         "$TREE/isolinux/isolinux.cfg" || true
     grep -E '^timeout' "$TREE/isolinux/isolinux.cfg" | head -1 || true
 fi
@@ -217,7 +228,7 @@ chroot_cmd grub-mkimage \
     -c "$EARLY_CFG" \
     biosdisk iso9660 search search_fs_file search_label normal configfile
 test -s "$WORK/eltorito.img" || die "grub-mkimage produced no eltorito.img"
-cp "$WORK/eltorito.img" "$TREE/boot/grub/i386-pc/eltorito.img"
+$SUDO cp "$WORK/eltorito.img" "$TREE/boot/grub/i386-pc/eltorito.img"
 
 # the full BIOS module set next to grub.cfg — normal.mod loads the rest
 # of the menu's needs (linux, serial, echo, ...) from here at runtime
@@ -230,7 +241,7 @@ test -f "$TREE/boot/grub/i386-pc/normal.mod" || die "i386-pc modules missing in 
 test -f "$TREE/boot/grub/i386-pc/linux.mod" || die "i386-pc linux.mod missing in tree"
 
 # the shared menu (BIOS path loads it via prefix; UEFI has its own copy)
-printf '%s\n' "$MENU_CFG" > "$TREE/boot/grub/grub.cfg"
+printf '%s\n' "$MENU_CFG" | $SUDO tee "$TREE/boot/grub/grub.cfg" > /dev/null
 
 # ---------------------------------------------------------------- UEFI
 # grub-mkstandalone tars the FILES GIVEN AS ARGUMENTS into the memdisk
@@ -272,9 +283,9 @@ grep -aq "AEGIS OS" "$WORK/bootx64.efi" || die "bootx64.efi lost the embedded me
 # /EFI/boot/bootx64.efi in the tree (mkrescue keeps the duplicate on the
 # ISO 9660 filesystem).
 log "building the ESP (efi.img, 8 MiB FAT16, mtools)"
-mkdir -p "$TREE/EFI/boot"
-cp "$WORK/bootx64.efi" "$TREE/EFI/boot/bootx64.efi"
-cp "$WORK/bootx64.efi" "$TREE/EFI/boot/grubx64.efi"
+$SUDO mkdir -p "$TREE/EFI/boot"
+$SUDO cp "$WORK/bootx64.efi" "$TREE/EFI/boot/bootx64.efi"
+$SUDO cp "$WORK/bootx64.efi" "$TREE/EFI/boot/grubx64.efi"
 dd if=/dev/zero of="$WORK/efi.img" bs=1M count=8 status=none
 chroot_cmd mformat -t 64 -h 8 -s 32 -L 16 -i "$(chpath "$WORK/efi.img")" ::
 chroot_cmd mmd -i "$(chpath "$WORK/efi.img")" ::/EFI ::/EFI/boot
@@ -282,7 +293,7 @@ chroot_cmd mmd -i "$(chpath "$WORK/efi.img")" ::/EFI ::/EFI/boot
 # tree copy below is the second copy on the ISO 9660 filesystem
 chroot_cmd mcopy -i "$(chpath "$WORK/efi.img")" \
     "$(chpath "$TREE/EFI/boot/bootx64.efi")" ::/EFI/boot/bootx64.efi
-mv "$WORK/efi.img" "$TREE/efi.img"
+$SUDO mv "$WORK/efi.img" "$TREE/efi.img"
 
 # ---------------------------------------------------------------- xorriso
 # HOST tool (assembles from host paths). This is the grub-mkrescue

@@ -695,7 +695,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xorriso
-          bash tools/ci/iso-efi-hybrid.sh
+          sudo bash tools/ci/iso-efi-hybrid.sh
 
       - name: ISO sanity (size + file type + session/power stack)
         run: |
