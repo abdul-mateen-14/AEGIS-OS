@@ -1,0 +1,4 @@
+# syntax=yaml
+---
+type:      "shellprocess"
+interface: "job"

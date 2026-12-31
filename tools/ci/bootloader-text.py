@@ -31,6 +31,13 @@ for p in root.rglob("*"):
     t = t.replace("Ubuntu", "AEGIS OS")
     t = re.sub(r"^set timeout=.*$", "set timeout=1", t, flags=re.M)
     t = re.sub(r"^timeout=.*$", "timeout=1", t, flags=re.M)
+    # the SPACE forms live-build actually writes (both spellings, any
+    # case): isolinux.cfg ships "timeout 0" / "TIMEOUT 0" — a 0 disables
+    # the countdown entirely, so the vesamenu waits for a keypress FOREVER
+    # (released v1.0.235's isolinux.cfg, byte-verified; this is the
+    # VMware-BIOS hang the user hit). Only rewrite a literal 0.
+    t = re.sub(r"^(\s*timeout\s+)0(\s*)$", r"\g<1>1\g<2>", t, flags=re.M | re.I)
+    t = re.sub(r"^(\s*PROMPT\s+)1(\s*)$", r"\g<1>0\g<2>", t, flags=re.M)
     t = re.sub(r"^PROMPT .*$", "PROMPT 0", t, flags=re.M)
     if t != orig:
         p.write_text(t)

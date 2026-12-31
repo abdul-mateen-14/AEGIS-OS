@@ -1,0 +1,24 @@
+componentName: aegis
+
+strings:
+    productName:         "AEGIS OS"
+    shortProductName:    "AEGIS OS"
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       "AEGIS OS 1.0"
+    shortVersionedName:  "AEGIS OS 1.0"
+    bootloaderEntryName: "AEGIS OS"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "logo.png"
+
+style:
+    sidebarBackground:    "#0b0e14"
+    sidebarText:          "#8b93a7"
+    sidebarTextHighlight: "#5ee1c6"
+    sidebarSelect:        "#141926"
+
+slideshow: "show.qml"
+slideshowPostLate: false

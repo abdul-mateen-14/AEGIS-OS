@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install AEGIS OS
+Comment=Erase the target disk and install AEGIS OS permanently
+Exec=/usr/local/bin/aegis-installer-autostart
+Terminal=false
+Categories=System;

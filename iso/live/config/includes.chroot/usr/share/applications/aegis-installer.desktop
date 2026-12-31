@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install AEGIS OS
+GenericName=Disk Installer
+Comment=Erase the target disk and install AEGIS OS permanently
+Exec=sudo -E calamares -b aegis
+Icon=aegis-installer
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

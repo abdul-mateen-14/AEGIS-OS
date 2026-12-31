@@ -1,0 +1,29 @@
+# The AEGIS OS disk installer — a REAL install path (the user: "i want
+# complete os like other ubuntu or linux which after install give complete
+# option which rewrite the disk so restart and power on after sometime
+# don't lose any data"). Calamares comes from the jammy universe archive
+# (3.2.41.1-0ubuntu4, probe-verified against the actual deb binary) and
+# its config lives in config/includes.chroot/etc/calamares (AEGIS-branded
+# settings, modules, branding + the aegis-final shellprocess).
+#
+# The bootloader stack is here for the INSTALLED system: the Calamares
+# bootloader module runs grub-install inside the unpacked target rootfs,
+# which is this same package set — grub-pc-bin covers BIOS installs,
+# grub-efi-amd64-bin + grub-efi-amd64-signed + shim-signed cover UEFI
+# (Secure Boot included), efibootmgr writes the NVRAM entry.
+calamares
+qml-module-qtquick2
+qml-module-qtquick-controls
+qml-module-qtquick-dialogs
+qml-module-qtquick-layouts
+qml-module-qtquick-window2
+qml-module-qt-labs-settings
+qml-module-qt-labs-folderlistmodel
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+dosfstools
+squashfs-tools
+os-prober

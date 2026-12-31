@@ -1,0 +1,47 @@
+#!/bin/sh
+# aegis-installer-autostart — single-instance, live-only launcher for the
+# Calamares installer. Guards, in order:
+#   * the CI screenshot runs (aegis-soft cmdline flag) keep the desktop
+#     clean — the boot-verify job drives the installer headlessly instead
+#   * a live medium must be mounted (casper mounts /cdrom; live-boot uses
+#     /run/live/medium) — on an INSTALLED system this always exits, so the
+#     autostart entry is safe to leave behind even if cleanup missed it
+#   * calamares must exist (it is purged from the installed system)
+#   * the X socket must be up (the session script calls us right after
+#     dbus-run-session starts, Xorg needs a few seconds)
+#   * flock keeps exactly one instance even if several autostart paths
+#     fire (the desktop entry AND the aegis-session script line)
+# Runs as the live user: calamares needs root, and the casper live user
+# has NOPASSWD sudo, so sudo -E keeps DISPLAY/XAUTHORITY/HOME intact.
+set -u
+
+# CI screenshot runs keep the desktop clean
+if grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+    exit 0
+fi
+
+# live medium only
+if [ ! -d /cdrom/casper ] && [ ! -d /run/live/medium/casper ]; then
+    exit 0
+fi
+
+# calamares must exist
+[ -x /usr/bin/calamares ] || exit 0
+
+# wait for the X socket (up to 4 minutes, then give up quietly)
+i=0
+while [ ! -e /tmp/.X11-unix/X0 ] && [ "$i" -lt 240 ]; do
+    sleep 1
+    i=$((i + 1))
+done
+[ -e /tmp/.X11-unix/X0 ] || exit 0
+
+# let the shell settle (panel, wallpaper, dock) before the window pops
+sleep 8
+
+# single instance
+exec 9>/run/aegis-installer.lock
+flock -n 9 || exit 0
+
+export DISPLAY="${DISPLAY:-:0}"
+exec sudo -E calamares -b aegis

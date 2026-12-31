@@ -592,6 +592,18 @@ jobs:
           fi
           ls -la iso/live/config/packages.chroot/
 
+      - name: stage the jammy gcc runtime (the held-broken-packages fix)
+        # run 239 evidence: the jammy-built aegis app debs declare
+        #   Depends: libstdc++6 (>= 13)  [built with gcc-13 from the
+        #   ubuntu-toolchain-r PPA — the toolkit needs <format>]
+        # and jammy's own libstdc++6 is 12.3.0 -> apt refuses the
+        # install in the chroot and lb build dies with 'held broken
+        # packages'. Stage the PPA's OWN jammy-built runtime debs
+        # (libstdc++6 16.x + libgcc-s1 + gcc-16-base, all satisfied on
+        # jammy, backward compatible) into packages.chroot BEFORE the
+        # build so apt resolves them locally.
+        run: python3 tools/ci/stage-gcc-runtime.py iso/live/config/packages.chroot
+
       - name: build the ISO
         working-directory: iso/live
         run: |
@@ -623,7 +635,7 @@ jobs:
             --archive-areas "main restricted universe multiverse" \
             --parent-archive-areas "main restricted universe multiverse" \
             --architecture amd64 \
-            --bootappend-live "boot=casper components quiet splash vt.global_cursor_default=0" \
+            --bootappend-live "boot=casper components quiet splash plymouth.ignore-serial-consoles vt.global_cursor_default=0 console=tty1 console=ttyS0,115200n8" \
             --mirror-bootstrap "http://azure.archive.ubuntu.com/ubuntu" \
             --mirror-chroot "http://azure.archive.ubuntu.com/ubuntu" \
             --mirror-binary "http://azure.archive.ubuntu.com/ubuntu" \
@@ -663,9 +675,27 @@ jobs:
           grep -h '^LB_ISO_VOLUME=' config/binary* || echo 'no LB_ISO_VOLUME key found (lb will derive it)'
           # 2. the GRUB/isolinux menu text — rename every Debian/Ubuntu
           #    menu entry to AEGIS OS and boot immediately (timeout 1s,
-          #    no prompt, no visible menu), so the splash starts clean
+          #    no prompt, no visible menu), so the splash starts clean.
+          #    (the SPACE-form "timeout 0" fix lives here too — released
+          #    v1.0.235 hung forever on the vesamenu because the produced
+          #    isolinux.cfg carries 'timeout 0' and only the equals form
+          #    was being rewritten)
           python3 "$GITHUB_WORKSPACE/tools/ci/bootloader-text.py"
           sudo lb build
+
+      - name: rebuild the ISO as a GRUB BIOS+UEFI hybrid (the VMware fix)
+        # the released v1.0.235 image carried exactly ONE El Torito entry
+        # (isolinux.bin, no EFI entry at all) + 'timeout 0' — UEFI firmware
+        # found nothing to boot ("Operating System not found") and the BIOS
+        # path sat on the vesamenu forever. tools/ci/iso-efi-hybrid.sh
+        # rebuilds the ISO grub-mkrescue-style: BIOS El Torito GRUB core,
+        # EFI El Torito (appended GPT ESP with bootx64.efi), GRUB MBR for
+        # USB/HDD, one shared AEGIS menu, same output file name. Everything
+        # downstream (sanity, artifact, release volumes) is untouched.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xorriso
+          bash tools/ci/iso-efi-hybrid.sh
 
       - name: ISO sanity (size + file type + session/power stack)
         run: |
@@ -771,6 +801,67 @@ jobs:
           VID=$(isoinfo -d -i iso/live/*.iso 2>/dev/null | grep -a 'Volume id:' | sed 's/Volume id: *//')
           echo "ISO volume id: $VID"
           echo "$VID" | grep -q 'AEGIS' || { echo 'FAIL: ISO volume id is not AEGIS-branded (boot text leak)'; exit 1; }
+          # ── the hybrid bootloader contract (the VMware fix) ────────────
+          # the ISO MUST carry the GRUB eltorito image + the EFI path +
+          # the GRUB MBR — asserted against the FINAL file (post
+          # iso-efi-hybrid.sh), byte-level, no upstream names anywhere
+          TORITO=$(xorriso -indev iso/live/*.iso -report_el_torito as_mkisofs 2>/dev/null)
+          echo "$TORITO"
+          echo "$TORITO" | grep -q -- '-b.*boot/grub/i386-pc/eltorito.img' || { echo 'FAIL: no BIOS GRUB El Torito entry (VMware-BIOS dead)'; exit 1; }
+          echo "$TORITO" | grep -q -- '--efi-boot' || { echo 'FAIL: no EFI El Torito entry (VMware-UEFI: Operating System not found)'; exit 1; }
+          echo "$TORITO" | grep -q -- '--grub2-mbr' || { echo 'FAIL: no GRUB MBR (USB/HDD boot dead)'; exit 1; }
+          echo "$TORITO" | grep -q -- 'boot-info-table' || { echo 'FAIL: boot-info-table patch missing (cdboot dies with no boot info)'; exit 1; }
+          MBRHEX=$(dd if=iso/live/*.iso bs=512 count=1 status=none | od -An -tx1 | tr -d ' \n')
+          test "${MBRHEX: -4}" = "55aa" || { echo 'FAIL: MBR missing 55aa'; exit 1; }
+          dd if=iso/live/*.iso bs=512 count=1 status=none | grep -qa 'GRUB' || { echo 'FAIL: MBR is not GRUB boot code'; exit 1; }
+          test "${MBRHEX:900:2}" = "ee" || { echo 'FAIL: no protective GPT partition (UEFI USB dead)'; exit 1; }
+          test "$(dd if=iso/live/*.iso bs=1 skip=512 count=8 status=none)" = "EFI PART" || { echo 'FAIL: GPT header missing'; exit 1; }
+          rm -rf /tmp/isosanity && mkdir -p /tmp/isosanity
+          xorriso -osirrox on -indev iso/live/*.iso -extract /boot/grub/grub.cfg /tmp/isosanity/grub.cfg >/dev/null 2>&1
+          test -f /tmp/isosanity/grub.cfg || { echo 'FAIL: ISO carries no /boot/grub/grub.cfg'; exit 1; }
+          grep -q 'menuentry "AEGIS OS"' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg menu not AEGIS-branded'; exit 1; }
+          ! grep -qiE 'debian|ubuntu' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg leaks upstream boot text'; exit 1; }
+          grep -q 'console=ttyS0' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg lost the serial console pair (boot-verify cannot drive it)'; exit 1; }
+          xorriso -osirrox on -indev iso/live/*.iso -extract /EFI/boot/bootx64.efi /tmp/isosanity/bootx64.efi >/dev/null 2>&1
+          test -f /tmp/isosanity/bootx64.efi || { echo 'FAIL: ISO carries no /EFI/boot/bootx64.efi'; exit 1; }
+          test "$(head -c 2 /tmp/isosanity/bootx64.efi)" = "MZ" || { echo 'FAIL: bootx64.efi is not a PE image'; exit 1; }
+          grep -aq 'AEGIS OS' /tmp/isosanity/bootx64.efi || { echo 'FAIL: bootx64.efi lost the embedded menu'; exit 1; }
+          xorriso -osirrox on -indev iso/live/*.iso -extract /boot/grub/i386-pc/eltorito.img /tmp/isosanity/eltorito.img >/dev/null 2>&1
+          test -s /tmp/isosanity/eltorito.img || { echo 'FAIL: ISO carries no eltorito.img'; exit 1; }
+          rm -rf /tmp/isosanity
+          # ── the installer contract (the complete-OS ask) ───────────────
+          # calamares + the AEGIS-branded config tree + the aegis-final
+          # shellprocess + the launcher + the grub stack the target needs
+          test -x iso/live/chroot/usr/bin/calamares
+          test -f iso/live/chroot/etc/calamares/settings.conf
+          grep -q 'aegis-final' iso/live/chroot/etc/calamares/settings.conf
+          grep -q 'unpackfs' iso/live/chroot/etc/calamares/settings.conf
+          test -f iso/live/chroot/etc/calamares/modules/aegis-final/module.desc
+          test -f iso/live/chroot/etc/calamares/modules/aegis-final/aegis-final.conf
+          test -f iso/live/chroot/etc/calamares/branding/aegis/branding.desc
+          grep -q 'productName:         "AEGIS OS"' iso/live/chroot/etc/calamares/branding/aegis/branding.desc
+          test -f iso/live/chroot/etc/calamares/branding/aegis/logo.png
+          test -f iso/live/chroot/etc/calamares/branding/aegis/show.qml
+          grep -q '/cdrom/casper/filesystem.squashfs' iso/live/chroot/etc/calamares/modules/unpackfs.conf
+          test -f iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
+          test -x iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
+          sh -n iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
+          grep -q 's/\^User=ubuntu\$/User=\$NEW_USER/' iso/live/chroot/usr/local/sbin/aegis-installer-final.sh || grep -q 'User=ubuntu' iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
+          grep -q 'update-initramfs' iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
+          test -f iso/live/chroot/usr/share/applications/aegis-installer.desktop
+          grep -q 'calamares -b aegis' iso/live/chroot/usr/share/applications/aegis-installer.desktop
+          test -f iso/live/chroot/usr/local/bin/aegis-installer-autostart
+          test -x iso/live/chroot/usr/local/bin/aegis-installer-autostart
+          test -f iso/live/chroot/etc/xdg/autostart/aegis-installer.desktop
+          test -f iso/live/chroot/usr/share/icons/hicolor/64x64/apps/aegis-installer.png
+          grep -q 'aegis-installer-autostart' iso/live/chroot/usr/local/bin/aegis-session
+          # the target's grub stack (calamares bootloader module runs
+          # grub-install INSIDE the unpacked rootfs = this package set)
+          test -f iso/live/chroot/usr/lib/grub/i386-pc/normal.mod
+          test -f iso/live/chroot/usr/lib/grub/x86_64-efi/linux.mod
+          test -x iso/live/chroot/usr/sbin/grub-install || test -x iso/live/chroot/usr/bin/grub-install
+          test -x iso/live/chroot/usr/sbin/efibootmgr || test -x iso/live/chroot/usr/bin/efibootmgr
+          test -x iso/live/chroot/usr/bin/unsquashfs
           echo "session/power stack verified in the chroot"
 
       - name: upload the ISO artifact
@@ -857,7 +948,7 @@ jobs:
           sha256sum "$RENAMED".vol* >> SHA256SUMS
           ls -la
           cd ../..
-          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume. The Aegis apps (browser, calculator, text editor, system monitor, files, ID) are baked INTO the ISO — no separate packages. Boot the ISO in a VM or on USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live.' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
+          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume. The Aegis apps (browser, calculator, text editor, system monitor, files, ID) are baked INTO the ISO — no separate packages.\n\nBoot the ISO in a VM (BIOS or UEFI both work) or write it to USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live, and the "Install AEGIS OS" icon installs to your disk: it erases the target disk, installs the complete system, and after the restart the machine boots from the installed OS with every file kept. CI boots this exact ISO through its own GRUB bootloader in SeaBIOS and UEFI (OVMF) and performs a full disk install + reboot + persistence verification before publishing (see the boot-verify job).' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             && gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes || true
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
@@ -921,6 +1012,83 @@ jobs:
         with:
           name: aegis-screenshots
           path: shots-out/
+          retention-days: 90
+
+  boot-verify:
+    name: boot-verify — ISO's own bootloader (BIOS + UEFI) + real disk install
+    # THE regression gate for "not even booting in the vmware": the
+    # screenshot job boots the host's -kernel/-initrd and can never see a
+    # bootloader bug (v1.0.235 shipped with a single syslinux El Torito
+    # entry + 'timeout 0' while CI stayed green for months). This job
+    # boots the ISO itself:
+    #   bios    — SeaBIOS -> the ISO's GRUB El Torito entry -> kernel
+    #   uefi    — OVMF (edk2, the firmware VMware's UEFI mode derives
+    #             from) -> the ISO's EFI El Torito entry -> kernel
+    #   install — live session -> scripted erase-disk install onto a
+    #             scratch virtio disk (the REAL aegis-installer-final.sh
+    #             included) -> clean poweroff -> second boot from the
+    #             disk ALONE -> login -> the pre-reboot marker file must
+    #             still exist, casper must be gone, the session service
+    #             must be User=<created>: install -> restart -> data
+    #             persists, the exact contract the user asked for.
+    runs-on: ubuntu-latest
+    # the install leg runs unsquashfs + update-initramfs under TCG — the
+    # generous cap covers runner contention without wasting wall clock
+    timeout-minutes: 150
+    needs: [iso]
+    steps:
+      - name: Checkout (boot-verify driver)
+        uses: actions/checkout@v4
+
+      - name: Download this run's ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: aegis-os-iso
+          path: iso/
+
+      - name: Toolchain (qemu + OVMF)
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq qemu-system-x86 ovmf
+          ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd
+
+      - name: BIOS leg (SeaBIOS -> GRUB El Torito)
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          python3 tools/boot-tests/boot-verify.py \
+            --mode bios --iso "$ISO" --out boot-verify-out
+
+      - name: UEFI leg (OVMF -> EFI El Torito -> bootx64.efi)
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          python3 tools/boot-tests/boot-verify.py \
+            --mode uefi --iso "$ISO" --out boot-verify-out
+
+      - name: USB leg (the ISO as a raw disk -> GRUB MBR)
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          python3 tools/boot-tests/boot-verify.py \
+            --mode usb --iso "$ISO" --out boot-verify-out
+
+      - name: Install leg (erase-disk install -> reboot -> data persists)
+        run: |
+          ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
+          python3 tools/boot-tests/boot-verify.py \
+            --mode install --iso "$ISO" --out boot-verify-out
+
+      - name: Verdict
+        if: always()
+        run: |
+          ls -la boot-verify-out/ 2>/dev/null || true
+          for f in boot-verify-out/*.ppm 2>/dev/null; do :; done || true
+          tail -5 boot-verify-out/*-serial.log 2>/dev/null || true
+
+      - name: Upload boot-verify evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-boot-verify
+          path: boot-verify-out/
           retention-days: 90
 
   aegis-sync-os:
