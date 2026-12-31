@@ -680,7 +680,7 @@ jobs:
           #    v1.0.235 hung forever on the vesamenu because the produced
           #    isolinux.cfg carries 'timeout 0' and only the equals form
           #    was being rewritten)
-          python3 "$GITHUB_WORKSPACE/tools/ci/bootloader-text.py"
+          sudo python3 "$GITHUB_WORKSPACE/tools/ci/bootloader-text.py"
           sudo lb build
 
       - name: rebuild the ISO as a GRUB BIOS+UEFI hybrid (the VMware fix)

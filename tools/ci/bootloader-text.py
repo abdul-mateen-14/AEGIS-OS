@@ -40,8 +40,15 @@ for p in root.rglob("*"):
     t = re.sub(r"^(\s*PROMPT\s+)1(\s*)$", r"\g<1>0\g<2>", t, flags=re.M)
     t = re.sub(r"^PROMPT .*$", "PROMPT 0", t, flags=re.M)
     if t != orig:
-        p.write_text(t)
-        changed += 1
-        print("patched", p)
+        try:
+            p.write_text(t)
+            changed += 1
+            print("patched", p)
+        except PermissionError as e:
+            # the runner's live-build templates are root-owned; the
+            # workflow runs this tool under sudo, so this is only a
+            # safety net for local runs — never fail the build here
+            # (the ISO volume id assert in the sanity step is the gate)
+            print(f"SKIPPED (permission): {p} ({e})", file=sys.stderr)
 print(f"bootloader templates seen={seen} patched={changed}")
 sys.exit(0)
