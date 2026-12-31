@@ -293,9 +293,9 @@ def leg_simple(args, mode):
         return
     live_login_and_probe(boot, args)
     run_checks(boot, [
-        ("release stamp", r"cat /etc/aegis-release; echo RELEASE-OK=\?",
+        ("release stamp", "cat /etc/aegis-release; echo RELEASE-OK=$?",
          r"RELEASE-OK=0"),
-        ("live medium visible", r"test -f /cdrom/casper/filesystem.squashfs; echo MEDIUM-OK=\?",
+        ("live medium visible", "test -f /cdrom/casper/filesystem.squashfs; echo MEDIUM-OK=$?",
          r"MEDIUM-OK=0"),
     ], mode)
     print(f"PASS: {mode} — ISO bootloader chain (GRUB {'BIOS' if mode=='bios' else 'UEFI'}) "
@@ -354,22 +354,22 @@ def leg_install(args):
     boot2.wait(r"@.+~\$", 120, "logged in on the installed system")
     run_checks(boot2, [
         ("persistence (user data survived the reboot)",
-         r"cat /home/aegis-test/persist-proof.txt; echo PERSIST-OK=\?",
+         "cat /home/aegis-test/persist-proof.txt; echo PERSIST-OK=$?",
          r"AEGIS-PERSIST"),
         ("persistence (root data survived the reboot)",
-         r"cat /etc/aegis-persist-root.txt; echo ROOTPERSIST-OK=\?",
+         "cat /etc/aegis-persist-root.txt; echo ROOTPERSIST-OK=$?",
          r"aegis-root-marker"),
         ("casper purged from the installed system",
-         r"dpkg -s casper >/dev/null 2>&1; echo CASPER-GONE=\?",
+         "dpkg -s casper >/dev/null 2>&1; echo CASPER-GONE=$?",
          r"CASPER-GONE=1"),
         ("session service User= rewritten to the created user",
-         r"grep '^User=aegis-test' /lib/systemd/system/aegis-session.service; echo USEROK=\?",
+         "grep '^User=aegis-test' /lib/systemd/system/aegis-session.service; echo USEROK=$?",
          r"USEROK=0"),
         ("hostname is the AEGIS identity",
-         r"cat /etc/hostname; echo HOSTOK=\?",
+         "cat /etc/hostname; echo HOSTOK=$?",
          r"HOSTOK=0"),
         ("aegis-session.service enabled",
-         r"systemctl is-enabled aegis-session.service; echo ENABLED-OK=\?",
+         "systemctl is-enabled aegis-session.service; echo ENABLED-OK=$?",
          r"ENABLED-OK=0"),
     ], "reboot")
     boot2.send("echo AEGIS-INSTALL: PERSISTENCE-VERIFIED")

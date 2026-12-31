@@ -40,7 +40,7 @@ done
 sleep 8
 
 # single instance
-exec 9>/run/aegis-installer.lock
+exec 9>/tmp/aegis-installer.lock
 flock -n 9 || exit 0
 
 export DISPLAY="${DISPLAY:-:0}"
