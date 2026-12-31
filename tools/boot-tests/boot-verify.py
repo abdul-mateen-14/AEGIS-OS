@@ -189,7 +189,7 @@ class Boot:
                     self.log.flush()
             except socket.timeout:
                 pass
-            tail = self.buf[-8192:].decode(errors="replace")
+            tail = self.buf[-16384:].decode(errors="replace")
             m = rx.search(tail)
             if m:
                 print(f"  [{mode_now():.0f}s] HIT: {what}", flush=True)
@@ -272,14 +272,15 @@ def leg_simple(args, mode):
     boot = Boot(args, mode, args.extra_arg, out)
     boot.start()
     t0 = time.time()
-    # 1. GRUB executed the AEGIS menu entry (menu text reaches COM1 via
-    #    terminal_output serial console in the ISO grub.cfg)
-    boot.wait(r"Booting `AEGIS OS", args.timeout_grub,
-              "GRUB menuentry 'AEGIS OS' executed")
-    # 2. the kernel is alive on COM1 — only the ISO's own bootloader can
-    #    have loaded it (no host -kernel/-initrd here)
-    boot.wait(r"Linux version \d", args.timeout_kernel,
-              "kernel booted from the ISO's GRUB (Linux banner on COM1)")
+    # 1. GRUB executed the AEGIS menu entry. Two possible witnesses:
+    #    - the "Booting `AEGIS OS'" line grub 2.12 prints on its terminals
+    #      (local qemu runs)
+    #    - BOOT_IMAGE=/casper/vmlinuz in the systemd "Kernel command line"
+      #      echo — grub 2.06 (jammy's chroot) prints no Booting line on
+    #      auto-boot, and BOOT_IMAGE can only come from the ISO's GRUB
+    #      linux command (run 244 evidence)
+    boot.wait(r"Booting `AEGIS OS|BOOT_IMAGE=/casper/vmlinuz", args.timeout_grub,
+              "GRUB executed the AEGIS menu entry (kernel BOOT_IMAGE on COM1)")
     if args.synthetic:
         boot.wait(r"Kernel panic|No working init system|Run /init as init",
                   args.timeout_boot,
