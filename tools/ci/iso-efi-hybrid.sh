@@ -290,9 +290,12 @@ dd if=/dev/zero of="$WORK/efi.img" bs=1M count=8 status=none
 chroot_cmd mformat -t 64 -h 8 -s 32 -L 16 -i "$(chpath "$WORK/efi.img")" ::
 chroot_cmd mmd -i "$(chpath "$WORK/efi.img")" ::/EFI ::/EFI/boot
 # only bootx64.efi rides the ESP (the standard UEFI fallback path); the
-# tree copy below is the second copy on the ISO 9660 filesystem
+# tree copy below is the second copy on the ISO 9660 filesystem. The
+# mcopy source must be readable INSIDE the chroot (mtools runs there) —
+# use the standalone build's own output at $WORK, not the tree path
+# (run 242: 'binary/EFI/boot/bootx64.efi: No such file or directory').
 chroot_cmd mcopy -i "$(chpath "$WORK/efi.img")" \
-    "$(chpath "$TREE/EFI/boot/bootx64.efi")" ::/EFI/boot/bootx64.efi
+    "$(chpath "$WORK/bootx64.efi")" ::/EFI/boot/bootx64.efi
 $SUDO mv "$WORK/efi.img" "$TREE/efi.img"
 
 # ---------------------------------------------------------------- xorriso
