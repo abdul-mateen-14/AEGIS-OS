@@ -804,29 +804,32 @@ jobs:
           # ── the hybrid bootloader contract (the VMware fix) ────────────
           # the ISO MUST carry the GRUB eltorito image + the EFI path +
           # the GRUB MBR — asserted against the FINAL file (post
-          # iso-efi-hybrid.sh), byte-level, no upstream names anywhere
-          TORITO=$(xorriso -indev iso/live/*.iso -report_el_torito as_mkisofs 2>/dev/null)
+          # iso-efi-hybrid.sh), byte-level, no upstream names anywhere.
+          # ISOFILE first: dd if=<glob> does NOT expand (bash only globs
+          # whole argument words, not after 'if=') — run 243 died there
+          ISOFILE=$(ls iso/live/*.iso | head -1)
+          TORITO=$(xorriso -indev "$ISOFILE" -report_el_torito as_mkisofs 2>/dev/null)
           echo "$TORITO"
           echo "$TORITO" | grep -q -- '-b.*boot/grub/i386-pc/eltorito.img' || { echo 'FAIL: no BIOS GRUB El Torito entry (VMware-BIOS dead)'; exit 1; }
           echo "$TORITO" | grep -q -- '--efi-boot' || { echo 'FAIL: no EFI El Torito entry (VMware-UEFI: Operating System not found)'; exit 1; }
           echo "$TORITO" | grep -q -- '--grub2-mbr' || { echo 'FAIL: no GRUB MBR (USB/HDD boot dead)'; exit 1; }
           echo "$TORITO" | grep -q -- 'boot-info-table' || { echo 'FAIL: boot-info-table patch missing (cdboot dies with no boot info)'; exit 1; }
-          MBRHEX=$(dd if=iso/live/*.iso bs=512 count=1 status=none | od -An -tx1 | tr -d ' \n')
+          MBRHEX=$(dd if="$ISOFILE" bs=512 count=1 status=none | od -An -tx1 | tr -d ' \n')
           test "${MBRHEX: -4}" = "55aa" || { echo 'FAIL: MBR missing 55aa'; exit 1; }
-          dd if=iso/live/*.iso bs=512 count=1 status=none | grep -qa 'GRUB' || { echo 'FAIL: MBR is not GRUB boot code'; exit 1; }
+          dd if="$ISOFILE" bs=512 count=1 status=none | grep -qa 'GRUB' || { echo 'FAIL: MBR is not GRUB boot code'; exit 1; }
           test "${MBRHEX:900:2}" = "ee" || { echo 'FAIL: no protective GPT partition (UEFI USB dead)'; exit 1; }
-          test "$(dd if=iso/live/*.iso bs=1 skip=512 count=8 status=none)" = "EFI PART" || { echo 'FAIL: GPT header missing'; exit 1; }
+          test "$(dd if="$ISOFILE" bs=1 skip=512 count=8 status=none)" = "EFI PART" || { echo 'FAIL: GPT header missing'; exit 1; }
           rm -rf /tmp/isosanity && mkdir -p /tmp/isosanity
-          xorriso -osirrox on -indev iso/live/*.iso -extract /boot/grub/grub.cfg /tmp/isosanity/grub.cfg >/dev/null 2>&1
+          xorriso -osirrox on -indev "$ISOFILE" -extract /boot/grub/grub.cfg /tmp/isosanity/grub.cfg >/dev/null 2>&1
           test -f /tmp/isosanity/grub.cfg || { echo 'FAIL: ISO carries no /boot/grub/grub.cfg'; exit 1; }
           grep -q 'menuentry "AEGIS OS"' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg menu not AEGIS-branded'; exit 1; }
           ! grep -qiE 'debian|ubuntu' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg leaks upstream boot text'; exit 1; }
           grep -q 'console=ttyS0' /tmp/isosanity/grub.cfg || { echo 'FAIL: grub.cfg lost the serial console pair (boot-verify cannot drive it)'; exit 1; }
-          xorriso -osirrox on -indev iso/live/*.iso -extract /EFI/boot/bootx64.efi /tmp/isosanity/bootx64.efi >/dev/null 2>&1
+          xorriso -osirrox on -indev "$ISOFILE" -extract /EFI/boot/bootx64.efi /tmp/isosanity/bootx64.efi >/dev/null 2>&1
           test -f /tmp/isosanity/bootx64.efi || { echo 'FAIL: ISO carries no /EFI/boot/bootx64.efi'; exit 1; }
           test "$(head -c 2 /tmp/isosanity/bootx64.efi)" = "MZ" || { echo 'FAIL: bootx64.efi is not a PE image'; exit 1; }
           grep -aq 'AEGIS OS' /tmp/isosanity/bootx64.efi || { echo 'FAIL: bootx64.efi lost the embedded menu'; exit 1; }
-          xorriso -osirrox on -indev iso/live/*.iso -extract /boot/grub/i386-pc/eltorito.img /tmp/isosanity/eltorito.img >/dev/null 2>&1
+          xorriso -osirrox on -indev "$ISOFILE" -extract /boot/grub/i386-pc/eltorito.img /tmp/isosanity/eltorito.img >/dev/null 2>&1
           test -s /tmp/isosanity/eltorito.img || { echo 'FAIL: ISO carries no eltorito.img'; exit 1; }
           rm -rf /tmp/isosanity
           # ── the installer contract (the complete-OS ask) ───────────────
