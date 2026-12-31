@@ -245,6 +245,16 @@ def mode_now():
     return time.time() - START
 
 
+def cleanup_socks(boot):
+    """qemu removes its unix sockets on exit — unlinking them afterwards
+    races (run 247's USB leg crashed there after passing every probe)."""
+    for p in (boot.ser_path, boot.mon_path):
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
+
+
 def live_login_and_probe(boot, args, user="ubuntu", password=None, host="aegis"):
     """getty login on the serial console (the casper live user has an
     empty password — login succeeds with just the name, exactly what the
@@ -303,7 +313,7 @@ def leg_simple(args, mode):
     boot.screendump(f"{mode}-final")
     boot.send("sudo systemctl poweroff")
     boot.stop()
-    os.unlink(boot.ser_path); os.unlink(boot.mon_path)
+    cleanup_socks(boot)
 
 
 def leg_install(args):
@@ -339,7 +349,7 @@ def leg_install(args):
     if boot.proc.poll() is None:
         raise RuntimeError("guest did not power off after the install")
     boot.stop()
-    os.unlink(boot.ser_path); os.unlink(boot.mon_path)
+    cleanup_socks(boot)
     print(f"PASS: install phase — scratch disk rewritten, powered off cleanly ({time.time()-t0:.0f}s)", flush=True)
 
     # ── phase 2: reboot WITHOUT the cdrom — the installed system ──────
@@ -379,7 +389,7 @@ def leg_install(args):
     boot2.screendump("reboot-final")
     boot2.send("sudo systemctl poweroff")
     boot2.stop()
-    os.unlink(boot2.ser_path); os.unlink(boot2.mon_path)
+    cleanup_socks(boot2)
 
 
 def main():
