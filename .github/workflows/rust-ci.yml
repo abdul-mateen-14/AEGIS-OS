@@ -1028,16 +1028,18 @@ jobs:
     #   uefi    — OVMF (edk2, the firmware VMware's UEFI mode derives
     #             from) -> the ISO's EFI El Torito entry -> kernel
     #   install — live session -> scripted erase-disk install onto a
-    #             scratch virtio disk (the REAL aegis-installer-final.sh
-    #             included) -> clean poweroff -> second boot from the
-    #             disk ALONE -> login -> the pre-reboot marker file must
-    #             still exist, casper must be gone, the session service
-    #             must be User=<created>: install -> restart -> data
-    #             persists, the exact contract the user asked for.
+    #             scratch IDE disk, real capacity 24 GiB (the REAL
+    #             aegis-installer-final.sh included) -> clean poweroff ->
+    #             second boot from the disk ALONE -> login -> the
+    #             pre-reboot marker file must still exist, casper must be
+    #             gone, the session service must be User=<created>:
+    #             install -> restart -> data persists, the exact contract
+    #             the user asked for.
     runs-on: ubuntu-latest
-    # the install leg runs unsquashfs + update-initramfs under TCG — the
-    # generous cap covers runner contention without wasting wall clock
-    timeout-minutes: 150
+    # the install leg runs unsquashfs + update-initramfs under TCG and
+    # then reboots the installed system — the generous cap covers runner
+    # contention without wasting wall clock
+    timeout-minutes: 200
     needs: [iso]
     steps:
       - name: Checkout (boot-verify driver)
@@ -1091,7 +1093,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aegis-boot-verify
-          path: boot-verify-out/
+          # logs + frames only — scratch.raw is a sparse 24 GiB disk image
+          # (run 249: a glob of boot-verify-out/ would zip 24 GiB of holes)
+          path: |
+            boot-verify-out/*-serial.log
+            boot-verify-out/*.ppm
           retention-days: 90
 
   aegis-sync-os:

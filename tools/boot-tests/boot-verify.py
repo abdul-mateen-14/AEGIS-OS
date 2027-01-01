@@ -54,8 +54,22 @@ import time
 INSTALL_SCRIPT = r"""
 # aegis install test — mirrors the Calamares erase-disk flow (BIOS/SeaBIOS)
 set -e
-DISK=/dev/vda
 echo "AEGIS-INSTALL: START"
+# 0. find the scratch disk — never hardcode the node (run 248: the script
+#    assumed /dev/vda and died silently under set -e). Diagnostics go to
+#    the serial transcript so the device situation is never invisible.
+DISK=""
+for d in /dev/vda /dev/sda /dev/sdb /dev/hda; do
+    if [ -b "$d" ]; then DISK="$d"; break; fi
+done
+if [ -z "$DISK" ]; then
+    echo "AEGIS-INSTALL: FATAL no scratch disk found — block devices:"
+    lsblk -d -o NAME,SIZE,TYPE,TRAN 2>&1 | head -12
+    ls /sys/block 2>&1
+    lsmod 2>/dev/null | grep -a -i -E 'virtio|ata|sd_mod|sr_mod' | head -8
+    exit 1
+fi
+echo "AEGIS-INSTALL: DISK=$DISK"
 # 1. partition: what the Calamares erase-disk choice produces on BIOS
 #    firmware (msdos label, single root, bootable; no ESP on BIOS)
 sfdisk "$DISK" <<PARTS
@@ -150,7 +164,12 @@ class Boot:
         if self.mode == "usb":
             qemu += ["-drive", f"file={self.args.iso},format=raw"]
         if self.mode in ("install", "reboot"):
-            qemu += ["-drive", f"file={self.args.disk},if=virtio,format=raw"]
+            # IDE, not virtio: the live initrd's storage modules are proven
+            # for the IDE stack (the CD itself mounts through ata_piix —
+            # the MEDIUM-OK probe passes on every leg) while virtio_blk is
+            # unproven for THIS initrd; and run 248 proved the guest must
+            # never depend on an assumed device node.
+            qemu += ["-drive", f"file={self.args.disk},format=raw,if=ide"]
         qemu += self.extra
         print("QEMU:", " ".join(qemu), flush=True)
         self.proc = subprocess.Popen(qemu, stdout=subprocess.DEVNULL,
@@ -410,9 +429,9 @@ def main():
     ap.add_argument("--timeout-grub", type=int, default=240)
     ap.add_argument("--timeout-kernel", type=int, default=240)
     ap.add_argument("--timeout-boot", type=int, default=900)
-    ap.add_argument("--timeout-unsquash", type=int, default=2700)
-    ap.add_argument("--timeout-grubcfg", type=int, default=900)
-    ap.add_argument("--timeout-final", type=int, default=1200)
+    ap.add_argument("--timeout-unsquash", type=int, default=3600)
+    ap.add_argument("--timeout-grubcfg", type=int, default=1200)
+    ap.add_argument("--timeout-final", type=int, default=2400)
     args = ap.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -424,9 +443,12 @@ def main():
     if args.mode == "install":
         if not args.disk:
             args.disk = os.path.join(args.out, "scratch.raw")
-        if not os.path.exists(args.disk):
-            open(args.disk, "wb").close()  # sparse raw, grows as used
-        print(f"scratch disk: {args.disk}", flush=True)
+        # REAL capacity is mandatory — run 248 evidence: a 0-byte backing
+        # file gives the guest a 0-sector disk, the virtio probe fails, and
+        # sfdisk dies with 'cannot open /dev/vda' under set -e. Sparse
+        # truncate costs no host space until the guest writes.
+        os.truncate(args.disk, args.disk_size_gb * 1024**3)
+        print(f"scratch disk: {args.disk} ({args.disk_size_gb} GiB, sparse)", flush=True)
 
     try:
         if args.mode == "install":
