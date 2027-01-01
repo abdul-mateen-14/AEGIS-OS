@@ -128,14 +128,14 @@ umount /target/dev /target/proc /target/sys
 umount /target
 sync
 echo "AEGIS-INSTALL: COMPLETE"
-# run 254 evidence: the script runs AS ROOT (sudo sh /tmp/it.sh), polkit is
-# not the gate any more — yet the guest did not power off: the artifact
-# serial shows ZERO shutdown messages after COMPLETE while the DE kept
-# logging 300s later. That is the DE power-manager's BLOCK INHIBITOR class:
-# logind refuses a non-interactive poweroff even from root when a blocking
-# inhibitor is held. -i ignores inhibitors; the sysrq fallback covers
-# logind being unreachable. (The script already synced and unmounted —
-# ext4 journal replay covers the rest on the reboot leg.)
+systemctl list-inhibitors 2>&1 | head -6 || true
+# run 256 evidence: the guest did not power off with ANY variant (plain,
+# sudo, sudo -i, sysrq fallback) — because the HARNESS stopped reading the
+# serial socket after COMPLETE (proc.wait): qemu's chardev blocks once the
+# socket buffer fills, and every console-writing process in the guest —
+# systemctl included — freezes on its first write. The pump on the harness
+# side is the fix; this line stays for the record (inhibitors visible in
+# the transcript).
 sudo systemctl poweroff -i || sudo sh -c 'echo o > /proc/sysrq-trigger'
 """
 
@@ -381,15 +381,30 @@ def leg_install(args):
               "aegis-installer-final.sh completed in the target")
     boot.wait(r"AEGIS-INSTALL: COMPLETE", 300, "install complete")
     print(f"  [{mode_now():.0f}s] install finished — waiting for the clean poweroff", flush=True)
-    try:
-        boot.proc.wait(timeout=300)
-    except subprocess.TimeoutExpired:
+    # run 256 root cause: proc.wait() stops reading the serial socket —
+    # qemu's chardev blocks once the socket buffer fills, every
+    # console-writing process in the guest (systemctl poweroff included)
+    # freezes on its first write, and the guest can never power off. PUMP
+    # the serial for the whole wait: the guest's poweroff executes, qemu
+    # exits, the transcript keeps every shutdown message.
+    deadline = time.time() + 300
+    while time.time() < deadline:
+        try:
+            data = boot.ser.recv(4096)
+            if data:
+                boot.buf += data
+                boot.log.write(data)
+                boot.log.flush()
+        except socket.timeout:
+            pass
+        if boot.proc.poll() is not None:
+            break
+        time.sleep(0.2)
+    if boot.proc.poll() is None:
         tail = boot.buf[-800:].decode(errors="replace").replace("\n", " | ")
         raise RuntimeError(
             "guest did not power off within 300s of AEGIS-INSTALL: COMPLETE "
             f"— last serial: {tail}") from None
-    if boot.proc.poll() is None:
-        raise RuntimeError("guest did not power off after the install")
     boot.stop()
     cleanup_socks(boot)
     print(f"PASS: install phase — scratch disk rewritten, powered off cleanly ({time.time()-t0:.0f}s)", flush=True)

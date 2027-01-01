@@ -265,19 +265,30 @@ def main():
         if not hit:
             dump_diag()
             die(f"the installer wizard never appeared within {args.wizard_wait}s")
-        # 4. visual proof — the wizard frame (and two follow-ups for safety),
-        #    each gated on an aliveness re-probe so a crashed wizard can
-        #    never ship a stale frame as evidence
-        for name, pause in (("installer-wizard-t1", 40),
+        # 4. visual proof — the wizard frame on a SETTLED desktop, each
+        #    capture gated on an aliveness re-probe so a crashed wizard can
+        #    never ship a stale frame as evidence.
+        #    run 256 timing evidence: on the aegis-soft path the desktop
+        #    paints late (qshot's own timeline: desktop-shell ~t169,
+        #    desktop-settled ~t244) AND the launcher sheet auto-covers the
+        #    desktop ~t216..t290 (the same sheet the aegis-id card rounds
+        #    fought in December) — the hit+40s frames were black. So: wait
+        #    150s past the hit (past settle), CLEAR the launcher sheet
+        #    (it would respawn ~70s later; the three frames land inside
+        #    that clean window), then capture.
+        time.sleep(150)
+        mark = len(buf)
+        send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
+        m = wait(r"WIZARD-ALIVE=(\d)", 60, "wizard aliveness (pre-capture)", mark=mark)
+        if m.group(1) != "0":
+            dump_diag()
+            die("the wizard died before the desktop settled "
+                "(see the calamares stderr in the serial transcript)")
+        send("pkill -f cutefish-launcher; echo SHEET-CLEARED=$?")
+        time.sleep(3)
+        for name, pause in (("installer-wizard-t1", 2),
                             ("installer-wizard-t2", 8),
                             ("installer-wizard-t3", 8)):
-            # run 254: the aliveness gates all PASSED (pid 1214 alive through
-            # every re-probe — the clean-env launch cured the ~15s death) but
-            # the frames caught the console->X transition (t1 = systemd
-            # console text, t3 = black + cursor): that KVM runner booted the
-            # GL path in ~45s and the screendumps landed BEFORE the desktop
-            # painted. 40s after the hit the desktop is settled (dock,
-            # statusbar, wallpaper) and the wizard sits on top of it.
             time.sleep(pause)
             mark = len(buf)  # fresh aliveness verdict only (same stale-match rule)
             send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
