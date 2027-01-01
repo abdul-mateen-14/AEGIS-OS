@@ -918,7 +918,12 @@ jobs:
     # The release ships the ISO ONLY (as 700 MiB volumes + SHA256SUMS) —
     # the user asked for the component debs to be gone entirely (they were
     # release clutter; the desktop apps live INSIDE the ISO instead).
-    needs: [iso]
+    # GATED ON boot-verify: v1.0.235 shipped green while failing to boot
+    # in VMware because releases were NOT gated on the ISO's own
+    # bootloader verification — the gate is the fix for that class of
+    # regression (nothing publishes an ISO CI has not booted in SeaBIOS,
+    # OVMF, as a raw USB disk, and installed+rebooted with data intact).
+    needs: [iso, boot-verify]
     # One release per main-push build: the ISO volumes become the release
     # assets, tagged v1.0.<run> (aegis-update-check reads releases/latest
     # against /etc/aegis-release). A new push IS a new update — this job is what
