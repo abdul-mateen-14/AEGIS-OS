@@ -1039,13 +1039,22 @@ jobs:
 
       - name: Installer wizard visual (Calamares on the live desktop)
         # the boot-verify install leg proves the install MECHANICS headlessly;
-        # this step proves what the user SEES — boot through the ISO's own
-        # GRUB (no -kernel, no aegis-soft, the real user cmdline), let the
-        # autostart pop the AEGIS-branded wizard, assert its process, and
-        # capture the frame (GUI evidence, never terminal text)
+        # this step proves what the user SEES — the autostart pops the
+        # AEGIS-branded wizard, assert its process, and capture the frame
+        # (GUI evidence, never terminal text). Booted via -kernel +
+        # aegis-soft (the software render path): the GL ladder blacks the
+        # shell on runner VMs (no DRI driver) — see the run-255 note below.
+        # The bootloader chain itself is proven by the boot-verify
+        # bios/uefi/usb legs on every push.
         run: |
           ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
-          python3 tools/boot-tests/installer-shot.py --iso "$ISO" --out shots-out/installer
+          # --kernel/-initrd: boot via the software render path (aegis-soft) —
+          # run 255: on KVM runners the real-user-cmdline boot picks the GL
+          # ladder and the screen NEVER paints (kmsro/bochs-drm missing on
+          # the VM) — wizard frames came out black+cursor with the wizard
+          # alive. The bootloader assertion stays with the bios/uefi/usb legs.
+          python3 tools/boot-tests/installer-shot.py --iso "$ISO" --out shots-out/installer \
+            --kernel /tmp/vmlinuz --initrd /tmp/initrd.img
 
       - name: Upload installer wizard visual
         if: always()

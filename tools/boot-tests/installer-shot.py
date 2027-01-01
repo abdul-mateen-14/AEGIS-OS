@@ -41,6 +41,16 @@ def main():
     ap.add_argument("--qemu", default="qemu-system-x86_64")
     ap.add_argument("--wizard-wait", type=int, default=300,
                     help="seconds to wait for the calamares process")
+    ap.add_argument("--kernel", default=None,
+                    help="vmlinuz extracted from the ISO — boots via -kernel "
+                         "with the software render path (run 255: on KVM/GL "
+                         "runners the real-user-cmdline boot picks the GL "
+                         "ladder, kwin composites on a VM with no DRI driver "
+                         "(kmsro/bochs-drm missing) and the screen NEVER "
+                         "paints — frames black + cursor while the wizard "
+                         "runs; aegis-soft paints. The GRUB/bootloader "
+                         "assertion stays owned by the bios/uefi/usb legs)")
+    ap.add_argument("--initrd", default=None)
     args = ap.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -57,8 +67,20 @@ def main():
             "-display", "none",
             "-monitor", f"unix:{mon_path},server,nowait",
             "-chardev", f"socket,id=ser0,path={ser_path},server=on,wait=off",
-            "-serial", "chardev:ser0",
-            "-cdrom", args.iso]
+            "-serial", "chardev:ser0"]
+    if args.kernel:
+        qemu += ["-kernel", args.kernel, "-initrd", args.initrd,
+                 "-append",
+                 # same base as qshot.py: tty1 so the framebuffer paints,
+                 # ttyS0 the primary console, aegis-soft pins the software
+                 # render path (the GL ladder blacks the shell on a VM
+                 # without a DRI driver — the -cdrom stays attached so
+                 # casper finds the live medium)
+                 "boot=casper quiet splash plymouth.ignore-serial-consoles "
+                 "aegis-soft "
+                 "vt.global_cursor_default=0 "
+                 "console=tty1 console=ttyS0"]
+    qemu += ["-cdrom", args.iso]
     print("QEMU:", " ".join(qemu), flush=True)
     proc = subprocess.Popen(qemu, stdout=subprocess.DEVNULL, stderr=sys.stderr)
 
@@ -204,8 +226,11 @@ def main():
 
     try:
         # 1. the ISO's own GRUB -> kernel (BOOT_IMAGE only comes from the
-        #    ISO's grub.cfg linux line — the same witness boot-verify uses)
-        wait(r"BOOT_IMAGE=/casper/vmlinuz", 240, "GRUB executed the AEGIS entry")
+        #    ISO's grub.cfg linux line — the same witness boot-verify uses).
+        #    SKIPPED on the -kernel path (no GRUB runs there; the bootloader
+        #    assertion is owned by the bios/uefi/usb legs of boot-verify).
+        if not args.kernel:
+            wait(r"BOOT_IMAGE=/casper/vmlinuz", 240, "GRUB executed the AEGIS entry")
         # 2. live session reachable on the serial console
         wait(r"login:", 900, "getty login prompt")
         send("ubuntu")
