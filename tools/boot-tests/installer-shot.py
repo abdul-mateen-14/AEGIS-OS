@@ -143,13 +143,25 @@ def main():
         send("pgrep -af 'calamares|aegis-installer' | grep -v pgrep || echo pgrep-none")
         send("ls /etc/calamares/modules/ 2>&1")
         send("grep -A2 modules-search /etc/calamares/settings.conf 2>&1")
-        send("calamares --version 2>&1 | head -1")
+        send("DISPLAY=:0 calamares --version 2>&1 | head -1")  # run 252: the bare call had no DISPLAY and printed qt.qpa.xcb's "could not connect to display" instead of the version
+        # kernel-side death evidence: segfault / OOM lines never reach the
+        # launcher log, and a silent root-process death IS most likely a
+        # signal (run 252: one QStandardPaths warning, then nothing)
+        send("sudo -n dmesg 2>/dev/null | grep . | tail -n 30 || echo dmesg-empty")
+        send("sudo -n journalctl -b --no-pager -n 30 2>/dev/null | grep . | tail -n 30 || echo journal-empty")
+        send("ps -ef | grep -E 'Xorg|xinit|calamares|sudo' | grep -v grep || echo ps-none")
+        # foreground reproduction — whatever kills the autostarted wizard
+        # prints HERE with full output and an exit code (timeout guards the
+        # leg: exit 124 = the wizard LIVES in the foreground -> the death
+        # depends on the launch context, exit 1..N + log = the reason)
+        send("timeout 30 sudo DISPLAY=:0 calamares >/tmp/cal-fore.log 2>&1; echo FORE-EXIT=$?")
+        send("tail -n 30 /tmp/cal-fore.log 2>&1")
         send("echo WIZ-DIAG-END", delay=0.6)
-        wait_quiet(r"WIZ-DIAG-END", 25)
-        tail = buf[-16384:].decode(errors="replace")
+        wait_quiet(r"WIZ-DIAG-END", 75)
+        tail = buf[-65536:].decode(errors="replace")
         i = tail.find("WIZ-DIAG-BEGIN")
         if i >= 0:
-            print("  WIZ-DIAG transcript:\n" + tail[i:i + 2400], flush=True)
+            print("  WIZ-DIAG transcript:\n" + tail[i:i + 6000], flush=True)
         else:
             print("  WIZ-DIAG: markers not seen in the serial buffer", flush=True)
 
@@ -208,18 +220,21 @@ def main():
             hit = m.group(1) == "0"
             if not hit:
                 rounds += 1
-                if rounds % 4 == 0:
+                if rounds % 8 == 0:
                     dump_diag()
-                time.sleep(15)
+                time.sleep(4)  # run 252: the wizard lived ~15s BETWEEN the
+                # 15s polls (serial: pid 1408 alive at the diag's pgrep,
+                # verdict 1 at the bracketing probes) — 4s cadence closes
+                # that window
         if not hit:
             dump_diag()
             die(f"the installer wizard never appeared within {args.wizard_wait}s")
         # 4. visual proof — the wizard frame (and two follow-ups for safety),
         #    each gated on an aliveness re-probe so a crashed wizard can
         #    never ship a stale frame as evidence
-        for name, pause in (("installer-wizard-t1", 25),
-                            ("installer-wizard-t2", 10),
-                            ("installer-wizard-t3", 10)):
+        for name, pause in (("installer-wizard-t1", 3),
+                            ("installer-wizard-t2", 4),
+                            ("installer-wizard-t3", 4)):
             time.sleep(pause)
             send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
             m = wait(r"WIZARD-ALIVE=(\d)", 60, "wizard aliveness re-probe")

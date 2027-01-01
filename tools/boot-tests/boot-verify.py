@@ -128,7 +128,13 @@ umount /target/dev /target/proc /target/sys
 umount /target
 sync
 echo "AEGIS-INSTALL: COMPLETE"
-systemctl poweroff
+# run 252 evidence: plain `systemctl poweroff` from a serial-getty session
+# is polkit-DENIED for the non-root user (ttyS0 sessions carry no seat/VT
+# -> allow_active never applies -> "Interactive authentication required")
+# -> the guest never powered off -> the harness's 300s qemu wait died at
+# t+300 (run 53146537561: INSTALL COMPLETE HIT at t649, FAIL at t+300).
+# Every other leg already uses sudo for exactly this reason.
+sudo systemctl poweroff
 """
 
 
@@ -373,7 +379,13 @@ def leg_install(args):
               "aegis-installer-final.sh completed in the target")
     boot.wait(r"AEGIS-INSTALL: COMPLETE", 300, "install complete")
     print(f"  [{mode_now():.0f}s] install finished — waiting for the clean poweroff", flush=True)
-    boot.proc.wait(timeout=300)
+    try:
+        boot.proc.wait(timeout=300)
+    except subprocess.TimeoutExpired:
+        tail = boot.buf[-800:].decode(errors="replace").replace("\n", " | ")
+        raise RuntimeError(
+            "guest did not power off within 300s of AEGIS-INSTALL: COMPLETE "
+            f"— last serial: {tail}") from None
     if boot.proc.poll() is None:
         raise RuntimeError("guest did not power off after the install")
     boot.stop()

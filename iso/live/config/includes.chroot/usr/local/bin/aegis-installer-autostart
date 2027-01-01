@@ -58,7 +58,7 @@ sleep 8
 
 # single instance
 exec 9>/tmp/aegis-installer.lock
-flock -n 9 || exit 0
+flock -n 9 || { echo "guard: another instance holds the lock — exit"; exit 0; }
 
 export DISPLAY="${DISPLAY:-:0}"
 # calamares 3.2 (jammy 3.2.41.1) has NO -b/--branding flag — run 250
@@ -71,5 +71,18 @@ BR=""
 if calamares --help 2>&1 | grep -q -- '--branding'; then
     BR="-b aegis"
 fi
-echo "launching: sudo -E calamares $BR"
-exec sudo -E calamares $BR
+XA=""
+[ -n "${XAUTHORITY:-}" ] && XA="XAUTHORITY=$XAUTHORITY"
+echo "launching: sudo $XA DISPLAY=\"${DISPLAY:-:0}\" calamares $BR"
+# run 252 evidence: `sudo -E calamares` starts the wizard AS ROOT WITH THE
+# LIVE USER'S WHOLE ENVIRONMENT — the QStandardPaths warning
+# ("runtime directory '/run/user/1000' is not owned by UID 0") is the
+# visible tip: XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS and the Qt
+# platform-theme stack (QT_QPA_PLATFORMTHEME=cutefish -> fishui's theme
+# plugin dials com.cutefish.Settings over a session bus root cannot even
+# traverse, /run/user/1000 is 0700 ubuntu) all point at the USER session
+# while the process runs as root — the wizard then died silently within
+# seconds (run 53146537561: autostart fired, ONE warning, no process left
+# at +48s). Root gets a CLEAN env instead: only the X plumbing (DISPLAY +
+# XAUTHORITY, both the server requires) is passed explicitly.
+exec sudo $XA DISPLAY="${DISPLAY:-:0}" calamares $BR
