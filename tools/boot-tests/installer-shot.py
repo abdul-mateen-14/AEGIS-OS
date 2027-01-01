@@ -242,9 +242,16 @@ def main():
         # 4. visual proof — the wizard frame (and two follow-ups for safety),
         #    each gated on an aliveness re-probe so a crashed wizard can
         #    never ship a stale frame as evidence
-        for name, pause in (("installer-wizard-t1", 3),
-                            ("installer-wizard-t2", 4),
-                            ("installer-wizard-t3", 4)):
+        for name, pause in (("installer-wizard-t1", 40),
+                            ("installer-wizard-t2", 8),
+                            ("installer-wizard-t3", 8)):
+            # run 254: the aliveness gates all PASSED (pid 1214 alive through
+            # every re-probe — the clean-env launch cured the ~15s death) but
+            # the frames caught the console->X transition (t1 = systemd
+            # console text, t3 = black + cursor): that KVM runner booted the
+            # GL path in ~45s and the screendumps landed BEFORE the desktop
+            # painted. 40s after the hit the desktop is settled (dock,
+            # statusbar, wallpaper) and the wizard sits on top of it.
             time.sleep(pause)
             mark = len(buf)  # fresh aliveness verdict only (same stale-match rule)
             send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
@@ -255,7 +262,7 @@ def main():
             screendump(name)
         print("INSTALLER-SHOT: PASS — the AEGIS-branded wizard is on the live "
               "desktop (3 frames captured)", flush=True)
-        send("sudo systemctl poweroff")
+        send("sudo systemctl poweroff -i || sudo sh -c 'echo o > /proc/sysrq-trigger'")  # run 254: the DE power-manager's block inhibitor also gates root poweroff — same refusal class the install leg proved
         try:
             proc.wait(timeout=180)
         except Exception:

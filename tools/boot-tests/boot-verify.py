@@ -128,13 +128,15 @@ umount /target/dev /target/proc /target/sys
 umount /target
 sync
 echo "AEGIS-INSTALL: COMPLETE"
-# run 252 evidence: plain `systemctl poweroff` from a serial-getty session
-# is polkit-DENIED for the non-root user (ttyS0 sessions carry no seat/VT
-# -> allow_active never applies -> "Interactive authentication required")
-# -> the guest never powered off -> the harness's 300s qemu wait died at
-# t+300 (run 53146537561: INSTALL COMPLETE HIT at t649, FAIL at t+300).
-# Every other leg already uses sudo for exactly this reason.
-sudo systemctl poweroff
+# run 254 evidence: the script runs AS ROOT (sudo sh /tmp/it.sh), polkit is
+# not the gate any more — yet the guest did not power off: the artifact
+# serial shows ZERO shutdown messages after COMPLETE while the DE kept
+# logging 300s later. That is the DE power-manager's BLOCK INHIBITOR class:
+# logind refuses a non-interactive poweroff even from root when a blocking
+# inhibitor is held. -i ignores inhibitors; the sysrq fallback covers
+# logind being unreachable. (The script already synced and unmounted —
+# ext4 journal replay covers the rest on the reboot leg.)
+sudo systemctl poweroff -i || sudo sh -c 'echo o > /proc/sysrq-trigger'
 """
 
 
@@ -345,7 +347,7 @@ def leg_simple(args, mode):
     print(f"PASS: {mode} — ISO bootloader chain (GRUB {'BIOS' if mode=='bios' else 'UEFI'}) "
           f"-> live session, login + probes verified ({time.time()-t0:.0f}s)", flush=True)
     boot.screendump(f"{mode}-final")
-    boot.send("sudo systemctl poweroff")
+    boot.send("sudo systemctl poweroff -i || sudo sh -c 'echo o > /proc/sysrq-trigger'")
     boot.stop()
     cleanup_socks(boot)
 
@@ -427,7 +429,7 @@ def leg_install(args):
     print(f"PASS: reboot phase — installed system boots from disk, "
           f"all data survived ({time.time()-t0:.0f}s)", flush=True)
     boot2.screendump("reboot-final")
-    boot2.send("sudo systemctl poweroff")
+    boot2.send("sudo systemctl poweroff -i || sudo sh -c 'echo o > /proc/sysrq-trigger'")
     boot2.stop()
     cleanup_socks(boot2)
 
