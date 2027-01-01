@@ -165,7 +165,7 @@ def main():
         else:
             print("  WIZ-DIAG: markers not seen in the serial buffer", flush=True)
 
-    def wait(pattern, timeout, what):
+    def wait(pattern, timeout, what, mark=None):
         nonlocal buf
         rx = re.compile(pattern, re.M | re.S)
         t0 = time.time()
@@ -179,8 +179,15 @@ def main():
                     log.flush()
             except socket.timeout:
                 pass
-            tail = buf[-16384:].decode(errors="replace")
-            m = rx.search(tail)
+            # run 253: search ONLY bytes received after the caller's mark —
+            # the old tail-window search matched the OLDEST verdict in the
+            # last 16 KiB, and a stale WIZARD-PROBE=1 stayed first-in-line
+            # for hundreds of rounds (it scrolls out only after ~16 KiB of
+            # newer traffic) — the probe could never see a fresh 0, which
+            # is why every wizard round printed HIT verdicts that were all
+            # stale 1s while the wizard lived and died between polls.
+            region = (buf[mark:] if mark is not None else buf[-16384:])
+            m = rx.search(region.decode(errors="replace"))
             if m:
                 print(f"  [{now():.0f}s] HIT: {what}", flush=True)
                 return m
@@ -188,6 +195,8 @@ def main():
                 die(f"qemu exited (rc={proc.returncode}) while waiting for: {what}")
             if time.time() - t0 - last > 60:
                 last = int(time.time() - t0)
+                tail = (buf[mark:] if mark is not None else buf[-16384:])\
+                    .decode(errors="replace")
                 print(f"  [{now():.0f}s] still waiting: {what} ... "
                       f"{tail[-160:].replace(chr(10), ' | ')}", flush=True)
             time.sleep(0.2)
@@ -215,8 +224,9 @@ def main():
         hit = False
         rounds = 0
         while time.time() < deadline and not hit:
+            mark = len(buf)  # only a FRESH verdict may satisfy this round
             send("pgrep -x calamares; echo WIZARD-PROBE=$?")
-            m = wait(r"WIZARD-PROBE=(\d)", 60, "wizard probe verdict")
+            m = wait(r"WIZARD-PROBE=(\d)", 60, "wizard probe verdict", mark=mark)
             hit = m.group(1) == "0"
             if not hit:
                 rounds += 1
@@ -236,8 +246,9 @@ def main():
                             ("installer-wizard-t2", 4),
                             ("installer-wizard-t3", 4)):
             time.sleep(pause)
+            mark = len(buf)  # fresh aliveness verdict only (same stale-match rule)
             send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
-            m = wait(r"WIZARD-ALIVE=(\d)", 60, "wizard aliveness re-probe")
+            m = wait(r"WIZARD-ALIVE=(\d)", 60, "wizard aliveness re-probe", mark=mark)
             if m.group(1) != "0":
                 die("the wizard died before the frame was captured "
                     "(see the calamares stderr in the serial transcript)")
