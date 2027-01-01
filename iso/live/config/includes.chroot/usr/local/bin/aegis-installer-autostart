@@ -44,4 +44,14 @@ exec 9>/tmp/aegis-installer.lock
 flock -n 9 || exit 0
 
 export DISPLAY="${DISPLAY:-:0}"
-exec sudo -E calamares -b aegis
+# calamares 3.2 (jammy 3.2.41.1) has NO -b/--branding flag — run 250
+# evidence: `calamares: Unknown option 'b'` killed the wizard the moment
+# the autostart fired. 3.2 takes the branding component from the
+# `branding:` key in /etc/calamares/settings.conf (AEGIS ships
+# `branding: aegis` there); 3.3+ grew the -b flag. Probe --help so the
+# launcher is correct on both series.
+BR=""
+if calamares --help 2>&1 | grep -q -- '--branding'; then
+    BR="-b aegis"
+fi
+exec sudo -E calamares $BR

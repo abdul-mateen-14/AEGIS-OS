@@ -446,7 +446,11 @@ def main():
         # REAL capacity is mandatory — run 248 evidence: a 0-byte backing
         # file gives the guest a 0-sector disk, the virtio probe fails, and
         # sfdisk dies with 'cannot open /dev/vda' under set -e. Sparse
-        # truncate costs no host space until the guest writes.
+        # truncate costs no host space until the guest writes. The file
+        # must EXIST first — os.truncate does not create it (run 250:
+        # FileNotFoundError before qemu even started).
+        with open(args.disk, "ab"):
+            pass
         os.truncate(args.disk, args.disk_size_gb * 1024**3)
         print(f"scratch disk: {args.disk} ({args.disk_size_gb} GiB, sparse)", flush=True)
 

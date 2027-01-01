@@ -1111,7 +1111,7 @@ jobs:
         if: always()
         run: |
           ls -la boot-verify-out/ 2>/dev/null || true
-          for f in boot-verify-out/*.ppm 2>/dev/null; do :; done || true
+          for f in boot-verify-out/*.ppm; do :; done || true
           tail -5 boot-verify-out/*-serial.log 2>/dev/null || true
 
       - name: Upload boot-verify evidence

@@ -144,26 +144,35 @@ def main():
             send("")
             wait(r"@.+~\$", 90, "shell prompt")
         # 3. the session is up; the autostart (X socket + 8 s settle) then
-        #    launches the wizard. Poll for the calamares process — the probe
-        #    verdict must be a DIGIT (WIZARD-PROBE=0/1) so the serial echo of
-        #    the typed literal `$?` can never false-positive (0f31ebc's bug).
+        #    launches the wizard. Poll by EXACT process name (the cmdline
+        #    differs by series: 3.2 runs plain `calamares`, 3.3 may carry
+        #    -b aegis — run 250 proved the -b assumption wrong for 3.2) —
+        #    the probe verdict must be a DIGIT (WIZARD-PROBE=0/1) so the
+        #    serial echo of the typed literal `$?` can never false-positive
+        #    (0f31ebc's bug).
         deadline = time.time() + args.wizard_wait
         hit = False
         while time.time() < deadline and not hit:
-            send("pgrep -af 'calamares.*-b aegis' | grep -v pgrep; echo WIZARD-PROBE=$?")
+            send("pgrep -x calamares; echo WIZARD-PROBE=$?")
             m = wait(r"WIZARD-PROBE=(\d)", 60, "wizard probe verdict")
             hit = m.group(1) == "0"
             if not hit:
                 time.sleep(15)
         if not hit:
             die(f"the installer wizard never appeared within {args.wizard_wait}s")
-        # 4. visual proof — the wizard frame (and two follow-ups for safety)
-        time.sleep(25)  # let the window paint fully before the first frame
-        screendump("installer-wizard-t1")
-        time.sleep(10)
-        screendump("installer-wizard-t2")
-        time.sleep(10)
-        screendump("installer-wizard-t3")
+        # 4. visual proof — the wizard frame (and two follow-ups for safety),
+        #    each gated on an aliveness re-probe so a crashed wizard can
+        #    never ship a stale frame as evidence
+        for name, pause in (("installer-wizard-t1", 25),
+                            ("installer-wizard-t2", 10),
+                            ("installer-wizard-t3", 10)):
+            time.sleep(pause)
+            send("pgrep -x calamares; echo WIZARD-ALIVE=$?")
+            m = wait(r"WIZARD-ALIVE=(\d)", 60, "wizard aliveness re-probe")
+            if m.group(1) != "0":
+                die("the wizard died before the frame was captured "
+                    "(see the calamares stderr in the serial transcript)")
+            screendump(name)
         print("INSTALLER-SHOT: PASS — the AEGIS-branded wizard is on the live "
               "desktop (3 frames captured)", flush=True)
         send("sudo systemctl poweroff")
