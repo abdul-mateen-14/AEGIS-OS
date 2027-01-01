@@ -838,9 +838,12 @@ jobs:
           test -x iso/live/chroot/usr/bin/calamares
           test -f iso/live/chroot/etc/calamares/settings.conf
           grep -q 'aegis-final' iso/live/chroot/etc/calamares/settings.conf
+          grep -q 'shellprocess@aegis-final' iso/live/chroot/etc/calamares/settings.conf
           grep -q 'unpackfs' iso/live/chroot/etc/calamares/settings.conf
-          test -f iso/live/chroot/etc/calamares/modules/aegis-final/module.desc
-          test -f iso/live/chroot/etc/calamares/modules/aegis-final/aegis-final.conf
+          test -f iso/live/chroot/etc/calamares/modules/aegis-final.conf
+          # the stock shellprocess module must be present for the instance
+          test -d iso/live/chroot/usr/lib/x86_64-linux-gnu/calamares/modules/shellprocess
+          test -f iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
           test -f iso/live/chroot/etc/calamares/branding/aegis/branding.desc
           grep -q 'productName:         "AEGIS OS"' iso/live/chroot/etc/calamares/branding/aegis/branding.desc
           test -f iso/live/chroot/etc/calamares/branding/aegis/logo.png
