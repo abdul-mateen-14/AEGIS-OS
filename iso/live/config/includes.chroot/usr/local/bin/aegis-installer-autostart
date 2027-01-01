@@ -15,18 +15,35 @@
 # has NOPASSWD sudo, so sudo -E keeps DISPLAY/XAUTHORITY/HOME intact.
 set -u
 
+# Self-logging: every guard exit and calamares's own stderr lands in one
+# readable file. The session-script spawn line CANNOT redirect to
+# /var/log (the live user has no write there — the redirection error
+# kills the spawn silently before the script ever runs) and the XDG
+# autostart path does not redirect at all, so this is the only channel
+# the CI wizard probe can tail when the wizard fails to appear
+# (run 251: the module-search-path death was invisible because no one
+# read any log).
+mkdir -p "${HOME:-/tmp}/.cache"
+exec >>"${HOME:-/tmp}/.cache/aegis-installer-autostart.log" 2>&1
+echo "=== aegis-installer-autostart fired $(date -Is) cmdline: $(cat /proc/cmdline)"
+
 # CI screenshot runs keep the desktop clean
 if grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+    echo "guard: aegis-soft CI screenshot run — exit"
     exit 0
 fi
 
 # live medium only
 if [ ! -d /cdrom/casper ] && [ ! -d /run/live/medium/casper ]; then
+    echo "guard: no live medium (installed system) — exit"
     exit 0
 fi
 
 # calamares must exist
-[ -x /usr/bin/calamares ] || exit 0
+if [ ! -x /usr/bin/calamares ]; then
+    echo "guard: /usr/bin/calamares missing — exit"
+    exit 0
+fi
 
 # wait for the X socket (up to 4 minutes, then give up quietly)
 i=0
@@ -34,7 +51,7 @@ while [ ! -e /tmp/.X11-unix/X0 ] && [ "$i" -lt 240 ]; do
     sleep 1
     i=$((i + 1))
 done
-[ -e /tmp/.X11-unix/X0 ] || exit 0
+[ -e /tmp/.X11-unix/X0 ] || { echo "guard: X socket never appeared in 240s — exit"; exit 0; }
 
 # let the shell settle (panel, wallpaper, dock) before the window pops
 sleep 8
@@ -54,4 +71,5 @@ BR=""
 if calamares --help 2>&1 | grep -q -- '--branding'; then
     BR="-b aegis"
 fi
+echo "launching: sudo -E calamares $BR"
 exec sudo -E calamares $BR

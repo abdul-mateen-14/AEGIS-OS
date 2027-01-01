@@ -97,9 +97,13 @@ exec dbus-run-session -- sh -c '
     # the disk installer: live medium only, single-instance guarded, waits
     # for the X socket itself — a no-op on installed systems (see the
     # script header). CI screenshot runs (aegis-soft) never open it.
+    # The script redirects ITS OWN output to ~/.cache (run 251: this
+    # spawn line used to redirect to /var/log, which the live user cannot
+    # write — the redirection error killed the spawn silently before the
+    # autostart ever ran; the desktop entry carried it alone after that).
     sh -c "until [ -e /tmp/.X11-unix/X0 ]; do sleep 0.5; done;
            exec /usr/local/bin/aegis-installer-autostart
-           >>/var/log/aegis-installer-autostart.log 2>&1" &
+           >>$HOME/.cache/aegis-installer-autostart.log 2>&1" &
     sh -c "until [ -e /tmp/.X11-unix/X0 ]; do sleep 0.5; done;
            mkdir -p $HOME/.cache;
            DISPLAY=:0 exec /usr/bin/aegis-roundcorners

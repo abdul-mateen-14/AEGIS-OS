@@ -98,6 +98,15 @@ printf 'UUID=%s / ext4 defaults,relatime 0 1\n' "$ROOT_UUID" > /target/etc/fstab
 # 6. user creation (the users module: sudoersGroup sudo + AEGIS seat groups)
 chroot /target useradd -m -s /bin/bash -c "AEGIS Install Test" aegis-test
 echo 'aegis-test:aegistest' | chroot /target chpasswd
+# run 251 evidence: the unpacked jammy rootfs has NO lpadmin group (no
+# CUPS in the ISO package set) — usermod died under set -e right after
+# SQUASHFS-DONE (serial: `usermod: group 'lpadmin' does not exist` ->
+# shell prompt) and grub never installed -> 1200s TIMEOUT. The Calamares
+# users module creates its default groups in the target
+# (UsersJob.cpp ensureGroupsExistInTarget -> groupadd); mirror that.
+for g in sudo adm video audio input render plugdev netdev cdrom lpadmin; do
+    chroot /target groupadd -f "$g"
+done
 chroot /target usermod -aG sudo,adm,video,audio,input,render,plugdev,netdev,cdrom,lpadmin aegis-test
 # 7. CI-visible serial console on the installed system (the grubcfg module
 #    copies live kernel parameters; keep the COM1 pair for the driver)

@@ -104,6 +104,55 @@ def main():
         except Exception:
             pass
 
+    def wait_quiet(pattern, timeout):
+        """wait() without die() — for the diagnostic legs."""
+        nonlocal buf
+        rx = re.compile(pattern, re.M | re.S)
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            try:
+                data = ser.recv(4096)
+                if data:
+                    buf += data
+                    log.write(data)
+                    log.flush()
+            except socket.timeout:
+                pass
+            tail = buf[-16384:].decode(errors="replace")
+            if rx.search(tail):
+                return True
+            if proc.poll() is not None:
+                return False
+            time.sleep(0.2)
+        return False
+
+    def dump_diag():
+        """Pull the launcher's own log + calamares state into the job log.
+
+        The wizard's death rattle lives in the guest's
+        ~/.cache/aegis-installer-autostart.log (guard exits, sudo errors,
+        calamares stderr). 15s-cadence pgrep polling can never see why a
+        wizard died — this leg tails the log over serial and PRINTS the
+        captured region so the GitHub job log carries the answer
+        (run 251: 'Module aegis-final@aegis-final not found in module
+        search paths' sat in the run serial unnoticed for a whole round).
+        """
+        print("  WIZ-DIAG: pulling the launcher log + calamares state", flush=True)
+        send("echo WIZ-DIAG-BEGIN")
+        send("tail -n 40 $HOME/.cache/aegis-installer-autostart.log 2>&1")
+        send("pgrep -af 'calamares|aegis-installer' | grep -v pgrep || echo pgrep-none")
+        send("ls /etc/calamares/modules/ 2>&1")
+        send("grep -A2 modules-search /etc/calamares/settings.conf 2>&1")
+        send("calamares --version 2>&1 | head -1")
+        send("echo WIZ-DIAG-END", delay=0.6)
+        wait_quiet(r"WIZ-DIAG-END", 25)
+        tail = buf[-16384:].decode(errors="replace")
+        i = tail.find("WIZ-DIAG-BEGIN")
+        if i >= 0:
+            print("  WIZ-DIAG transcript:\n" + tail[i:i + 2400], flush=True)
+        else:
+            print("  WIZ-DIAG: markers not seen in the serial buffer", flush=True)
+
     def wait(pattern, timeout, what):
         nonlocal buf
         rx = re.compile(pattern, re.M | re.S)
@@ -152,13 +201,18 @@ def main():
         #    (0f31ebc's bug).
         deadline = time.time() + args.wizard_wait
         hit = False
+        rounds = 0
         while time.time() < deadline and not hit:
             send("pgrep -x calamares; echo WIZARD-PROBE=$?")
             m = wait(r"WIZARD-PROBE=(\d)", 60, "wizard probe verdict")
             hit = m.group(1) == "0"
             if not hit:
+                rounds += 1
+                if rounds % 4 == 0:
+                    dump_diag()
                 time.sleep(15)
         if not hit:
+            dump_diag()
             die(f"the installer wizard never appeared within {args.wizard_wait}s")
         # 4. visual proof — the wizard frame (and two follow-ups for safety),
         #    each gated on an aliveness re-probe so a crashed wizard can
