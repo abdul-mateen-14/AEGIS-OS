@@ -954,9 +954,23 @@ jobs:
           sha256sum "$RENAMED" > SHA256SUMS
           split -b 700M -d "$RENAMED" "$RENAMED.vol"
           sha256sum "$RENAMED".vol* >> SHA256SUMS
+          # Round-trip proof (run 251: the user's "Failed to load
+          # ldlinux.c32" screenshot is EXACTLY what an incomplete image
+          # produces — ISOLINUX's first stage lives in the first 32 KiB
+          # and starts fine, ldlinux.c32 sits beyond the gap and is
+          # unreadable): the shipped volumes must reassemble to the hash
+          # CI boot-verified. A mismatch here fails the release before
+          # anything is published.
+          RT=$(cat "$RENAMED".vol* | sha256sum | cut -d' ' -f1)
+          ORIG=$(head -1 SHA256SUMS | cut -d' ' -f1)
+          if [ "$RT" != "$ORIG" ]; then
+            echo "VOLUME ROUND-TRIP MISMATCH: $RT vs $ORIG — refusing to publish"
+            exit 1
+          fi
+          echo "volume round-trip verified: $RT"
           ls -la
           cd ../..
-          NOTES=$(printf 'Automated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nThe ISO is split into 700 MiB volumes — GitHub caps release assets at 2 GiB. Reassemble before writing to USB:\n\n  cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume. The Aegis apps (browser, calculator, text editor, system monitor, files, ID) are baked INTO the ISO — no separate packages.\n\nBoot the ISO in a VM (BIOS or UEFI both work) or write it to USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live, and the "Install AEGIS OS" icon installs to your disk: it erases the target disk, installs the complete system, and after the restart the machine boots from the installed OS with every file kept. CI boots this exact ISO through its own GRUB bootloader in SeaBIOS and UEFI (OVMF) and performs a full disk install + reboot + persistence verification before publishing (see the boot-verify job).' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
+          NOTES=$(printf 'HOW TO INSTALL (read this first)\n\n1. Download ALL FOUR .vol files into ONE directory (missing one = a truncated image).\n2. Reassemble: cat AegisOS-1.0.%s-amd64.iso.vol* > aegis-os-1.0.%s.iso\n3. VERIFY before burning: sha256sum aegis-os-1.0.%s.iso must print the FIRST hash line of SHA256SUMS. A mismatch means the download is incomplete — the USB/VM will fail to boot with "Failed to load ldlinux.c32" (ISOLINUX starts from the first 32 KiB, then cannot read the rest of a truncated image).\n4. Write to USB: sudo dd if=aegis-os-1.0.%s.iso of=/dev/sdX bs=4M status=progress conv=fsync (replace /dev/sdX with your stick; Rufus must be in DD mode, or use Etcher). In VMware/VirtualBox attach the reassembled .iso as a CD-ROM.\n\n---\n\nAutomated build (run %s). The shipped ISO stamps /etc/aegis-release with this version; aegis-update-check compares it against this release tag through the System update app.\n\nSHA256SUMS carries the hash of the reassembled image (first line) and of every volume. The Aegis apps (browser, calculator, text editor, system monitor, files, ID) are baked INTO the ISO — no separate packages.\n\nBoot the ISO in a VM (BIOS or UEFI both work) or write it to USB — the desktop, the Dynamic Island, the rounded dock and the identity stack come up live, and the "Install AEGIS OS" icon installs to your disk: it erases the target disk, installs the complete system, and after the restart the machine boots from the installed OS with every file kept. CI boots this exact ISO through its own GRUB bootloader in SeaBIOS and UEFI (OVMF) and as a raw USB disk, then performs a full disk install + reboot + persistence verification before publishing (the boot-verify gate).' "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}" "${GITHUB_RUN_NUMBER}")
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             && gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes || true
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \

@@ -55,6 +55,16 @@ jobs:
           sha256sum "$ISO" > SHA256SUMS
           split -b 700M -d "$ISO" "$ISO.vol"
           sha256sum "$ISO".vol* >> SHA256SUMS
+          # round-trip proof (run 251): the shipped volumes must reassemble
+          # to the hash CI boot-verified — an incomplete image is exactly
+          # what boots "Failed to load ldlinux.c32" on the user's machine.
+          RT=$(cat "$ISO".vol* | sha256sum | cut -d' ' -f1)
+          ORIG=$(head -1 SHA256SUMS | cut -d' ' -f1)
+          if [ "$RT" != "$ORIG" ]; then
+            echo "VOLUME ROUND-TRIP MISMATCH: $RT vs $ORIG — refusing to publish"
+            exit 1
+          fi
+          echo "volume round-trip verified: $RT"
           cat SHA256SUMS
           cd /tmp/shots && zip -qr /tmp/aegis-screenshots.zip .
           cd /tmp/debs && zip -qr /tmp/aegis-debs.zip .
