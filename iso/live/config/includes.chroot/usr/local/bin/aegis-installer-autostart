@@ -27,8 +27,13 @@ mkdir -p "${HOME:-/tmp}/.cache"
 exec >>"${HOME:-/tmp}/.cache/aegis-installer-autostart.log" 2>&1
 echo "=== aegis-installer-autostart fired $(date -Is) cmdline: $(cat /proc/cmdline)"
 
-# CI screenshot runs keep the desktop clean
-if grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+# CI screenshot runs keep the desktop clean — EXCEPT the installer-wizard
+# leg, which deliberately pins the same software render path (aegis-soft,
+# run 255: the GL ladder never paints on runner VMs) and opts into the
+# wizard with an explicit aegis-wizard flag (run 255 evidence: the leg's
+# own autostart log — "guard: aegis-soft CI screenshot run — exit" twice,
+# both spawn paths — the wizard could never launch on the path that paints)
+if grep -q 'aegis-soft' /proc/cmdline 2>/dev/null && ! grep -q 'aegis-wizard' /proc/cmdline 2>/dev/null; then
     echo "guard: aegis-soft CI screenshot run — exit"
     exit 0
 fi

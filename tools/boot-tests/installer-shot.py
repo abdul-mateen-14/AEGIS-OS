@@ -77,7 +77,7 @@ def main():
                  # without a DRI driver — the -cdrom stays attached so
                  # casper finds the live medium)
                  "boot=casper quiet splash plymouth.ignore-serial-consoles "
-                 "aegis-soft "
+                 "aegis-soft aegis-wizard "
                  "vt.global_cursor_default=0 "
                  "console=tty1 console=ttyS0"]
     qemu += ["-cdrom", args.iso]
@@ -126,7 +126,7 @@ def main():
         except Exception:
             pass
 
-    def wait_quiet(pattern, timeout):
+    def wait_quiet(pattern, timeout, mark=None):
         """wait() without die() — for the diagnostic legs."""
         nonlocal buf
         rx = re.compile(pattern, re.M | re.S)
@@ -140,8 +140,8 @@ def main():
                     log.flush()
             except socket.timeout:
                 pass
-            tail = buf[-16384:].decode(errors="replace")
-            if rx.search(tail):
+            region = (buf[mark:] if mark is not None else buf[-16384:])
+            if rx.search(region.decode(errors="replace")):
                 return True
             if proc.poll() is not None:
                 return False
@@ -160,6 +160,7 @@ def main():
         search paths' sat in the run serial unnoticed for a whole round).
         """
         print("  WIZ-DIAG: pulling the launcher log + calamares state", flush=True)
+        dmark = len(buf)  # fresh-marker rule applies to the diag legs too
         send("echo WIZ-DIAG-BEGIN")
         send("tail -n 40 $HOME/.cache/aegis-installer-autostart.log 2>&1")
         send("pgrep -af 'calamares|aegis-installer' | grep -v pgrep || echo pgrep-none")
@@ -179,11 +180,11 @@ def main():
         send("timeout 30 sudo DISPLAY=:0 calamares >/tmp/cal-fore.log 2>&1; echo FORE-EXIT=$?")
         send("tail -n 30 /tmp/cal-fore.log 2>&1")
         send("echo WIZ-DIAG-END", delay=0.6)
-        wait_quiet(r"WIZ-DIAG-END", 75)
-        tail = buf[-65536:].decode(errors="replace")
-        i = tail.find("WIZ-DIAG-BEGIN")
+        wait_quiet(r"WIZ-DIAG-END", 75, mark=dmark)
+        region = buf[dmark:].decode(errors="replace")
+        i = region.find("WIZ-DIAG-BEGIN")
         if i >= 0:
-            print("  WIZ-DIAG transcript:\n" + tail[i:i + 6000], flush=True)
+            print("  WIZ-DIAG transcript:\n" + region[i:i + 6000], flush=True)
         else:
             print("  WIZ-DIAG: markers not seen in the serial buffer", flush=True)
 
