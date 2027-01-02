@@ -567,8 +567,14 @@ jobs:
         # +aegis1 version so it supersedes the stock deb.
         run: |
           git clone --quiet --depth 1 https://github.com/cutefishos-ubuntu/kwin-plugins /tmp/kwp
+          # regenerate the dot SVGs at the old-shell geometry (12 px dot on
+          # the 20 px imgRect the decoration patch below installs)
+          python3 iso/patches/kwin-traffic-lights/gen-svg.py
           cp -v iso/patches/kwin-traffic-lights/images/light/*.svg /tmp/kwp/plugins/decoration/images/light/
           cp -v iso/patches/kwin-traffic-lights/images/dark/*.svg /tmp/kwp/plugins/decoration/images/dark/
+          # the geometry lives in the C++: 30 px cells with 8 px spacing and
+          # a hardcoded 24 px imgRect — patched to the fishui contract
+          bash iso/patches/kwin-traffic-lights/patch-decoration.sh /tmp/kwp
           sed -i 's/(0.8) UNRELEASED/(0.8aegis1) stable/' /tmp/kwp/debian/changelog
           head -1 /tmp/kwp/debian/changelog
           mkdir -p /tmp/kwpout iso/live/config/packages.chroot
@@ -850,6 +856,19 @@ jobs:
           grep -q "property int buttonSize: 20" "$LOOSE" || { echo 'FAIL: the loose Window.qml the apps load is not the traffic-light geometry'; exit 1; }
           ! grep -q "property int buttonSize: 31" "$LOOSE"
           echo "traffic lights: fishui 0.8aegis1 installed, hues verified in libFishUI.so, geometry verified in the loose Window.qml"
+          # the kwin decoration (Qt Widgets' titlebars — the installer!) must
+          # carry the same anatomy: hues compiled into the plugin .so, the
+          # patched 20px cells in the C++ (visible via the regenerated SVGs
+          # it embeds) and the close-first button order in skel kwinrc
+          KDEC=$(find iso/live/chroot -name 'org.cutefish.decoration*.so' | head -1)
+          [ -n "$KDEC" ] || KDEC=$(find iso/live/chroot -path '*decoration*' -name '*.so' | head -1)
+          test -n "$KDEC" || { echo 'FAIL: no kwin decoration plugin in the chroot'; exit 1; }
+          for hue in FF5F57 FEBC2E 28C840; do
+            grep -qa "$hue" "$KDEC" || { echo "FAIL: $hue missing from $KDEC"; exit 1; }
+          done
+          grep -q 'ButtonsOnRight' iso/live/chroot/etc/skel/.config/kwinrc || { echo 'FAIL: kwinrc has no ButtonsOnRight (old-shell button order)'; exit 1; }
+          grep -q 'XIA' iso/live/chroot/etc/skel/.config/kwinrc || { echo 'FAIL: kwinrc ButtonsOnRight is not XIA (close first)'; exit 1; }
+          echo "traffic lights: kwin decoration hues verified, ButtonsOnRight=XIA in skel kwinrc"
           if [ -f iso/live/chroot/usr/bin/aegis-system-monitor ]; then echo 'system monitor: SHIPPED'; else echo 'system monitor: pending aegis-apps-jammy (tolerant)'; fi
           if [ -f iso/live/chroot/usr/bin/aegis-text-editor ]; then echo 'text editor: SHIPPED'; else echo 'text editor: pending aegis-apps-jammy (tolerant)'; fi
           # boot text contract: the ISO volume id must be AEGIS-branded
