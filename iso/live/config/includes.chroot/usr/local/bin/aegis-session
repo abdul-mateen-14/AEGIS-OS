@@ -62,6 +62,13 @@ if grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
 elif grep -q 'aegis-gl' /proc/cmdline 2>/dev/null; then
     unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
     echo "aegis-session: GL render path (forced by cmdline; kwin OpenGL compositing)"
+elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+    # explicit override wins over everything, even a probed real GPU
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export QT_QUICK_BACKEND=software
+    export GALLIUM_DRIVER=softpipe
+    export KWIN_COMPOSE=NONE
+    echo "aegis-session: software render path (forced by cmdline)"
 else
     # probe: /sys/class/drm/card*/device/driver -> kernel driver name; the
     # GL path only if that kernel driver has an installed mesa companion
@@ -88,13 +95,6 @@ else
     if [ "$gl_hw" != "no" ]; then
         unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
         echo "aegis-session: GL render path (accelerated GPU $gl_hw; kwin OpenGL compositing)"
-    elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
-        # explicit request wins over the /dev/kvm softpipe preference
-        export LIBGL_ALWAYS_SOFTWARE=1
-        export QT_QUICK_BACKEND=software
-        export GALLIUM_DRIVER=softpipe
-        export KWIN_COMPOSE=NONE
-        echo "aegis-session: software render path (forced by cmdline)"
     elif [ -e /dev/kvm ]; then
         # KVM fast CPU but no accelerated GPU (runner VM, driverless
         # hypervisor GPU): softpipe compositing — full effects, no JIT
