@@ -48,11 +48,14 @@ export async function onRequestDelete({ request, env }) {
       });
     }
 
-    // Portal rows: sessions, passkeys, linked tokens.
+    // Portal rows: sessions, passkeys, linked tokens — and the stored avatar
+    // picture (avatars.user_id is the account's id; the picture is account
+    // data, it must not outlive the account).
     await env.IDDB.batch([
       env.IDDB.prepare('DELETE FROM portal_sessions WHERE user_id = ? OR email = ?').bind(realUserId ?? session.user_id, session.email),
       env.IDDB.prepare('DELETE FROM passkeys WHERE user_id = ? OR email = ?').bind(realUserId ?? session.user_id, session.email),
       env.IDDB.prepare('DELETE FROM linked_tokens WHERE user_id = ? OR email = ?').bind(realUserId ?? session.user_id, session.email),
+      env.IDDB.prepare('DELETE FROM avatars WHERE user_id = ?').bind(realUserId ?? session.user_id),
     ]);
 
     return json({ ok: true }, 200, { 'Set-Cookie': destroyCookie() });

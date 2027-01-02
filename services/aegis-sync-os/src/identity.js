@@ -24,6 +24,53 @@ export function normalizeUsername(raw) {
 }
 
 /**
+ * Deterministic fallback username derived from the account email.
+ *
+ * WHY: the primary backend's users.username is nullable (and its register
+ * endpoint currently drops the field entirely), yet the whole OS identity
+ * surface is keyed on username — /api/avatar/<username> on the portal, the
+ * public /v1/os/identity/:username route, the Aegis ID card. A NULL username
+ * made the avatar upload permanently 409 for every newer account.
+ *
+ * Derived from the email local-part so the value is STABLE across logins;
+ * invalid characters are stripped, short/empty local-parts are padded from
+ * the user id, and the caller resolves collisions with a user-id suffix
+ * (usernameFor in index.js). An explicit browser username ALWAYS wins.
+ */
+export function deriveUsernameBase(email, userId) {
+  const local = String(email ?? '').split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const idChars = String(userId ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  let base = local;
+  if (base.length < 3) base = `${base}user${idChars.slice(0, 8)}`;
+  if (base.length < 3) base = `user${idChars.slice(0, 12)}`;
+  if (base.length > 24) base = base.slice(0, 24).replace(/[_-]+$/, '');
+  if (base.length < 3) base = `user${idChars.slice(0, 12)}`.slice(0, 24);
+  return base;
+}
+
+/**
+ * The identities upsert used by PUT /v1/os/identity. INSERT backfills a
+ * missing row; the ON CONFLICT branch updates ONLY the fields present in
+ * the request body (+ updated_at), so field-absent = keep, field-null =
+ * clear. Returned as (sql, bindCount) and UNIT-TESTED for placeholder
+ * parity — D1 rejects a bind-count mismatch with a bare runtime error,
+ * which shipped as "Internal server error" on every identity write.
+ */
+export function buildIdentityUpsert(hasAvatar, hasDisplay) {
+  if (!hasAvatar && !hasDisplay) return null;
+  const sets = [];
+  if (hasAvatar) sets.push('avatar_url = ?');
+  if (hasDisplay) sets.push('display_name = ?');
+  sets.push('updated_at = ?');
+  return {
+    sql: `INSERT INTO identities (user_id, email, username, avatar_url, display_name, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET ${sets.join(', ')}`,
+    bindCount: 6 + sets.length,
+  };
+}
+
+/**
  * Validates an OS avatar URL. OS-owned field: https only, no data:/blob:
  * URIs, bounded length — it is rendered by Aegis ID and the browser UI.
  */

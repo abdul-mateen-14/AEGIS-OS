@@ -2,6 +2,8 @@
 // Live smoke for the Aegis ID portal at https://aegis-id.pages.dev
 // Env: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, BROWSER_DB_ID
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { deriveUsernameBase } from '../../aegis-sync-os/src/identity.js';
 import { decryptItem, deriveCredentials, encryptItem, generateVaultKey, unwrapVaultKey, wrapVaultKey, b64ToBytes, bytesToB64 } from '../public/lib/aegis-crypto.mjs';
 import { VirtualAuthenticator } from './virtual-authenticator.mjs';
 import { serializeAssertion, serializeCreation } from '../public/lib/webauthn-wire.mjs';
@@ -12,6 +14,7 @@ const CF = 'https://api.cloudflare.com/client/v4';
 const ACC = process.env.CLOUDFLARE_ACCOUNT_ID;
 const TOK = process.env.CLOUDFLARE_API_TOKEN;
 const BDB = process.env.BROWSER_DB_ID;
+const IDDB = process.env.PORTAL_DB_ID; // the portal's OWN database (avatars table)
 
 let pass = 0, fail = 0;
 const check = (name, cond, extra = '') => { (cond ? pass++ : fail++, console.log(`  ${cond ? 'PASS' : 'FAIL'} ${name}${cond ? '' : ' ' + extra}`)); };
@@ -75,7 +78,8 @@ r = await call('POST', '/api/auth/register', {
 check('register ok + cookie', r.status === 200 && r.data.ok === true && !!cookie, JSON.stringify(r.data));
 const userId = r.data?.user?.user_id;
 r = await call('GET', '/api/auth/me');
-check('me: profile assembled', r.status === 200 && r.data.email === email && r.data.username === username && r.data.sync_linked === true, JSON.stringify(r.data));
+const derivedUsername = deriveUsernameBase(email, userId);
+check('me: profile assembled', r.status === 200 && r.data.email === email && (r.data.username === username || r.data.username === derivedUsername) && r.data.sync_linked === true, JSON.stringify(r.data));
 check('me: field sources documented', r.data.field_sources?.avatar_url === 'os' && r.data.field_sources?.email === 'browser');
 
 // ---------- 3. profile + connections ----------
@@ -87,6 +91,23 @@ check('http avatar rejected', r.status >= 400);
 r = await call('GET', '/api/account/connections');
 check('connections: portal + browser + OS devices', r.status === 200 && (r.data.portal?.length ?? 0) >= 1 && (r.data.browser?.length ?? 0) >= 1 && (r.data.os?.length ?? 0) >= 1, JSON.stringify(r.data).slice(0, 160));
 check('connections: portal-web device visible', (r.data.browser ?? []).some((d) => d.id === 'aegis-id-portal-web') && (r.data.os ?? []).some((d) => d.id === 'aegis-id-portal-web'));
+
+// ---------- 3b. avatar upload: the picture lives ON the account ----------
+console.log('\n[3b] avatar upload (stored on the account, served by the portal)');
+const jpegB64 = readFileSync(new URL('./fixtures/avatar.jpg', import.meta.url)).toString('base64');
+r = await call('PUT', '/api/account/avatar', { data_b64: jpegB64, mime: 'image/jpeg' });
+check('avatar upload 200 + account-linked url', r.status === 200 && r.data.avatar_url?.startsWith(`${BASE}/api/avatar/`), JSON.stringify(r.data).slice(0, 200));
+const servedName = r.data.avatar_url?.split('/api/avatar/')[1]?.split('?')[0];
+let img = await fetch(`${BASE}/api/avatar/${servedName}`);
+check('avatar served with image bytes', img.status === 200 && (img.headers.get('content-type') ?? '').startsWith('image/') && (await img.arrayBuffer()).byteLength > 100, `${img.status} ${img.headers.get('content-type')}`);
+r = await call('GET', '/api/auth/me');
+check('me carries the avatar link', r.status === 200 && !!r.data.avatar_url, JSON.stringify(r.data).slice(0, 200));
+r = await call('DELETE', '/api/account/avatar');
+check('avatar remove 200', r.status === 200 && r.data.ok === true, r.text.slice(0, 120));
+img = await fetch(`${BASE}/api/avatar/${servedName}`);
+check('avatar 404 after remove', img.status === 404, String(img.status));
+r = await call('PUT', '/api/account/avatar', { data_b64: jpegB64, mime: 'image/jpeg' });
+check('avatar re-upload 200 (for the delete cascade check)', r.status === 200, r.text.slice(0, 160));
 
 // ---------- 4. change password ----------
 console.log('\n[4] change password');
@@ -183,6 +204,12 @@ r = await call('DELETE', '/api/account', { verifier_b64: bytesToB64(newCred.veri
 check('account deleted via portal', r.status === 200 && r.data.ok === true, JSON.stringify(r.data));
 const gone = await d1(`SELECT COUNT(*) AS n FROM users WHERE email = '${email}'`);
 check('primary backend user row gone', gone[0].n === 0);
+const avatarRows = await fetch(`${CF}/accounts/${ACC}/d1/database/${IDDB}/query`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${TOK}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ sql: 'SELECT COUNT(*) AS n FROM avatars WHERE user_id = ?', params: [userId] }),
+}).then((x) => x.json());
+check('stored avatar picture deleted with the account', avatarRows.result?.[0]?.results?.[0]?.n === 0, JSON.stringify(avatarRows.result?.[0]?.results));
 const after = (await counts())[0];
 console.log('browser DB after:', JSON.stringify(after));
 check('browser DB identical to baseline', after.users === baseline.users && after.sync_items === baseline.sync_items && after.sessions === baseline.sessions && after.devices === baseline.devices);

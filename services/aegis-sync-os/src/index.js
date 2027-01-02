@@ -32,7 +32,7 @@ import {
   utf8,
 } from './util.js';
 import { browserFirst, browserPrepare } from './guard.js';
-import { normalizeUsername, OS_ITEM_TYPES, validateAvatarUrl, validateDisplayName, VALID_PLATFORMS } from './identity.js';
+import { buildIdentityUpsert, deriveUsernameBase, normalizeUsername, OS_ITEM_TYPES, validateAvatarUrl, validateDisplayName, VALID_PLATFORMS } from './identity.js';
 
 // ---------- rate limiting (OS-owned table) ----------
 
@@ -58,6 +58,22 @@ function clientIp(request) {
 
 async function sha256Text(text) {
   return bytesToB64(await sha256(utf8.encode(text))).slice(0, 22);
+}
+
+/**
+ * Resolves the username an identity row should carry. An explicit browser
+ * username ALWAYS wins; otherwise one is derived from the email local-part
+ * (deriveUsernameBase) so accounts registered without a username are still
+ * addressable (/api/avatar/<username>, public identity route, ID card).
+ * Collisions with a DIFFERENT account's username get a user-id suffix.
+ */
+async function usernameFor(env, userId, email, browserUsername) {
+  if (browserUsername) return browserUsername;
+  const base = deriveUsernameBase(email, userId);
+  const taken = await env.OS.prepare('SELECT user_id FROM identities WHERE username = ?').bind(base).first();
+  if (!taken || taken.user_id === userId) return base;
+  const idChars = String(userId).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return `${base.slice(0, 19)}-${idChars.slice(-4)}`;
 }
 
 // ---------- auth against the browser identity (read-only) ----------
@@ -140,13 +156,23 @@ async function handleLogin(request, env) {
   const { accessToken, refreshToken } = await createSession(env, user.id, body.device);
 
   // Cache the reused identity fields into the OS-owned profile row; avatar
-  // and display name are preserved if the identity already exists.
+  // and display name are preserved if the identity already exists. The
+  // conflict branch deliberately does NOT touch username — an existing name
+  // is never clobbered by a login (browser rows that lost their username
+  // must not rename accounts that already have one).
+  const username = await usernameFor(env, user.id, user.email, user.username ?? null);
   await env.OS.prepare(
     `INSERT INTO identities (user_id, email, username, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, username = excluded.username, updated_at = excluded.updated_at`,
-  ).bind(user.id, user.email, user.username ?? null, nowSec()).run();
+     ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at`,
+  ).bind(user.id, user.email, username, nowSec()).run();
+  // Rows created before the derived-username fallback carry NULL — backfill
+  // them once (existing names are never overwritten).
+  if (!user.username) {
+    await env.OS.prepare('UPDATE identities SET username = ? WHERE user_id = ? AND username IS NULL')
+      .bind(username, user.id).run();
+  }
 
-  const identity = await env.OS.prepare('SELECT avatar_url, display_name FROM identities WHERE user_id = ?').bind(user.id).first();
+  const identity = await env.OS.prepare('SELECT username, avatar_url, display_name FROM identities WHERE user_id = ?').bind(user.id).first();
 
   return json({
     access_token: accessToken,
@@ -163,7 +189,7 @@ async function handleLogin(request, env) {
       vault_nonce_b64: bytesToB64(user.vault_nonce),
     },
     identity: {
-      username: user.username ?? null,
+      username: identity?.username ?? username,
       avatar_url: identity?.avatar_url ?? null,
       display_name: identity?.display_name ?? null,
     },
@@ -225,14 +251,16 @@ async function handleGetIdentity(request, env, auth) {
     .bind(auth.userId).first();
   if (!row) {
     // Logged in before the identities table existed; backfill from the
-    // browser (read-only) so the profile is never half-empty.
+    // browser (read-only) so the profile is never half-empty. Username falls
+    // back to the email-derived value when the browser row has none.
     const user = await browserFirst(env.BROWSER, 'SELECT email, username FROM users WHERE id = ?', auth.userId);
+    const username = await usernameFor(env, auth.userId, user?.email, user?.username ?? null);
     await env.OS.prepare('INSERT INTO identities (user_id, email, username, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO NOTHING')
-      .bind(auth.userId, user?.email ?? null, user?.username ?? null, nowSec()).run();
+      .bind(auth.userId, user?.email ?? null, username, nowSec()).run();
     return json({
       user_id: auth.userId,
       email: user?.email ?? null,
-      username: user?.username ?? null,
+      username,
       avatar_url: null,
       display_name: null,
       field_sources: { email: 'browser', username: 'browser', avatar_url: 'os', display_name: 'os' },
@@ -255,38 +283,42 @@ async function handlePutIdentity(request, env, auth) {
 
   const row = await env.OS.prepare('SELECT email, username FROM identities WHERE user_id = ?').bind(auth.userId).first();
   let email = row?.email ?? null;
-  let username = row?.username ?? null;
   if (!row) {
     const user = await browserFirst(env.BROWSER, 'SELECT email, username FROM users WHERE id = ?', auth.userId);
     email = user?.email ?? null;
-    username = user?.username ?? null;
   }
+  // Browser username wins; otherwise derive (and keep the row backfilled —
+  // the conflict branch below never touches username).
+  const username = await usernameFor(env, auth.userId, email, row?.username ?? null);
 
   // Field-absent = keep; field-null = CLEAR — the contract validateAvatarUrl
   // documents ("or null to clear"). The old blanket COALESCE made null a
   // no-op, so clearing the avatar from any client silently did nothing.
   // The upsert still backfills the row on first write from the INSERT values.
-  const sets = [];
-  const bind = [];
-  if ('avatar_url' in body) {
-    sets.push('avatar_url = ?');
-    bind.push(avatar);
-  }
-  if ('display_name' in body) {
-    sets.push('display_name = ?');
-    bind.push(display);
-  }
-  if (sets.length === 0) {
+  //
+  // Bind layout (parity asserted by test): 6 INSERT values, then the SET
+  // values in the same order as buildIdentityUpsert's SET clause (avatar,
+  // display, updated_at). The stray trailing auth.userId bind that used to
+  // live here (left over from the removed `WHERE user_id = ?` of the old
+  // COALESCE form) made D1 reject EVERY identity write with a bare
+  // parameter-count error — the portal's "Internal server error" avatar bug.
+  const now = nowSec();
+  const setBinds = [];
+  if ('avatar_url' in body) setBinds.push(avatar);
+  if ('display_name' in body) setBinds.push(display);
+  const upsert = buildIdentityUpsert('avatar_url' in body, 'display_name' in body);
+  if (!upsert) {
     throw new ApiError(400, 'invalid_request', 'Nothing to update: send avatar_url and/or display_name');
   }
-  sets.push('updated_at = ?');
-  bind.push(nowSec());
+  setBinds.push(now);
 
-  await env.OS.prepare(
-    `INSERT INTO identities (user_id, email, username, avatar_url, display_name, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET ${sets.join(', ')}`,
-  ).bind(auth.userId, email, username, avatar, display, nowSec(), ...bind, auth.userId).run();
+  await env.OS.prepare(upsert.sql)
+    .bind(auth.userId, email, username, avatar, display, now, ...setBinds).run();
+  // Legacy NULL usernames on existing rows: backfill once, never clobber.
+  if (!row?.username) {
+    await env.OS.prepare('UPDATE identities SET username = ? WHERE user_id = ? AND username IS NULL')
+      .bind(username, auth.userId).run();
+  }
 
   const updated = await env.OS.prepare('SELECT email, username, avatar_url, display_name FROM identities WHERE user_id = ?')
     .bind(auth.userId).first();
