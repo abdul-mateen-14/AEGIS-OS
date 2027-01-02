@@ -388,6 +388,7 @@ def leg_install(args):
     # the serial for the whole wait: the guest's poweroff executes, qemu
     # exits, the transcript keeps every shutdown message.
     deadline = time.time() + 300
+    last_enter = 0.0
     while time.time() < deadline:
         try:
             data = boot.ser.recv(4096)
@@ -397,6 +398,18 @@ def leg_install(args):
                 boot.log.flush()
         except socket.timeout:
             pass
+        # run 258 evidence (the pump finally made shutdown visible): the
+        # install itself completes, systemd shuts down, and then CASPER'S
+        # LIVE-SHUTDOWN PROMPT stalls the guest — "Please remove the
+        # installation medium, then press ENTER:" — nobody is at the
+        # keyboard in CI. A periodic Enter lets it continue (the prompt is
+        # KEPT on the ISO: on real hardware it is the correct UX).
+        if time.time() - last_enter > 5:
+            try:
+                boot.ser.sendall(b"\n")
+            except Exception:
+                pass
+            last_enter = time.time()
         if boot.proc.poll() is not None:
             break
         time.sleep(0.2)
