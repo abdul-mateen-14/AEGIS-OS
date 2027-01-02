@@ -51,18 +51,20 @@ QT_SELECT=5 dpkg-buildpackage -us -uc -b
 cp -v /fishui_*.deb /out/
 dpkg-deb -I /out/fishui_*.deb | grep -E "Package|Version" | head -3
 
-# ── post-build assert: the .so must carry the traffic-light SVG bytes ────
-# (the soname is libFishUI.so, capital F — the repo deb installs
-# /usr/lib/<triplet>/libFishUI.so + the qml/FishUI plugin copy; search the
-# whole tree rather than guessing the multiarch layout)
+# ── post-build assert: the .so must carry the traffic-light SVG bytes, and
+# the loose Window.qml (the file the apps actually load, per the qmldir)
+# must carry the patched geometry. The qrc'd QML inside the .so is
+# rcc-compressed (>4 KB) and cannot be grepped — the loose file is the
+# honest proof of the geometry; the SVGs are tiny and stored verbatim.
 dpkg-deb -x /out/fishui_*.deb /tmp/fishui-check
-SO=$(find /tmp/fishui-check -name 'libFishUI.so*' | head -1)
-test -n "$SO" || { echo 'FATAL: no libFishUI.so in the deb'; exit 1; }
-echo "checking $SO"
+LOOSE=/tmp/fishui-check/usr/lib/x86_64-linux-gnu/qt5/qml/FishUI/Window.qml
+test -f "$LOOSE" || { echo 'FATAL: the deb ships no loose qt5/qml/FishUI/Window.qml'; exit 1; }
+grep -q "property int buttonSize: 20" "$LOOSE" || { echo 'FATAL: loose Window.qml is not the traffic-light geometry'; exit 1; }
+! grep -q "property int buttonSize: 31" "$LOOSE"
+MAIN=$(find /tmp/fishui-check -path '*x86_64-linux-gnu/libFishUI.so' | head -1)
+test -n "$MAIN" || { echo 'FATAL: no usr/lib/<triplet>/libFishUI.so in the deb'; exit 1; }
+echo "checking $MAIN"
 for hue in FF5F57 FEBC2E 28C840; do
-  grep -qa "$hue" "$SO" || { echo "FATAL: $hue missing from $SO"; exit 1; }
+  grep -qa "$hue" "$MAIN" || { echo "FATAL: $hue missing from $MAIN"; exit 1; }
 done
-grep -qa "buttonSize: 20" "$SO" || { echo "FATAL: patched Window.qml not embedded"; exit 1; }
-# the loose QML the apps actually load (qmldir maps Window 1.0 -> Window.qml)
-dpkg-deb -c /out/fishui_*.deb | grep -q "qt5/qml/FishUI/Window.qml"
 echo "fishui traffic-light deb built and verified"

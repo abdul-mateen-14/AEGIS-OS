@@ -827,15 +827,18 @@ jobs:
           # library must carry the macOS hues + the patched geometry bytes
           awk '/^Package: fishui$/{p=1} p&&/^Version:/{print $2; exit}' \
             iso/live/chroot/var/lib/dpkg/status | grep -qx '0.8aegis1'
-          FISO=$(find iso/live/chroot -name 'libFishUI.so*' | head -1)
-          test -n "$FISO" || { echo 'FAIL: no libFishUI.so in the chroot'; exit 1; }
+          FISO=$(find iso/live/chroot -path '*x86_64-linux-gnu/libFishUI.so' | head -1)
+          test -n "$FISO" || { echo 'FAIL: no usr/lib/<triplet>/libFishUI.so in the chroot'; exit 1; }
           for hue in FF5F57 FEBC2E 28C840; do
             grep -qa "$hue" "$FISO" || { echo "FAIL: $hue missing from $FISO (traffic lights not baked in)"; exit 1; }
           done
-          grep -qa "buttonSize: 20" "$FISO" || { echo "FAIL: Window.qml geometry patch not embedded in $FISO"; exit 1; }
-          grep -q "buttonSize: 20" iso/live/chroot/usr/lib/x86_64-linux-gnu/qt5/qml/FishUI/Window.qml \
-            || { echo 'FAIL: the loose Window.qml the apps load is not the traffic-light geometry'; exit 1; }
-          echo "traffic lights: fishui 0.8aegis1 installed, dots + geometry verified in libFishUI.so and the loose Window.qml"
+          # the qrc'd QML in the .so is rcc-compressed — the geometry proof is
+          # the LOOSE Window.qml the qmldir hands to every 0.8 app window
+          LOOSE=iso/live/chroot/usr/lib/x86_64-linux-gnu/qt5/qml/FishUI/Window.qml
+          test -f "$LOOSE" || { echo 'FAIL: the chroot has no loose qt5/qml/FishUI/Window.qml'; exit 1; }
+          grep -q "property int buttonSize: 20" "$LOOSE" || { echo 'FAIL: the loose Window.qml the apps load is not the traffic-light geometry'; exit 1; }
+          ! grep -q "property int buttonSize: 31" "$LOOSE"
+          echo "traffic lights: fishui 0.8aegis1 installed, hues verified in libFishUI.so, geometry verified in the loose Window.qml"
           if [ -f iso/live/chroot/usr/bin/aegis-system-monitor ]; then echo 'system monitor: SHIPPED'; else echo 'system monitor: pending aegis-apps-jammy (tolerant)'; fi
           if [ -f iso/live/chroot/usr/bin/aegis-text-editor ]; then echo 'text editor: SHIPPED'; else echo 'text editor: pending aegis-apps-jammy (tolerant)'; fi
           # boot text contract: the ISO volume id must be AEGIS-branded
