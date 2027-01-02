@@ -860,9 +860,13 @@ jobs:
           # carry the same anatomy: hues compiled into the plugin .so, the
           # patched 20px cells in the C++ (visible via the regenerated SVGs
           # it embeds) and the close-first button order in skel kwinrc
-          KDEC=$(find iso/live/chroot -name 'org.cutefish.decoration*.so' | head -1)
-          [ -n "$KDEC" ] || KDEC=$(find iso/live/chroot -path '*decoration*' -name '*.so' | head -1)
-          test -n "$KDEC" || { echo 'FAIL: no kwin decoration plugin in the chroot'; exit 1; }
+          # run 53293371198: the loose find patterns picked kpackage's
+          # kwin_decoration.so (a packagestructure plugin that carries NO
+          # hues) — the decoration module is libcutefishdecoration.so,
+          # installed by cutefish-kwin-plugins into qt5/plugins/org.kde.kdecoration2/
+          KDEC=iso/live/chroot/usr/lib/x86_64-linux-gnu/qt5/plugins/org.kde.kdecoration2/libcutefishdecoration.so
+          [ -f "$KDEC" ] || KDEC=$(find iso/live/chroot -name 'libcutefishdecoration.so' | head -1)
+          test -n "$KDEC" && test -f "$KDEC" || { echo 'FAIL: no libcutefishdecoration.so (the kwin decoration plugin) in the chroot'; exit 1; }
           for hue in FF5F57 FEBC2E 28C840; do
             grep -qa "$hue" "$KDEC" || { echo "FAIL: $hue missing from $KDEC"; exit 1; }
           done
@@ -1124,19 +1128,21 @@ jobs:
       - name: Installer wizard visual (Calamares on the live desktop)
         # the boot-verify install leg proves the install MECHANICS headlessly;
         # this step proves what the user SEES — the autostart pops the
-        # AEGIS-branded wizard, assert its process, and capture the frame
-        # (GUI evidence, never terminal text). Booted via -kernel +
-        # aegis-soft (the software render path): the GL ladder blacks the
-        # shell on runner VMs (no DRI driver) — see the run-255 note below.
+        # AEGIS-branded wizard, assert its process, WALK it (Next through
+        # welcome/location/keyboard/partition/users via QMP mouse clicks)
+        # and capture one frame per page (GUI evidence, never terminal
+        # text). Booted via -kernel with the NATURAL render ladder: the
+        # aegis-session probe picks softpipe compositing on this driverless
+        # KVM VM (run 53267771023: the old /dev/kvm->GL pick let llvmpipe's
+        # LLVM JIT abort kwin mid-install — DrKonqi dialogs over the
+        # wizard — and left the INSTALLED system's reboot frame black).
+        # A 24 GiB scratch disk is attached so the wizard sees a real
+        # target (run 53267771023: no disk -> "does not satisfy the
+        # minimum requirements" + "no partitions" on the welcome page).
         # The bootloader chain itself is proven by the boot-verify
         # bios/uefi/usb legs on every push.
         run: |
           ISO=$(ls iso/AEGIS-OS-live-amd64.iso 2>/dev/null || ls iso/*.iso | head -1)
-          # --kernel/-initrd: boot via the software render path (aegis-soft) —
-          # run 255: on KVM runners the real-user-cmdline boot picks the GL
-          # ladder and the screen NEVER paints (kmsro/bochs-drm missing on
-          # the VM) — wizard frames came out black+cursor with the wizard
-          # alive. The bootloader assertion stays with the bios/uefi/usb legs.
           python3 tools/boot-tests/installer-shot.py --iso "$ISO" --out shots-out/installer \
             --kernel /tmp/vmlinuz --initrd /tmp/initrd.img
 

@@ -21,30 +21,34 @@ chmod 700 "$XDG_RUNTIME_DIR"
 # compositor there is no ARGB translucency (no rounded floating dock, no
 # glass) and without a GL scenegraph FishUI falls back flat. So:
 #
-#   GL path (default, real hardware / KVM-accelerated VMs): a clean
-#     environment — no LIBGL_ALWAYS_SOFTWARE, no QT_QUICK_BACKEND override,
-#     kwin composites with OpenGL as upstream cutefish intends. Rounded,
-#     translucent, blurred: the ORIGINAL CutefishOS look.
+#   GL path (real hardware with an accelerated GPU): a clean environment —
+#     no LIBGL_ALWAYS_SOFTWARE, no QT_QUICK_BACKEND override, kwin composites
+#     with OpenGL as upstream cutefish intends. Rounded, translucent,
+#     blurred: the ORIGINAL CutefishOS look.
+#
+#   softpipe path (KVM VMs whose GPU has NO mesa driver — the CI runner's
+#     bochs GPU: jammy's libgl1-mesa-dri ships no bochs-drm_dri.so): kwin
+#     composites on softpipe (no JIT → nothing to abort) with effects ON and
+#     QML raster. run 53267771023 evidence: with /dev/kvm the old ladder
+#     picked the GL path anyway, mesa fell back to llvmpipe and its LLVM JIT
+#     died on the runner CPU — "LLVM ERROR: 64-bit code requested on a
+#     subtarget that doesn't support it!" — kwin aborted (DrKonqi dialogs
+#     over the installer), filemanager KCrash'd, and the INSTALLED system's
+#     reboot frame came out BLACK. softpipe compositing is the proven KVM
+#     fallback (the rounding experiment ran on it: full effects, no JIT).
 #
 #   software path (TCG-only VMs: /dev/kvm absent under pure emulation;
-#     llvmpipe's LLVM JIT dies there — "LLVM ERROR: 64-bit code requested
-#     on a subtarget that doesn't support it!", run 49102629132): software
+#     softpipe compositing is too slow there — "unrenderable"): software
 #     QML rasterizer, softpipe for the rare non-Qt GL user, kwin as plain
 #     window manager (KWIN_COMPOSE=NONE) so windows paint unredirected.
-#     Ugly but alive — this is what the CI boot test runs under, forced via
-#     the `aegis-soft` kernel cmdline flag from tools/boot-tests/qshot.py.
+#     Ugly but alive.
 #
-# `aegis-soft` on the cmdline forces the software path even when /dev/kvm
-# exists; `aegis-gl` forces GL. `aegis-softpipe` is the CI rounding
-# experiment: same software QML, but kwin keeps a softpipe GL context and
-# composites — the only way the shipped roundedwindow effect can shape
-# windows on the boot-test frames. Without flags: /dev/kvm present → GL.
-#
-# ONE self-contained chain — 574025d's two-ladder version let the softpipe
-# branch fall through with SOFT unset, the GL else UNSET the software env,
-# and kwin compositing on llvmpipe JIT-died under TCG: black screen from
-# t122 (run 51944969039). softpipe is checked FIRST because 'aegis-soft'
-# is a substring of 'aegis-softpipe'.
+# The GL decision is a REAL probe now: the kernel driver of the first DRM
+# card must map to an INSTALLED mesa dri driver. Kernel→mesa map covers the
+# drivers jammy's libgl1-mesa-dri actually ships (crocus, d3d12, iris,
+# nouveau, r300, r600, radeonsi, virtio_gpu, vmwgfx, zink — NO bochs-drm,
+# NO i965, NO simpledrm). Unknown kernel drivers stay on the safe path.
+# `aegis-soft` / `aegis-gl` / `aegis-softpipe` still force their branch.
 if grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
     # TCG VMs cannot run llvmpipe (its LLVM JIT dies — run 49102629132) but
     # softpipe needs no JIT. QML stays raster; kwin composites on softpipe
@@ -55,15 +59,56 @@ if grep -q 'aegis-softpipe' /proc/cmdline 2>/dev/null; then
     export GALLIUM_DRIVER=softpipe
     export QT_QUICK_BACKEND=software
     echo "aegis-session: softpipe compositing path (kwin effects ON, QML raster)"
-elif grep -q 'aegis-gl' /proc/cmdline 2>/dev/null || { ! grep -q 'aegis-soft' /proc/cmdline 2>/dev/null && [ -e /dev/kvm ]; }; then
+elif grep -q 'aegis-gl' /proc/cmdline 2>/dev/null; then
     unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
-    echo "aegis-session: GL render path (kwin OpenGL compositing, Qt Quick scenegraph)"
+    echo "aegis-session: GL render path (forced by cmdline; kwin OpenGL compositing)"
 else
-    export LIBGL_ALWAYS_SOFTWARE=1
-    export QT_QUICK_BACKEND=software
-    export GALLIUM_DRIVER=softpipe
-    export KWIN_COMPOSE=NONE
-    echo "aegis-session: software render path (no usable GL on this machine)"
+    # probe: /sys/class/drm/card*/device/driver -> kernel driver name; the
+    # GL path only if that kernel driver has an installed mesa companion
+    gl_hw=no
+    for card in /sys/class/drm/card[0-9]*; do
+        [ -e "$card/device/driver" ] || continue
+        kdrv=$(basename "$(readlink -f "$card/device/driver")")
+        mdrv=""
+        case "$kdrv" in
+            i915|xe)         mdrv=iris ;;
+            amdgpu)          mdrv=radeonsi ;;
+            radeon)          mdrv=radeon ;;
+            nouveau)         mdrv=nouveau ;;
+            vmwgfx)          mdrv=vmwgfx ;;
+            virtio_gpu)      mdrv=virtio_gpu ;;
+            nvidia)          gl_hw="$kdrv/proprietary"; break ;;
+            ivpu|panic*)     mdrv="" ;;
+        esac
+        if [ -n "$mdrv" ] && [ -e "/usr/lib/x86_64-linux-gnu/dri/${mdrv}_dri.so" ]; then
+            gl_hw="$kdrv/$mdrv"
+            break
+        fi
+    done
+    if [ "$gl_hw" != "no" ]; then
+        unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND GALLIUM_DRIVER KWIN_COMPOSE 2>/dev/null
+        echo "aegis-session: GL render path (accelerated GPU $gl_hw; kwin OpenGL compositing)"
+    elif grep -q 'aegis-soft' /proc/cmdline 2>/dev/null; then
+        # explicit request wins over the /dev/kvm softpipe preference
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export QT_QUICK_BACKEND=software
+        export GALLIUM_DRIVER=softpipe
+        export KWIN_COMPOSE=NONE
+        echo "aegis-session: software render path (forced by cmdline)"
+    elif [ -e /dev/kvm ]; then
+        # KVM fast CPU but no accelerated GPU (runner VM, driverless
+        # hypervisor GPU): softpipe compositing — full effects, no JIT
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export GALLIUM_DRIVER=softpipe
+        export QT_QUICK_BACKEND=software
+        echo "aegis-session: softpipe compositing path (no mesa driver for the GPU; KVM cpu)"
+    else
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export QT_QUICK_BACKEND=software
+        export GALLIUM_DRIVER=softpipe
+        export KWIN_COMPOSE=NONE
+        echo "aegis-session: software render path (no usable GL on this machine)"
+    fi
 fi
 
 # Surface the session on the boot console (tty1/serial): the unit uses
