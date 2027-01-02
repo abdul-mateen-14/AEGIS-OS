@@ -17,8 +17,15 @@ images:
 style:
     sidebarBackground:    "#0b0e14"
     sidebarText:          "#8b93a7"
+    sidebarTextSelect:    "#07302a"
     sidebarTextHighlight: "#5ee1c6"
-    sidebarSelect:        "#141926"
+
+# The wizard window: sized to fit the 1024x640 CI frame (statusbar on
+# top, dock at the bottom leaves ~544px) AND comfortable on a real
+# laptop. Centered by kwin. The stylesheet comes from stylesheet.qss
+# beside this file (Branding loads it automatically and applies it to
+# the whole window).
+windowSize: 900px,520px
 
 slideshow: "show.qml"
 slideshowPostLate: false

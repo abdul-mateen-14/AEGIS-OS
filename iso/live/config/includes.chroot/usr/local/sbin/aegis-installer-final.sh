@@ -76,8 +76,11 @@ if [ -d "/home/$NEW_USER/Desktop" ]; then
 fi
 
 # ── 7. purge the live machinery and rebuild the initramfs without the
-#       casper hooks (the installed boot path is fstab UUID root)
-DEBIAN_FRONTEND=noninteractive apt-get -y purge casper calamares >> "$LOG" 2>&1 || true
+#       casper hooks (the installed boot path is fstab UUID root).
+#       drkonqi rides along: its "report to KDE" dialogs are wrong
+#       branding on AEGIS (hook 0140 purges it from the live rootfs —
+#       this is defense in depth for the unpacked target).
+DEBIAN_FRONTEND=noninteractive apt-get -y purge casper calamares drkonqi >> "$LOG" 2>&1 || true
 if command -v update-initramfs >/dev/null 2>&1; then
     update-initramfs -u -k all >> "$LOG" 2>&1 || {
         log "FATAL: update-initramfs failed (see $LOG)"

@@ -163,7 +163,12 @@ class Boot:
         qemu = [self.args.qemu,
                 "-m", str(self.args.mem), "-smp", "4",
                 "-machine", machine,
-                "-cpu", "max",
+                # -avx,-avx2: keep x86-64-v2 (SSE4.2 — the debs' ISA floor)
+                # but drop AVX: llvmpipe's LLVM JIT aborts on TCG's half-baked
+                # AVX ("64-bit code requested on a subtarget that doesn't
+                # support it") — kwin/filemanager crash-looped and DrKonqi
+                # dialogs stacked over the installer on every boot test.
+                "-cpu", "max,-avx,-avx2",
                 "-nic", "none",
                 "-display", "none",
                 "-monitor", f"unix:{self.mon_path},server,nowait",

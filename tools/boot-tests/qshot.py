@@ -115,11 +115,15 @@ def main():
     qemu_cmd += [
         "-m", args.mem, "-smp", "4",
         "-machine", f"accel={accel}",
-        # -cpu max: expose every ISA the accelerator supports (SSE4.2/POPCNT/
-        # AVX2 under TCG). Without it the guest defaults to qemu64 (x86-64-v1)
+        # -cpu max: expose every ISA the accelerator supports (SSE4.2/POPCNT
+        # under TCG). Without it the guest defaults to qemu64 (x86-64-v1)
         # and cutefish-session dies at ld.so with "CPU ISA level is lower than
         # required" (the debs carry v2+ ISA notes) — the frozen-console bug.
-        "-cpu", "max",
+        # -avx,-avx2 keeps that v2 floor but drops AVX: llvmpipe's LLVM JIT
+        # aborts on TCG's half-baked AVX ("64-bit code requested on a
+        # subtarget that doesn't support it") — kwin/filemanager
+        # crash-looped and DrKonqi dialogs stacked over the installer.
+        "-cpu", "max,-avx,-avx2",
         "-nic", "none",
         "-device", vga_dev,
         "-display", "none",

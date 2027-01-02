@@ -62,7 +62,10 @@ def main():
     qemu = [args.qemu,
             "-m", str(args.mem), "-smp", "4",
             "-machine", "accel=kvm:tcg",
-            "-cpu", "max",
+            # -avx,-avx2: v2 ISA floor kept, AVX dropped — llvmpipe's LLVM
+            # JIT aborts on TCG's half-baked AVX and the crash dialogs
+            # landed on top of the installer being screenshot.
+            "-cpu", "max,-avx,-avx2",
             "-nic", "none",
             "-display", "none",
             "-monitor", f"unix:{mon_path},server,nowait",

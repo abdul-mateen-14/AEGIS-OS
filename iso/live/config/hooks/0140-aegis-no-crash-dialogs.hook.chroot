@@ -1,0 +1,21 @@
+#!/bin/sh -e
+# 0140-aegis-no-crash-dialogs: no DrKonqi crash dialogs anywhere.
+#
+# Evidence (run 53267771023, boot-verify install-serial.log): on GPU-less
+# VMs Mesa's llvmpipe dies inside the LLVM JIT ("LLVM ERROR: 64-bit code
+# requested on a subtarget that doesn't support it!") and every Qt app
+# that touches GL aborts — kwin_x11 aborted SIX times and cutefish-
+# filemanager once, each abort spawning a DrKonqi dialog ("We are sorry,
+# KWin closed unexpectedly ... Report Bug") that stacked ON TOP of the
+# installer window and stole the pointer. A live-install session has no
+# bug-reporting channel, and pointing users at KDE's tracker on an AEGIS
+# OS is wrong branding in any case. KCrash still logs the crash and
+# auto-restarts the process where configured — it just stops dialoging.
+#
+# Purging here removes it from the LIVE rootfs and, because unpackfs
+# copies the live rootfs into the target, from the installed system too;
+# the aegis-final script purges it again as defense in depth.
+if dpkg -s drkonqi >/dev/null 2>&1; then
+    apt-get -y purge drkonqi
+fi
+exit 0

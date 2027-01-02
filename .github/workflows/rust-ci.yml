@@ -101,6 +101,17 @@ jobs:
           ! grep -rqi 'google' services/aegis-id-portal/functions/ --include='*.js'
           echo "portal OK"
 
+      - name: installer evidence guards
+        run: |
+          # the crash-dialog fix must exist and the QEMU legs must keep the
+          # AVX-gated CPU model (llvmpipe JIT aborts under TCG otherwise)
+          test -f iso/live/config/hooks/0140-aegis-no-crash-dialogs.hook.chroot
+          sh -n iso/live/config/hooks/0140-aegis-no-crash-dialogs.hook.chroot
+          grep -q 'max,-avx,-avx2' tools/boot-tests/boot-verify.py
+          grep -q 'max,-avx,-avx2' tools/boot-tests/qshot.py
+          grep -q 'max,-avx,-avx2' tools/boot-tests/installer-shot.py
+          echo "installer guards OK"
+
       - name: 'aegis-files packaging definition (chain: toolkit → framework → files → app stack)'
         run: |
           for pkg in aegis-toolkit aegis-framework aegis-files aegis-qt-plugins aegis-settings aegis-calculator aegis-text-editor aegis-system-monitor aegis-video-player; do
@@ -893,6 +904,12 @@ jobs:
           grep -q 'productName:         "AEGIS OS"' iso/live/chroot/etc/calamares/branding/aegis/branding.desc
           test -f iso/live/chroot/etc/calamares/branding/aegis/logo.png
           test -f iso/live/chroot/etc/calamares/branding/aegis/show.qml
+          # the AEGIS wizard theme (Branding::stylesheet() auto-loads it)
+          test -f iso/live/chroot/etc/calamares/branding/aegis/stylesheet.qss
+          grep -q 'view-button-next' iso/live/chroot/etc/calamares/branding/aegis/stylesheet.qss
+          grep -q 'windowSize: 900px,520px' iso/live/chroot/etc/calamares/branding/aegis/branding.desc
+          grep -q 'sidebarTextSelect' iso/live/chroot/etc/calamares/branding/aegis/branding.desc
+          grep -q 'drkonqi' iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
           grep -q '/cdrom/casper/filesystem.squashfs' iso/live/chroot/etc/calamares/modules/unpackfs.conf
           test -f iso/live/chroot/usr/local/sbin/aegis-installer-final.sh
           test -x iso/live/chroot/usr/local/sbin/aegis-installer-final.sh

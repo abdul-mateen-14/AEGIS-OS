@@ -1,0 +1,190 @@
+/* AEGIS OS installer theme.
+ *
+ * Calamares 3.2 loads <branding>/aegis/stylesheet.qss automatically
+ * (Branding::stylesheet()) and applies it to the whole wizard window —
+ * no launcher flag involved, so the autostart path and the desktop
+ * entry both get it for free.
+ *
+ * Design: the OS chrome (sidebar, slideshow) is dark navy with the teal
+ * Aegis accent; the wizard CONTENT stays on a light surface so the
+ * custom-painted pages (the partition bar, the timezone map) — which
+ * follow the Qt palette, not QSS — remain coherent. Targeted selectors
+ * use the real object names from Calamares 3.2's CalamaresWindow.cpp
+ * (view-button-back / view-button-next / view-button-cancel).
+ */
+
+* {
+    font-family: "Noto Sans", "Ubuntu", "Cantarell", "DejaVu Sans", sans-serif;
+    font-size: 12px;
+}
+
+/* ---- page surfaces -------------------------------------------------- */
+#viewManagerStack {
+    background: #f6f8fb;
+}
+QStackedWidget {
+    background: #f6f8fb;
+}
+
+/* ---- buttons --------------------------------------------------------- */
+QPushButton {
+    background: #ffffff;
+    border: 1px solid #d5dbe5;
+    border-radius: 7px;
+    padding: 7px 20px;
+    min-height: 18px;
+    color: #1c2430;
+}
+QPushButton:hover {
+    border-color: #35c9b4;
+    color: #0b6b5e;
+}
+QPushButton:focus {
+    border-color: #17c9ad;
+}
+QPushButton:pressed {
+    background: #eef7f5;
+}
+QPushButton:disabled {
+    background: #f2f4f8;
+    border-color: #e3e7ee;
+    color: #9aa3b2;
+}
+
+/* the wizard's primary action: dark navy, the OS chrome color, so the
+   "Next / Install Now" button reads as THE forward path */
+QPushButton#view-button-next {
+    background: #141926;
+    border: 1px solid #141926;
+    color: #5ee1c6;
+    font-weight: 600;
+    padding: 8px 26px;
+}
+QPushButton#view-button-next:hover {
+    background: #1c2334;
+    border-color: #1c2334;
+}
+QPushButton#view-button-next:pressed {
+    background: #0e1220;
+}
+QPushButton#view-button-next:disabled {
+    background: #aab2c0;
+    border-color: #aab2c0;
+    color: #e9edf3;
+}
+
+/* secondary: the back button stays quiet */
+QPushButton#view-button-back {
+    color: #6b7686;
+}
+/* cancel is the destructive edge — muted, no accent */
+QPushButton#view-button-cancel {
+    color: #6b7686;
+    background: #f2f4f8;
+    border-color: #e3e7ee;
+}
+QPushButton#view-button-cancel:hover {
+    color: #b3261e;
+    border-color: #e7b6b3;
+}
+
+/* ---- inputs ----------------------------------------------------------- */
+QLineEdit, QSpinBox, QComboBox {
+    background: #ffffff;
+    border: 1px solid #ccd4e0;
+    border-radius: 7px;
+    padding: 6px 10px;
+    color: #1c2430;
+    selection-background-color: #17c9ad;
+    selection-color: #07302a;
+}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border-color: #17c9ad;
+}
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
+    background: #f2f4f8;
+    color: #9aa3b2;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 22px;
+}
+QComboBox QAbstractItemView {
+    background: #ffffff;
+    border: 1px solid #ccd4e0;
+    border-radius: 6px;
+    selection-background-color: #e2faf5;
+    selection-color: #0b6b5e;
+    outline: none;
+}
+
+/* ---- install progress ------------------------------------------------- */
+QProgressBar {
+    background: #e6ebf2;
+    border: none;
+    border-radius: 5px;
+    min-height: 10px;
+    max-height: 10px;
+    text-align: center;
+    color: #0b6b5e;
+    font-size: 10px;
+}
+QProgressBar::chunk {
+    background: #17c9ad;
+    border-radius: 5px;
+}
+
+/* ---- checkboxes / radios (users page options) ------------------------- */
+QCheckBox, QRadioButton {
+    color: #1c2430;
+    spacing: 8px;
+}
+QCheckBox:disabled, QRadioButton:disabled {
+    color: #9aa3b2;
+}
+
+/* ---- scrollbars (partition details, locale zone list) ----------------- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:vertical {
+    background: #c3ccd9;
+    border-radius: 4px;
+    min-height: 30px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #a7b2c4;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:horizontal {
+    background: #c3ccd9;
+    border-radius: 4px;
+    min-width: 30px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* ---- tooltips --------------------------------------------------------- */
+QToolTip {
+    background: #141926;
+    color: #e8ecf4;
+    border: 1px solid #17c9ad;
+    border-radius: 4px;
+    padding: 5px 8px;
+}
+
+/* ---- messages --------------------------------------------------------- */
+QMessageBox, QDialog {
+    background: #ffffff;
+}
