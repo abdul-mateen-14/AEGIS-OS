@@ -262,14 +262,31 @@ async function handlePutIdentity(request, env, auth) {
     username = user?.username ?? null;
   }
 
+  // Field-absent = keep; field-null = CLEAR — the contract validateAvatarUrl
+  // documents ("or null to clear"). The old blanket COALESCE made null a
+  // no-op, so clearing the avatar from any client silently did nothing.
+  // The upsert still backfills the row on first write from the INSERT values.
+  const sets = [];
+  const bind = [];
+  if ('avatar_url' in body) {
+    sets.push('avatar_url = ?');
+    bind.push(avatar);
+  }
+  if ('display_name' in body) {
+    sets.push('display_name = ?');
+    bind.push(display);
+  }
+  if (sets.length === 0) {
+    throw new ApiError(400, 'invalid_request', 'Nothing to update: send avatar_url and/or display_name');
+  }
+  sets.push('updated_at = ?');
+  bind.push(nowSec());
+
   await env.OS.prepare(
     `INSERT INTO identities (user_id, email, username, avatar_url, display_name, updated_at)
      VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET
-       avatar_url = COALESCE(excluded.avatar_url, identities.avatar_url),
-       display_name = COALESCE(excluded.display_name, identities.display_name),
-       updated_at = excluded.updated_at`,
-  ).bind(auth.userId, email, username, avatar, display, nowSec()).run();
+     ON CONFLICT(user_id) DO UPDATE SET ${sets.join(', ')}`,
+  ).bind(auth.userId, email, username, avatar, display, nowSec(), ...bind, auth.userId).run();
 
   const updated = await env.OS.prepare('SELECT email, username, avatar_url, display_name FROM identities WHERE user_id = ?')
     .bind(auth.userId).first();

@@ -222,19 +222,123 @@ async function refreshProfile() {
   const p = await api('/api/account/profile').catch(() => ({}));
   if (p.identity) {
     $('pf-display').value = p.identity.display_name ?? '';
-    $('pf-avatar').value = p.identity.avatar_url ?? '';
+    renderAvatarPreview(p.identity.avatar_url);
     $('public-line').textContent = p.public_profile
       ? `Public profile @${p.public_profile.username}: avatar ${p.public_profile.avatar_url ? 'set' : 'unset'} (source: ${p.public_profile.source})`
       : '';
   }
 }
 
+/* ── avatar upload (stored on the account, never a picture link) ──
+   The picker accepts a click (file dialog) or a drag-and-drop, square-crops
+   and downsizes the picture ON THIS DEVICE to a 256 px JPEG that fits the
+   D1 budget, then POST /api/account/avatar stores the bytes against the
+   account and links the identity's avatar_url to /api/avatar/<username>. */
+
+function renderAvatarPreview(url) {
+  const el = $('avatar-preview');
+  el.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : 'none';
+  el.classList.toggle('filled', Boolean(url));
+  $('avatar-remove').classList.toggle('hidden', !url);
+}
+
+const AVATAR_MAX_B64 = 80000; // must match the server cap in account/avatar.js
+
+async function fileToSquareJpeg(file) {
+  const square = 256;
+  let width, height, draw;
+  if ('createImageBitmap' in window) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    width = bmp.width; height = bmp.height;
+    draw = (ctx, sx, sy, side, out) => ctx.drawImage(bmp, sx, sy, side, side, 0, 0, out, out);
+  } else {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => {
+      const el = new Image();
+      el.onload = () => res(el); el.onerror = rej; el.src = url;
+    });
+    width = img.naturalWidth; height = img.naturalHeight;
+    draw = (ctx, sx, sy, side, out) => ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+    URL.revokeObjectURL(url);
+  }
+  const side = Math.min(width, height);
+  if (!side) throw new Error('That file has no pixels — try another picture.');
+  const sx = (width - side) / 2, sy = (height - side) / 2;
+  const out = Math.min(square, Math.max(64, side));
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = out;
+  const ctx = canvas.getContext('2d');
+  draw(ctx, sx, sy, side, out);
+  // step the quality down until the base64 fits the budget (usually 8–15 KB)
+  for (let q = 0.85; q >= 0.45; q -= 0.1) {
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', q));
+    if (!blob) continue;
+    const b64 = bytesToB64(new Uint8Array(await blob.arrayBuffer()));
+    if (b64.length <= AVATAR_MAX_B64 || q - 0.1 < 0.45) return { data_b64: b64, mime: 'image/jpeg' };
+  }
+  throw new Error('Could not encode that picture.');
+}
+
+async function uploadAvatar(file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    alert('That file is not a JPG, PNG or WebP picture.');
+    return;
+  }
+  const note = $('avatar-note');
+  note.textContent = 'Processing…';
+  try {
+    const payload = await fileToSquareJpeg(file);
+    note.textContent = 'Uploading…';
+    const r = await api('/api/account/avatar', { method: 'PUT', body: payload });
+    if (r.ok) {
+      renderAvatarPreview(r.avatar_url);
+      note.textContent = 'Uploaded — linked to your account.';
+      refreshMe();
+    }
+  } catch (err) {
+    note.textContent = 'JPG, PNG or WebP — square-cropped on this device';
+    alert(err.message);
+  }
+}
+
+$('avatar-browse').addEventListener('click', () => $('avatar-file').click());
+$('avatar-picker').addEventListener('click', (e) => {
+  if (e.target.closest('button')) return; // the buttons drive themselves
+  $('avatar-file').click();
+});
+$('avatar-picker').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('avatar-file').click(); }
+});
+$('avatar-file').addEventListener('change', () => {
+  uploadAvatar($('avatar-file').files[0]);
+  $('avatar-file').value = ''; // allow re-choosing the same file
+});
+for (const type of ['dragenter', 'dragover']) {
+  $('avatar-picker').addEventListener(type, (e) => { e.preventDefault(); $('avatar-picker').classList.add('drag'); });
+}
+for (const type of ['dragleave', 'drop']) {
+  $('avatar-picker').addEventListener(type, (e) => { e.preventDefault(); $('avatar-picker').classList.remove('drag'); });
+}
+$('avatar-picker').addEventListener('drop', (e) => {
+  uploadAvatar(e.dataTransfer?.files?.[0]);
+});
+$('avatar-remove').addEventListener('click', async () => {
+  try {
+    await api('/api/account/avatar', { method: 'DELETE' });
+    renderAvatarPreview(null);
+    $('avatar-note').textContent = 'JPG, PNG or WebP — square-cropped on this device';
+    refreshMe();
+  } catch (err) { alert(err.message); }
+});
+
 $('form-profile').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = e.target.querySelector('button[type="submit"]');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const r = await api('/api/account/profile', { method: 'PUT', body: { display_name: $('pf-display').value, avatar_url: $('pf-avatar').value || null } });
+    // display name only — the avatar rides its own upload endpoint
+    const r = await api('/api/account/profile', { method: 'PUT', body: { display_name: $('pf-display').value } });
     if (r.ok) refreshMe();
   } catch (err) { alert(err.message); }
   finally { btn.disabled = false; btn.textContent = 'Save profile'; }

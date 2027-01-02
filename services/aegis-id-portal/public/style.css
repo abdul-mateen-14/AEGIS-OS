@@ -19,7 +19,7 @@
 
 * { box-sizing: border-box; }
 
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; overflow-x: clip; } /* clip: the decorative .glow never widens the page */
 
 body {
   min-height: 100vh;
@@ -167,20 +167,101 @@ hr { border: none; border-top: 1px solid var(--hairline); margin: 14px 0; }
 .danger { border-color: rgba(255, 91, 110, 0.35); }
 .danger h3 { color: var(--danger); }
 
+/* ── avatar upload picker — the picture is chosen or dragged onto the
+   preview, resized on this device, stored on the account (no URL field) ── */
+.avatar-field { display: grid; gap: 6px; font-size: 0.9em; color: var(--dim); }
+.avatar-field .lbl { display: grid; gap: 6px; }
+.avatar-picker {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 12px; border-radius: 14px; border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03); cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.avatar-picker:hover { border-color: rgba(255, 255, 255, 0.4); }
+.avatar-picker:focus-visible { outline: none; border-color: var(--blue-a); }
+.avatar-picker.drag { border-color: var(--blue-a); background: rgba(91, 139, 255, 0.08); }
+.avatar-preview {
+  width: 72px; height: 72px; border-radius: 22px; flex: none;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 30px; color: #fff;
+  background: var(--abyss); border: 1px solid var(--hairline);
+  background-size: cover; background-position: center;
+}
+.avatar-preview::after {
+  content: "+"; font-size: 26px; font-weight: 600; color: var(--dim);
+}
+.avatar-preview.filled::after { content: none; }
+.avatar-preview.filled { border-color: rgba(255, 255, 255, 0.28); }
+.avatar-actions { display: grid; gap: 8px; justify-items: start; min-width: 0; flex: 1 1 160px; }
+.avatar-actions .btn { display: inline-block; width: auto; padding: 8px 14px; }
+#avatar-note { overflow-wrap: anywhere; }
+.visually-hidden {
+  position: fixed; /* fixed: an absolutely-positioned 1px box inside an
+                      unpositioned ancestor still widens the page */
+  width: 1px; height: 1px;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+
 footer.foot { text-align: center; padding: 18px; font-size: 0.8em; }
 
+/* ── mobile: the portal must feel native on a phone ──────────────────────
+   - 16 px inputs: iOS zooms any focus into an input with font < 16px
+   - three dashboard tabs share ONE row (1fr 1fr collapsed the third tab
+     onto a lonely second row)
+   - touch targets grow, hairline rows wrap instead of clipping
+   - the header wraps and the safe-area paddings respect notches/home bars */
+* { -webkit-tap-highlight-color: transparent; }
+button, .tab, .btn { touch-action: manipulation; }
+
 @media (max-width: 760px) {
-  .grid { grid-template-columns: 1fr; }
-  .dash-head { gap: 12px; }
-  .top-links a { margin-left: 10px; }
+  header.top {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 14px 18px;
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+  .top-links { width: 100%; }
+  .top-links a { margin-left: 0; margin-right: 18px; }
+  main {
+    padding: 8px 16px 32px;
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
+  }
+  .auth-card { margin-top: 2vh; }
+
+  /* inputs: 16px floor so iOS never auto-zooms */
+  .form input, .tab, .btn { font-size: 16px; }
+  .form input { padding: 12px 14px; }
+
+  .dash-tabs { gap: 6px; margin: 4px 0 12px; }
+  .dash-tabs .tab { padding: 10px 4px; font-size: 0.82em; border-radius: 12px; white-space: nowrap; }
+
+  .grid { grid-template-columns: 1fr; gap: 12px; }
+  .dash-head { gap: 12px; padding: 16px 18px; }
+  .avatar { width: 56px; height: 56px; border-radius: 18px; font-size: 24px; }
+
+  .list li { flex-wrap: wrap; }
+  .list li .btn, .row-between .btn { min-height: 38px; }
+  .pw-secret .btn.tiny { min-height: 34px; padding: 6px 14px; }
+
+  .tables { grid-template-columns: 1fr; }
+  .tgroup { padding: 12px; }
+
+  .avatar-picker { gap: 12px; padding: 12px; }
+  .avatar-preview { width: 64px; height: 64px; border-radius: 20px; }
+  .avatar-actions { flex-basis: 100%; }
+  .avatar-actions .btn { flex: 1 1 auto; text-align: center; }
+  .avatar-actions .btn.hidden { display: none; }
 }
 @media (max-width: 380px) {
   .mark { width: 34px; height: 34px; font-size: 18px; }
   .btn.small { width: 100%; }
+  .dash-tabs .tab { letter-spacing: -0.2px; }
 }
 
 /* dashboard tabs + vault rows */
-.dash-tabs { margin: 4px 0 14px; }
+/* three dashboard tabs share one row at every width — the stock 2-col grid
+   stranded the third tab on a lonely second row */
+.dash-tabs { margin: 4px 0 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* `.list li` is a flex row; the vault item is a stacked card — the higher
    specificity here keeps it from being laid out side-by-side (which squeezed
    the masked password into a narrow column and stacked its dots vertically). */

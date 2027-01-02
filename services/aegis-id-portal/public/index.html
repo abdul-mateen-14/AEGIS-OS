@@ -108,9 +108,18 @@
           <p class="dim small">Username and email come from your account (shared with the browser). Avatar and display name are managed here.</p>
           <form id="form-profile" class="form">
             <label>Display name <input id="pf-display" maxlength="64" placeholder="Shown on your Aegis ID card"></label>
-            <label>Avatar URL <span class="hint">https:// only</span>
-              <input id="pf-avatar" type="url" placeholder="https://…/avatar.png">
-            </label>
+            <div class="avatar-field">
+              <span class="lbl">Avatar <span class="hint">upload or drag a picture — it is stored on your account, not a link</span></span>
+              <div id="avatar-picker" class="avatar-picker" tabindex="0" role="button" aria-label="Upload an avatar picture: click, or drop an image here">
+                <div id="avatar-preview" class="avatar-preview" aria-hidden="true"></div>
+                <div class="avatar-actions">
+                  <button type="button" id="avatar-browse" class="btn small">Choose picture…</button>
+                  <button type="button" id="avatar-remove" class="btn ghost small hidden">Remove</button>
+                  <span id="avatar-note" class="dim small">JPG, PNG or WebP — square-cropped on this device</span>
+                </div>
+                <input id="avatar-file" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true">
+              </div>
+            </div>
             <button class="btn primary small" type="submit">Save profile</button>
           </form>
           <div id="public-line" class="dim small"></div>

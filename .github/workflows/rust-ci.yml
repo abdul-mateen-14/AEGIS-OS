@@ -569,6 +569,33 @@ jobs:
           cp -v /tmp/kwpout/cutefish-kwin-plugins_*.deb iso/live/config/packages.chroot/
           dpkg-deb -I iso/live/config/packages.chroot/cutefish-kwin-plugins_*.deb | grep -E "Package|Version"
 
+      - name: rebuild fishui with traffic-light window buttons
+        # The 0.8 apps draw their OWN window buttons (fishui CSD): Window.qml
+        # puts three 31 px glyph buttons 6 px apart at the window's top-right,
+        # with the glyphs qrc-embedded in libfishui.so — "too big and
+        # distant" (the user's verdict) and nothing the kwin decoration
+        # rebuild can reach. The old Aegis shell's TrafficLights.qml is the
+        # contract: 12 px macOS dots (close #FF5F57, minimize #FEBC2E,
+        # maximize #28C840), 1 px darkened rim, 8 px edge gaps. The cloned
+        # tree gets the eight dot SVGs + the Window.qml geometry patch
+        # (buttonSize 31 -> 20, window-buttons row spacing 6 -> 0), then a
+        # jammy rebuild at version 0.8aegis1 so it supersedes the repo's 0.8.
+        run: |
+          git clone --quiet --depth 1 https://github.com/cutefishos-ubuntu/fishui /tmp/fisrc
+          cp -v iso/patches/fishui-traffic-lights/images/light/*.svg /tmp/fisrc/src/images/light/
+          cp -v iso/patches/fishui-traffic-lights/images/dark/*.svg /tmp/fisrc/src/images/dark/
+          bash iso/patches/fishui-traffic-lights/patch-window.sh /tmp/fisrc
+          sed -i 's/^fishui (0.8) UNRELEASED/fishui (0.8aegis1) stable/' /tmp/fisrc/debian/changelog
+          head -1 /tmp/fisrc/debian/changelog
+          mkdir -p /tmp/fiout iso/live/config/packages.chroot
+          docker run --rm \
+            -v /tmp/fisrc:/src:ro \
+            -v "$PWD/iso/patches/fishui-traffic-lights/build.sh:/build.sh:ro" \
+            -v /tmp/fiout:/out \
+            ubuntu:22.04 bash /build.sh
+          cp -v /tmp/fiout/fishui_*.deb iso/live/config/packages.chroot/
+          dpkg-deb -I iso/live/config/packages.chroot/fishui_*.deb | grep -E "Package|Version"
+
       - name: wait for the jammy apps build (text editor + system monitor)
         # aegis-apps-jammy rebuilds the Skia toolkit + the two CutefishToolkit
         # apps in a jammy container in parallel (the noble-built debs cannot
@@ -794,6 +821,17 @@ jobs:
           # action, so the grep hit an empty stream and failed a GOOD build
           awk '/^Package: cutefish-kwin-plugins$/{p=1} p&&/^Version:/{print $2; exit}' \
             iso/live/chroot/var/lib/dpkg/status | grep -qx '0.8aegis1'
+          # the traffic-light fishui rebuild must be the installed version too
+          # (the 0.8 apps' CSD buttons live in libfishui.so), and the installed
+          # library must carry the macOS hues + the patched geometry bytes
+          awk '/^Package: fishui$/{p=1} p&&/^Version:/{print $2; exit}' \
+            iso/live/chroot/var/lib/dpkg/status | grep -qx '0.8aegis1'
+          FISO=$(ls iso/live/chroot/usr/lib/*/libfishui.so* | head -1)
+          for hue in FF5F57 FEBC2E 28C840; do
+            grep -qa "$hue" "$FISO" || { echo "FAIL: $hue missing from installed $FISO (traffic lights not baked in)"; exit 1; }
+          done
+          grep -qa "buttonSize: 20" "$FISO" || { echo "FAIL: Window.qml geometry patch not embedded in $FISO"; exit 1; }
+          echo "traffic lights: fishui 0.8aegis1 installed, dots + geometry verified in libfishui.so"
           if [ -f iso/live/chroot/usr/bin/aegis-system-monitor ]; then echo 'system monitor: SHIPPED'; else echo 'system monitor: pending aegis-apps-jammy (tolerant)'; fi
           if [ -f iso/live/chroot/usr/bin/aegis-text-editor ]; then echo 'text editor: SHIPPED'; else echo 'text editor: pending aegis-apps-jammy (tolerant)'; fi
           # boot text contract: the ISO volume id must be AEGIS-branded

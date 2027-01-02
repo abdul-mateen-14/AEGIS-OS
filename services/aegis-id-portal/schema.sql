@@ -54,3 +54,14 @@ CREATE TABLE IF NOT EXISTS webauthn_challenges (
   challenge   TEXT NOT NULL,
   created_at  INTEGER NOT NULL
 );
+
+-- Uploaded avatar pictures (POST /api/account/avatar): the picture bytes
+-- live HERE — linked to the account and served at /api/avatar/<username> —
+-- never as an external picture link. One row per account (last upload wins).
+CREATE TABLE IF NOT EXISTS avatars (
+  user_id     TEXT PRIMARY KEY,              -- primary backend users.id
+  username    TEXT,                          -- serving key (public route)
+  mime        TEXT NOT NULL,
+  data_b64    TEXT NOT NULL,                 -- base64, server cap 80k chars
+  updated_at  INTEGER NOT NULL
+);
