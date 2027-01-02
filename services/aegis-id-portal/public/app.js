@@ -45,7 +45,9 @@ const clearAuthMsgs = () => { hide($('auth-error')); hide($('auth-status')); };
 
 function avatarStyle(url, letter) {
   const el = $('avatar');
-  el.textContent = letter ?? '?';
+  // the letter is the NO-PICTURE fallback only — with a picture the text node
+  // would render ON TOP of the background image ("A" over the user's photo)
+  el.textContent = url ? '' : (letter ?? '?');
   el.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : 'none';
 }
 

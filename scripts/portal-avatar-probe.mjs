@@ -89,6 +89,9 @@ browser.on('context', (ctx) => ctx.route(/^(?!http:\/\/localhost)/, (route) => r
   check('dashboard renders with avatar picker', await page.isVisible('#avatar-picker'));
   check('old Avatar URL field is gone', (await page.$('#pf-avatar')) === null);
   check('remove button hidden while no avatar', await page.isHidden('#avatar-remove'));
+  // no picture yet → the header falls back to the display-name initial
+  const noPic = await page.evaluate(() => document.querySelector('#avatar').textContent.trim());
+  check('no-picture header shows the initial fallback', noPic === 'P');
   // build a REAL picture in-page (800x600, distinct left/right halves) and
   // feed it through the file input like a user-picked file
   await page.evaluate(() => {
@@ -115,6 +118,9 @@ browser.on('context', (ctx) => ctx.route(/^(?!http:\/\/localhost)/, (route) => r
   const bin = Buffer.from(b64, 'base64');
   check('uploaded payload is a JPEG under budget', bin[0] === 0xff && bin[1] === 0xd8 && bin.length < 60000);
   check('header avatar mirrors the upload', await page.waitForFunction(() => document.querySelector('#avatar').style.backgroundImage.includes('/api/avatar/'), null, { timeout: 4000 }).then(() => true).catch(() => false));
+  // THE "A in avatar" BUG: the initial must NOT render on top of the picture
+  const letterOnPic = await page.evaluate(() => document.querySelector('#avatar').textContent.trim());
+  check('no letter drawn over the uploaded picture', letterOnPic === '');
   check('preview shows the picture', await page.waitForFunction(() => document.querySelector('#avatar-preview').classList.contains('filled'), null, { timeout: 4000 }).then(() => true).catch(() => false));
   check('remove button appears with an avatar', await page.isVisible('#avatar-remove'));
 
@@ -122,6 +128,9 @@ browser.on('context', (ctx) => ctx.route(/^(?!http:\/\/localhost)/, (route) => r
   await page.click('#avatar-remove');
   await page.waitForFunction(() => !document.querySelector('#avatar-preview').classList.contains('filled'), null, { timeout: 4000 });
   check('remove clears preview', avatarStore.url === null);
+  await page.waitForFunction(() => !document.querySelector('#avatar').style.backgroundImage.includes('/api/avatar/'), null, { timeout: 4000 }).catch(() => {});
+  const letterAfterRemove = await page.evaluate(() => document.querySelector('#avatar').textContent.trim());
+  check('initial fallback returns after remove', letterAfterRemove === 'P');
   await page.close();
 }
 
